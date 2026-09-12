@@ -1,0 +1,56 @@
+/**
+ * Contratos de entrada e saída do módulo de categorias.
+ *
+ * Zod valida a entrada de SERVICE, não só de formulário (seção 9). O formulário
+ * usa o mesmo contrato via @hookform/resolvers, então a mensagem que o usuário
+ * lê no campo e a que a rota devolveria são literalmente a mesma frase.
+ */
+import { z } from 'zod'
+import { CORES_DE_IDENTIDADE } from '@/lib/cores'
+
+export const naturezaCategoria = z.enum(['custo', 'receita'])
+export type NaturezaCategoria = z.infer<typeof naturezaCategoria>
+
+export const ROTULO_NATUREZA: Record<NaturezaCategoria, string> = {
+  custo: 'custo',
+  receita: 'receita',
+}
+
+const nome = z
+  .string()
+  .trim()
+  .min(1, 'dê um nome à categoria')
+  .max(60, 'no máximo 60 caracteres')
+
+const cor = z.enum(CORES_DE_IDENTIDADE).nullish()
+
+export const criarCategoria = z.object({
+  nome,
+  natureza: naturezaCategoria,
+  cor,
+})
+
+export const atualizarCategoria = z.object({
+  nome: nome.optional(),
+  cor,
+  ativo: z.boolean().optional(),
+})
+
+/** Reordenação por arrastar: o cliente manda a ordem inteira de uma vez. */
+export const reordenarCategorias = z.object({
+  natureza: naturezaCategoria,
+  ids: z.array(z.uuid()).min(1, 'nada para reordenar'),
+})
+
+export const filtroCategorias = z.object({
+  natureza: naturezaCategoria.optional(),
+  incluirInativas: z
+    .union([z.boolean(), z.literal('true'), z.literal('false')])
+    .optional()
+    .transform((valor) => valor === true || valor === 'true'),
+})
+
+export type EntradaCriarCategoria = z.infer<typeof criarCategoria>
+export type EntradaAtualizarCategoria = z.infer<typeof atualizarCategoria>
+export type EntradaReordenarCategorias = z.infer<typeof reordenarCategorias>
+export type FiltroCategorias = z.infer<typeof filtroCategorias>
