@@ -476,20 +476,54 @@ export function GradeDeReceitas({
                   />
                 </td>
                 <td>
-                  <CelulaValor
-                    linha={indice}
-                    coluna="realizado-receita"
-                    rotulo={`${ROTULO_CENARIO_RECEITA.realizado} de ${daLinha}`}
-                    desabilitada={!podeEditar}
-                    centavos={receita.valorRealizadoCentavos}
-                    permiteVazio
-                    aoGravar={(valor) =>
-                      editar.mutate({
-                        id: receita.id,
-                        mudanca: { valorRealizadoCentavos: valor },
-                      })
-                    }
-                  />
+                  {/*
+                    A caixa confirma o esperado num clique; o campo continua ali
+                    para quem recebeu valor diferente.
+
+                    Duas coisas de propósito: a caixa só aparece quando o campo
+                    está VAZIO (marcada, ela viraria ruído em toda linha já
+                    fechada), e desmarcar não existe — para zerar, apaga-se o
+                    campo, que é o gesto que já existia.
+                  */}
+                  <span className="flex items-center gap-1.5">
+                    {podeEditar && receita.valorRealizadoCentavos === null ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          editar.mutate({
+                            id: receita.id,
+                            mudanca: { valorRealizadoCentavos: receita.valorPrevistoCentavos },
+                          })
+                        }
+                        title={`Recebi o esperado de ${daLinha}`}
+                        aria-label={`Marcar como recebido o esperado de ${daLinha}`}
+                        className={cn(
+                          'alvo-de-toque grid size-4 shrink-0 place-items-center rounded-[var(--raio-pequeno)]',
+                          'border border-linha text-transparent',
+                          'hover:border-acento hover:text-acento',
+                          'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-foco',
+                        )}
+                      >
+                        <span aria-hidden className="text-2xs leading-none">
+                          ✓
+                        </span>
+                      </button>
+                    ) : null}
+                    <CelulaValor
+                      linha={indice}
+                      coluna="realizado-receita"
+                      rotulo={`${ROTULO_CENARIO_RECEITA.realizado} de ${daLinha}`}
+                      desabilitada={!podeEditar}
+                      centavos={receita.valorRealizadoCentavos}
+                      permiteVazio
+                      aoGravar={(valor) =>
+                        editar.mutate({
+                          id: receita.id,
+                          mudanca: { valorRealizadoCentavos: valor },
+                        })
+                      }
+                    />
+                  </span>
                 </td>
                 <td className="px-1 text-right">
                   {podeEditar ? (

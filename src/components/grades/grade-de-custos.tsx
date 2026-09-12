@@ -808,7 +808,7 @@ function LinhaDeCusto({
           <CelulaValor
             linha={indice}
             coluna="realizado"
-          rotulo={`Realizado de ${daLinha}`}
+            rotulo={`${ROTULO_CENARIO_CUSTO.realizado} de ${daLinha}`}
             desabilitada={!podeEditar}
             centavos={custo.valorRealizadoCentavos}
             permiteVazio
@@ -829,14 +829,46 @@ function LinhaDeCusto({
       </td>
 
       <td className="px-2.5">
+        {/*
+          Marcar como pago PREENCHE o valor, num clique.
+
+          Antes, confirmar um custo eram dois gestos em colunas diferentes:
+          digitar de novo o valor em "Pago" e depois trocar o status. Nas linhas
+          em que o pago é igual ao previsto — cachê combinado, locação de
+          contrato, que é a maioria — o segundo gesto era transcrição pura.
+
+          Só preenche quando está VAZIO: linha em que alguém já digitou um valor
+          diferente do previsto (o fornecedor cobrou a mais) não é sobrescrita.
+
+          Linha percentual fica de fora: o realizado dela é calculado sobre a
+          receita, não digitado (DESAFIOS.md 1.4), e escrever ali seria mexer num
+          campo que o cálculo ignora.
+
+          Desmarcar NÃO apaga o valor. Quem volta para pendente está corrigindo o
+          status, não dizendo que o custo deixou de existir — e apagar número que
+          o usuário não pediu para apagar é a forma mais rápida de perder a
+          confiança dele.
+        */}
         <button
           type="button"
           disabled={!podeEditar}
-          onClick={() =>
-            aoEditar({ statusPagamento: custo.statusPagamento === 'pago' ? 'pendente' : 'pago' })
-          }
+          onClick={() => {
+            const vaiPagar = custo.statusPagamento !== 'pago'
+            const precisaPreencher =
+              vaiPagar && !ehPercentual && custo.valorRealizadoCentavos === null
+            aoEditar({
+              statusPagamento: vaiPagar ? 'pago' : 'pendente',
+              ...(precisaPreencher && { valorRealizadoCentavos: custo.valorOrcadoCentavos }),
+            })
+          }}
           className="disabled:cursor-default"
-          title={custo.statusPagamento === 'pago' ? 'Marcar como pendente' : 'Marcar como pago'}
+          title={
+            custo.statusPagamento === 'pago'
+              ? 'Marcar como pendente'
+              : ehPercentual || custo.valorRealizadoCentavos !== null
+                ? 'Marcar como pago'
+                : 'Marcar como pago e preencher com o previsto'
+          }
         >
           <Etiqueta tom={custo.statusPagamento === 'pago' ? 'neutro' : 'atencao'} comPonto>
             {ROTULO_STATUS_PAGAMENTO[custo.statusPagamento]}
