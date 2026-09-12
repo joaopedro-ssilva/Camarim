@@ -576,6 +576,11 @@ Se mexeu no schema:
 npm run db:generate && npm run db:migrate
 ```
 Migration é versionada e aplicada por comando. **Nunca alterar schema pelo painel do Neon.**
+
+**Migration que MOVE dado tem que ser lida antes de rodar.** O `db:generate` compara
+schemas, não intenções: ao mudar um campo de tabela ele escreve `ADD` numa e `DROP` na outra,
+sem nada no meio — o que apaga o dado em silêncio. O passo de cópia entra à mão entre os dois.
+Ver DESAFIOS.md 1.28.
 Antes de aplicar migration destrutiva em produção, teste num branch do Neon.
 
 ---

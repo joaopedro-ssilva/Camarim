@@ -608,6 +608,72 @@ Duas descobertas no caminho:
 
 ---
 
+### 1.28 A pergunta "por que eu tenho que marcar isso?" era sobre o LUGAR, não sobre a marca
+
+O dono do produto perguntou o que era o checkbox "Bilheteria" na grade de
+receitas, disse que achou ruim ter que marcar, e pediu para tirar se não houvesse
+motivo sólido.
+
+Havia. `eh_bilheteria` decide duas contas:
+
+- **Ticket médio** = bilheteria ÷ pagantes. Dividir bar e patrocínio por
+  pagantes não significa nada.
+- **Ponto de equilíbrio**, que separa receita que ESCALA com lotação (ingresso)
+  da que é fixa (patrocínio, cota de bar).
+
+Mas o pedido estava certo pela metade que importa: **o lugar estava errado**. A
+marca vivia em cada linha de `receita_evento`, o que obrigava a responder a mesma
+pergunta em todo lançamento. Ela é propriedade da CATEGORIA — "Bilheteria" é
+sempre bilheteria, "Bar" nunca é.
+
+Mudou de tabela. Ganhos em cadeia: marca-se uma vez em Cadastros, a grade perde
+uma coluna inteira (justamente a que aparecia cortada como "Bilheter"), e o
+cálculo continua igual porque quem soma nunca soube de onde vinha o booleano.
+
+**A armadilha estava na migration.** `db:generate` produziu exatamente isto:
+
+```sql
+ALTER TABLE categoria ADD COLUMN eh_bilheteria boolean DEFAULT false NOT NULL;
+ALTER TABLE receita_evento DROP COLUMN eh_bilheteria;
+```
+
+ADD e DROP, nessa ordem, **sem nada no meio**. Contra banco com dado isso perde
+toda a marcação em silêncio: a coluna nova nasce `false` para todo mundo e a
+antiga é derrubada logo depois. O gerador não tem como inventar o passo de
+migração de dado — ele compara schemas, não intenções.
+
+O `UPDATE ... WHERE EXISTS` entrou à mão entre os dois (`EXISTS` e não `JOIN`:
+basta UMA receita marcada para a categoria contar, e com `JOIN` a mesma
+categoria apareceria repetida). Conferido no banco depois de aplicar: Bilheteria
+herdou `true`, as outras `false`, a coluna antiga sumiu.
+
+**Regra que fica: toda migration que MOVE dado precisa ser lida antes de rodar.**
+Migration gerada é confiável para adicionar e para remover; para mover, ela só
+escreve as duas pontas.
+
+Um detalhe de leitura que apareceu de brinde: o repo de eventos passou a precisar
+de `innerJoin` com `categoria`, que antes não existia ali. `innerJoin` e não
+`leftJoin` porque `categoria_id` é `NOT NULL` — um `leftJoin` devolveria `null`
+num campo booleano e esconderia dado corrompido em vez de estourar.
+
+---
+
+### 1.29 Encadear `verificar | grep && commit` deixou lint quebrado entrar
+
+Rodei `npm run verificar 2>&1 | grep -E "error|passed" && git add -A && git commit`.
+O `grep` **achou** a linha de erro, devolveu 0, e a cadeia seguiu felizmente até
+o commit. O lint estava vermelho (um import de `boolean` que ficou ocioso quando
+`receita_evento` perdeu a última coluna booleana) e o commit entrou assim.
+
+O erro é de raciocínio, não de shell: o código de saída do `verificar` tem que
+vir do `verificar`, não de um filtro colocado depois dele. Corrigido com
+`npm run verificar > log 2>&1; echo "exit=$?"` e lendo o log em seguida.
+
+Vale para qualquer portão de qualidade encadeado: **um filtro no meio do pipe
+troca o veredito pelo resultado da busca.**
+
+---
+
 ## Parte 2 — Pela frente
 
 ### 2.1 A grade em duas interfaces — RESOLVIDA (ver 1.15)
