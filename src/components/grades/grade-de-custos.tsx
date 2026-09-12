@@ -180,6 +180,43 @@ export function GradeDeCustos({
     reordenarLocalmente(reordenados)
   }
 
+  /**
+   * Repetir o previsto: preenche de uma vez o que ainda não foi apurado.
+   *
+   * O dono do produto reclamou de ter que digitar o realizado à mão linha por
+   * linha, e ele está certo — na maior parte das linhas o valor apurado é
+   * exatamente o previsto. Cachê combinado é pago pelo combinado; locação é a
+   * do contrato. O que de fato varia é bar, bebida e bilheteria.
+   *
+   * Duas decisões que tornam isto seguro em vez de perigoso:
+   *
+   * 1. **Só preenche o que está VAZIO.** Nunca sobrescreve valor digitado. Um
+   *    botão que apaga trabalho manual é um botão que ninguém clica duas vezes.
+   * 2. **Diz quantas linhas vai mexer**, no próprio rótulo, e desaparece quando
+   *    não há nenhuma. Ação em lote sem contagem é aposta.
+   *
+   * Manda um PATCH por linha, e não um endpoint em lote, de propósito: a
+   * arquitetura é de mutação granular (seção 7) e é ela que dá a atualização
+   * otimista linha a linha. Com no máximo algumas dezenas de linhas por evento,
+   * o custo é irrelevante; se um dia virar centena, aí vale o endpoint.
+   */
+  const semPago = custos.filter(
+    (custo) =>
+      // Linha percentual fica fora: o realizado dela é CALCULADO a partir da
+      // receita realizada, não digitado (DESAFIOS.md 1.4). Preencher ali seria
+      // escrever num campo que o cálculo ignora.
+      custo.tipoValor === 'fixo' && custo.valorRealizadoCentavos === null,
+  )
+
+  function repetirPrevisto() {
+    for (const custo of semPago) {
+      editar.mutate({
+        id: custo.id,
+        mudanca: { valorRealizadoCentavos: custo.valorOrcadoCentavos },
+      })
+    }
+  }
+
   const opcoesDeCategoria = useMemo(
     () => categorias.map((categoria) => ({ valor: categoria.id, rotulo: categoria.nome })),
     [categorias],
@@ -326,6 +363,14 @@ export function GradeDeCustos({
             </Botao>
           ) : null}
         </div>
+
+        {podeEditar && semPago.length > 0 ? (
+          <div className="flex justify-end px-2 pb-2">
+            <Botao variante="fantasma" onClick={repetirPrevisto}>
+              Repetir o previsto em {plural(semPago.length, 'linha', 'linhas')}
+            </Botao>
+          </div>
+        ) : null}
 
         <div className="overflow-x-auto">
         {/*
