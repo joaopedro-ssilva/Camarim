@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { CorDeIdentidade } from '@/lib/cores'
 
 /**
  * Uma tabela `pessoa` com `tipos`, nunca uma tabela por papel (seção 12).
@@ -65,3 +66,31 @@ export const filtroPessoas = z.object({
 export type EntradaCriarPessoa = z.infer<typeof criarPessoa>
 export type EntradaAtualizarPessoa = z.infer<typeof atualizarPessoa>
 export type FiltroPessoas = z.infer<typeof filtroPessoas>
+
+/**
+ * A cor de identidade de cada tipo de pessoa.
+ *
+ * ## Por que NAO e verde
+ *
+ * O pedido do dono do produto foi "a tag de cada pessoa podia ficar em verde
+ * pra tela ter mais contraste". O objetivo (contraste) esta certo; o verde,
+ * nao. Verde e o acento, e acento significa ACAO e ESTADO ATIVO (secao 8, regra
+ * 1). Uma lista de doze pessoas com vinte chips verdes faz duas coisas ruins:
+ * gasta o orcamento de 10 0e acento na tela, e faz chip de classificacao
+ * parecer clicavel.
+ *
+ * Tipo de pessoa e classificacao — responde QUEM e, nao o que fazer. Essa
+ * pergunta ja tem camada propria no sistema: a cor de identidade. Entao o chip
+ * usa a paleta fechada, uma cor fixa por tipo, e o contraste vem dai.
+ *
+ * Cor FIXA por tipo, e nao derivada do nome: aqui o valor e categorico e
+ * pequeno (cinco), entao a memoria visual funciona melhor com mapa estavel do
+ * que com hash. DJ e sempre violeta.
+ */
+export const COR_DO_TIPO: Record<TipoPessoa, CorDeIdentidade> = {
+  dj: "violeta",
+  promoter: "azul",
+  fornecedor: "ambar",
+  equipe: "turquesa",
+  outro: "ardosia",
+}

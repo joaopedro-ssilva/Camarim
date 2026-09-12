@@ -136,6 +136,15 @@ interface ClassesDeCor {
    * verde continua sendo a única cor que significa AÇÃO.
    */
   faixa: string
+  /**
+   * Só a cor do texto. Para etiqueta e chip, sempre junto de `faixa`.
+   *
+   * O par `faixa` + `texto` é a etiqueta de classificação do sistema: fundo a
+   * 14% de alfa com a mesma cor cheia na letra. Não use `texto` sozinho sobre o
+   * fundo da aplicação — várias das oito cores não têm contraste suficiente
+   * contra o quase-preto quando aplicadas em texto pequeno.
+   */
+  texto: string
 }
 
 export const CLASSES_DA_COR: Record<CorDeIdentidade, ClassesDeCor> = {
@@ -144,42 +153,49 @@ export const CLASSES_DA_COR: Record<CorDeIdentidade, ClassesDeCor> = {
     ponto: 'bg-[var(--id-ardosia)]',
     regua: 'bg-[var(--id-ardosia)]',
     faixa: 'bg-[var(--id-ardosia-suave)]',
+    texto: 'text-[var(--id-ardosia)]',
   },
   azul: {
     emblema: 'bg-[var(--id-azul-suave)] text-[var(--id-azul)] ring-[var(--id-azul-borda)]',
     ponto: 'bg-[var(--id-azul)]',
     regua: 'bg-[var(--id-azul)]',
     faixa: 'bg-[var(--id-azul-suave)]',
+    texto: 'text-[var(--id-azul)]',
   },
   indigo: {
     emblema: 'bg-[var(--id-indigo-suave)] text-[var(--id-indigo)] ring-[var(--id-indigo-borda)]',
     ponto: 'bg-[var(--id-indigo)]',
     regua: 'bg-[var(--id-indigo)]',
     faixa: 'bg-[var(--id-indigo-suave)]',
+    texto: 'text-[var(--id-indigo)]',
   },
   violeta: {
     emblema: 'bg-[var(--id-violeta-suave)] text-[var(--id-violeta)] ring-[var(--id-violeta-borda)]',
     ponto: 'bg-[var(--id-violeta)]',
     regua: 'bg-[var(--id-violeta)]',
     faixa: 'bg-[var(--id-violeta-suave)]',
+    texto: 'text-[var(--id-violeta)]',
   },
   rosa: {
     emblema: 'bg-[var(--id-rosa-suave)] text-[var(--id-rosa)] ring-[var(--id-rosa-borda)]',
     ponto: 'bg-[var(--id-rosa)]',
     regua: 'bg-[var(--id-rosa)]',
     faixa: 'bg-[var(--id-rosa-suave)]',
+    texto: 'text-[var(--id-rosa)]',
   },
   coral: {
     emblema: 'bg-[var(--id-coral-suave)] text-[var(--id-coral)] ring-[var(--id-coral-borda)]',
     ponto: 'bg-[var(--id-coral)]',
     regua: 'bg-[var(--id-coral)]',
     faixa: 'bg-[var(--id-coral-suave)]',
+    texto: 'text-[var(--id-coral)]',
   },
   ambar: {
     emblema: 'bg-[var(--id-ambar-suave)] text-[var(--id-ambar)] ring-[var(--id-ambar-borda)]',
     ponto: 'bg-[var(--id-ambar)]',
     regua: 'bg-[var(--id-ambar)]',
     faixa: 'bg-[var(--id-ambar-suave)]',
+    texto: 'text-[var(--id-ambar)]',
   },
   turquesa: {
     emblema:
@@ -187,5 +203,6 @@ export const CLASSES_DA_COR: Record<CorDeIdentidade, ClassesDeCor> = {
     ponto: 'bg-[var(--id-turquesa)]',
     regua: 'bg-[var(--id-turquesa)]',
     faixa: 'bg-[var(--id-turquesa-suave)]',
+    texto: 'text-[var(--id-turquesa)]',
   },
 }

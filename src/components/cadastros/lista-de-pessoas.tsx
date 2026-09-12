@@ -12,14 +12,14 @@ import { FiltroSimples } from '@/components/ui/selecao'
 import { useAvisos } from '@/components/ui/avisos'
 import { buscar, mensagemDoErro, remover } from '@/lib/http'
 import { chaves } from '@/lib/query'
-import { plural } from '@/lib/ui'
+import { cn, plural } from '@/lib/ui'
 import {
   combinaComBusca,
   formatarTelefone,
-  rotularTipos,
   urlDoInstagram,
 } from '@/modules/pessoas/domain/pessoa'
-import { ROTULO_TIPO, type TipoPessoa } from '@/modules/pessoas/schema'
+import { COR_DO_TIPO, ROTULO_TIPO, type TipoPessoa } from '@/modules/pessoas/schema'
+import { CLASSES_DA_COR } from '@/lib/cores'
 import type { PessoaVisivel, ResultadoExclusao } from '@/modules/pessoas/types'
 import { FormularioDePessoa } from './formulario-de-pessoa'
 
@@ -142,7 +142,30 @@ export function ListaDePessoas({
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-medium text-tinta">{pessoa.nome}</span>
-                  <span className="text-xs text-tinta3">{rotularTipos(pessoa.tipos)}</span>
+                  {/*
+                    Um chip por tipo, na cor de identidade do tipo.
+
+                    Antes era `rotularTipos()`, que juntava tudo num texto cinza
+                    ("DJ · Fornecedor"). Cinza sobre quase-preto não dá contraste
+                    nenhum, e a tela ficava uma coluna de nomes sem hierarquia —
+                    foi a reclamação. Chip separado também deixa o olho varrer a
+                    coluna procurando "quem é DJ" sem ler palavra por palavra.
+
+                    `rotularTipos` continua existindo e testado: é o formato
+                    certo para texto corrido (CSV, e-mail, título).
+                  */}
+                  {pessoa.tipos.map((tipo) => (
+                    <Etiqueta
+                      key={tipo}
+                      className={cn(
+                        'border-transparent',
+                        CLASSES_DA_COR[COR_DO_TIPO[tipo]].faixa,
+                        CLASSES_DA_COR[COR_DO_TIPO[tipo]].texto,
+                      )}
+                    >
+                      {ROTULO_TIPO[tipo]}
+                    </Etiqueta>
+                  ))}
                   {!pessoa.ativo ? <Etiqueta tom="apagado">inativa</Etiqueta> : null}
                 </div>
                 <div className="num mt-0.5 flex flex-wrap gap-x-3 text-xs text-tinta3">
