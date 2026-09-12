@@ -105,7 +105,7 @@ export function ListaDeEventos({
       if (termo === '') return true
       return (
         evento.nome.toLowerCase().includes(termo) ||
-        (evento.local ?? '').toLowerCase().includes(termo)
+        (evento.localNome ?? '').toLowerCase().includes(termo)
       )
     })
 
@@ -331,8 +331,8 @@ function LinhaDeEvento({
                 {ROTULO_STATUS[evento.status]}
               </Etiqueta>
             </span>
-            {evento.local ? (
-              <span className="block truncate text-xs text-tinta3">{evento.local}</span>
+            {evento.localNome ? (
+              <span className="block truncate text-xs text-tinta3">{evento.localNome}</span>
             ) : null}
           </span>
         </Link>
@@ -416,7 +416,7 @@ function CartaoDeEvento({ evento, timezone }: { evento: EventoNaLista; timezone:
               {formatarDataCurta(evento.dataInicio, timezone)}
               <span className="mx-1.5 text-tinta3/50">|</span>
               {formatarHora(evento.dataInicio, timezone)}
-              {evento.local ? ` · ${evento.local}` : ''}
+              {evento.localNome ? ` · ${evento.localNome}` : ''}
             </span>
           </span>
           <span className="shrink-0 text-right">

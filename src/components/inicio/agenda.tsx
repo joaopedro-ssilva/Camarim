@@ -169,9 +169,9 @@ export function Agenda({
                           />
                           <span className="min-w-0">
                             <span className="block truncate text-sm text-tinta">{evento.nome}</span>
-                            {evento.local ? (
+                            {evento.localNome ? (
                               <span className="block truncate text-xs text-tinta3">
-                                {evento.local}
+                                {evento.localNome}
                               </span>
                             ) : null}
                           </span>

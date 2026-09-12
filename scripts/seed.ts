@@ -151,6 +151,45 @@ const CATEGORIAS_RECEITA: ReadonlyArray<{ nome: string; bilheteria: boolean }> =
 const CANAIS = ['Instagram', 'Stories', 'TikTok', 'WhatsApp']
 
 /**
+ * Os locais onde as festas acontecem.
+ *
+ * Com endereço porque é o que o produtor manda para DJ, fornecedor e público —
+ * e hoje ele procura isso no WhatsApp. A capacidade aqui é a LOTAÇÃO FÍSICA do
+ * lugar; a do evento pode ser menor, e por isso são campos diferentes.
+ */
+const LOCAIS: ReadonlyArray<{
+  nome: string
+  endereco: string
+  capacidade: number
+  observacoes: string | null
+}> = [
+  {
+    nome: 'Galpão 7',
+    endereco: 'Rua das Oficinas, 740 — Barra Funda, São Paulo',
+    capacidade: 600,
+    observacoes: 'Carga e descarga pela lateral até 22h. Gerador próprio.',
+  },
+  {
+    nome: 'Arena Cubo',
+    endereco: 'Av. Marginal, 9000 — Santo Amaro, São Paulo',
+    capacidade: 1200,
+    observacoes: 'Exige brigada e ambulância acima de 800 pessoas.',
+  },
+  {
+    nome: 'Praia Clube',
+    endereco: 'Estrada do Lago, km 4 — Represa',
+    capacidade: 400,
+    observacoes: 'Só evento diurno: som tem que parar às 23h por alvará.',
+  },
+  {
+    nome: 'Bar do Léo',
+    endereco: 'Rua Aurora, 118 — Centro',
+    capacidade: 250,
+    observacoes: null,
+  },
+]
+
+/**
  * Doze pessoas, cobrindo os quatro tipos.
  *
  * Vale mais que cinco por um motivo de tela: a coluna "Pessoa" da grade e o
@@ -623,6 +662,24 @@ async function principal(): Promise<void> {
       })
     }
 
+    const locais = new Map<string, string>()
+    for (const [indice, dados] of LOCAIS.entries()) {
+      const [linha] = await tx
+        .insert(esquema.local)
+        .values({
+          organizacaoId,
+          nome: dados.nome,
+          endereco: dados.endereco,
+          capacidade: dados.capacidade,
+          observacoes: dados.observacoes,
+          ordem: indice,
+          criadoPor: usuarioId,
+          atualizadoPor: usuarioId,
+        })
+        .returning({ id: esquema.local.id })
+      if (linha) locais.set(dados.nome, linha.id)
+    }
+
     const pessoas = new Map<string, string>()
     for (const pessoa of PESSOAS) {
       const [linha] = await tx
@@ -642,7 +699,7 @@ async function principal(): Promise<void> {
     }
 
     console.log(
-      `→ ${categorias.size} categorias, ${CANAIS.length} canais e ${pessoas.size} pessoas`,
+      `→ ${categorias.size} categorias, ${CANAIS.length} canais, ${locais.size} locais e ${pessoas.size} pessoas`,
     )
 
     // ---- eventos -----------------------------------------------------------
@@ -680,7 +737,7 @@ async function principal(): Promise<void> {
             organizacaoId,
             nome: `${festa.nome}${ocorrencia.sufixo}`,
             cor: festa.cor,
-            local: festa.local,
+            localId: locais.get(festa.local) ?? null,
             dataInicio: localParaUtc(`${dia}T${festa.horario.inicio}`, TIMEZONE),
             dataFim: localParaUtc(`${diaDoFim}T${festa.horario.fim}`, TIMEZONE),
             capacidade: festa.capacidade,

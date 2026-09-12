@@ -174,7 +174,7 @@ export function VisaoDoEvento({
         apoio={
           <span className="num">
             {formatarIntervaloEvento(evento.dataInicio, evento.dataFim, timezone)}
-            {evento.local ? <span className="ml-2">· {evento.local}</span> : null}
+            {evento.localNome ? <span className="ml-2">· {evento.localNome}</span> : null}
             {evento.percentualImpostoBps > 0 ? (
               <span className="ml-2">
                 · Imposto <Percentual bps={evento.percentualImpostoBps} />
@@ -317,7 +317,6 @@ export function VisaoDoEvento({
               <VendasDoEvento
                 eventoId={evento.id}
                 inicial={receitasIniciais}
-                categorias={categoriasDeReceita}
                 podeEditar={podeEditar}
               />
             ),

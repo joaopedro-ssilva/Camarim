@@ -43,7 +43,7 @@ export async function exportarEvento(eventoId: string): Promise<ArquivoExportado
 
   linhas.push(['Evento', evento.nome])
   linhas.push(['Data', dataParaCsv(dataISODeInstante(evento.dataInicio, contexto.timezone))])
-  if (evento.local) linhas.push(['Local', evento.local])
+  if (evento.localNome) linhas.push(['Local', evento.localNome])
   linhas.push(['Imposto', formatarPercentual(evento.percentualImpostoBps)])
   linhas.push([])
 

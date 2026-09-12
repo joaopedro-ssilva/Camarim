@@ -294,7 +294,8 @@ export function GradeDeReceitas({
           <span className="flex items-center gap-1">
             {podeEditar && semRecebido.length > 0 ? (
               <Botao variante="fantasma" tamanho="sm" onClick={repetirEsperado}>
-                Repetir o esperado em {plural(semRecebido.length, 'linha', 'linhas')}
+                Marcar {plural(semRecebido.length, 'receita', 'receitas')} como{' '}
+                {semRecebido.length === 1 ? 'recebida' : 'recebidas'}
               </Botao>
             ) : null}
             {agrupado ? (

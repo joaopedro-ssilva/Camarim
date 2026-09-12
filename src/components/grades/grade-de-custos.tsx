@@ -200,19 +200,34 @@ export function GradeDeCustos({
    * otimista linha a linha. Com no máximo algumas dezenas de linhas por evento,
    * o custo é irrelevante; se um dia virar centena, aí vale o endpoint.
    */
-  const semPago = custos.filter(
-    (custo) =>
-      // Linha percentual fica fora: o realizado dela é CALCULADO a partir da
-      // receita realizada, não digitado (DESAFIOS.md 1.4). Preencher ali seria
-      // escrever num campo que o cálculo ignora.
-      custo.tipoValor === 'fixo' && custo.valorRealizadoCentavos === null,
-  )
+  /**
+   * As linhas que ainda não foram pagas.
+   *
+   * O critério é o STATUS, não o valor preenchido. A versão anterior olhava
+   * `valorRealizadoCentavos === null` e chamava a ação de "repetir o previsto",
+   * o que descrevia o mecanismo em vez do ato: o produtor não quer repetir
+   * número, quer dizer que pagou. Linha com valor digitado mas ainda pendente
+   * ficava de fora da ação, que é justamente uma que ele quer marcar.
+   */
+  const naoPagos = custos.filter((custo) => custo.statusPagamento !== 'pago')
 
-  function repetirPrevisto() {
-    for (const custo of semPago) {
+  /**
+   * Marca todas como pagas, preenchendo o valor de quem está vazio.
+   *
+   * Mesmas travas da marcação linha a linha: não sobrescreve valor já digitado,
+   * e não escreve em linha percentual, cujo realizado é calculado sobre a
+   * receita e não digitado (DESAFIOS.md 1.4).
+   */
+  function marcarTodosPagos() {
+    for (const custo of naoPagos) {
+      const precisaPreencher =
+        custo.tipoValor === 'fixo' && custo.valorRealizadoCentavos === null
       editar.mutate({
         id: custo.id,
-        mudanca: { valorRealizadoCentavos: custo.valorOrcadoCentavos },
+        mudanca: {
+          statusPagamento: 'pago',
+          ...(precisaPreencher && { valorRealizadoCentavos: custo.valorOrcadoCentavos }),
+        },
       })
     }
   }
@@ -364,10 +379,10 @@ export function GradeDeCustos({
           ) : null}
         </div>
 
-        {podeEditar && semPago.length > 0 ? (
+        {podeEditar && naoPagos.length > 0 ? (
           <div className="flex justify-end px-2 pb-2">
-            <Botao variante="fantasma" onClick={repetirPrevisto}>
-              Repetir o previsto em {plural(semPago.length, 'linha', 'linhas')}
+            <Botao variante="fantasma" onClick={marcarTodosPagos}>
+              Marcar {plural(naoPagos.length, 'conta', 'contas')} como {naoPagos.length === 1 ? 'paga' : 'pagas'}
             </Botao>
           </div>
         ) : null}
@@ -849,31 +864,75 @@ function LinhaDeCusto({
           o usuário não pediu para apagar é a forma mais rápida de perder a
           confiança dele.
         */}
-        <button
-          type="button"
-          disabled={!podeEditar}
-          onClick={() => {
-            const vaiPagar = custo.statusPagamento !== 'pago'
-            const precisaPreencher =
-              vaiPagar && !ehPercentual && custo.valorRealizadoCentavos === null
-            aoEditar({
-              statusPagamento: vaiPagar ? 'pago' : 'pendente',
-              ...(precisaPreencher && { valorRealizadoCentavos: custo.valorOrcadoCentavos }),
-            })
-          }}
-          className="disabled:cursor-default"
-          title={
-            custo.statusPagamento === 'pago'
-              ? 'Marcar como pendente'
-              : ehPercentual || custo.valorRealizadoCentavos !== null
+        {/*
+          Pendente deixou de ser um RÓTULO clicável e virou uma AÇÃO.
+
+          O verbo é "Pagar" e não "Marcar como pago", que foi o pedido literal.
+          Com a frase inteira a coluna precisava de 9rem, a tabela passava da
+          largura da janela e o botão ficava FORA DA TELA em 1500px — rótulo que
+          ninguém alcança não serve a ninguém. "Pagar" cumpre a mesma intenção
+          (ação explícita em vez de chip enigmático) e devolve 5rem para o resto
+          da grade. A frase completa continua no title, para quem hesitar.
+
+          A etiqueta "Pendente" descrevia um estado, e descobrir que clicar nela
+          pagava a conta exigia tentar. Agora a linha não paga mostra o verbo, e
+          a paga mostra o estado mais um × discreto para desfazer — a assimetria
+          é de propósito: pagar é o que se faz todo dia, desfazer é conserto de
+          engano.
+
+          O × só aparece no hover ou no foco, como o botão de excluir da linha.
+          Botão de desfazer sempre visível ao lado de cada conta paga viraria um
+          campo minado numa coluna que se percorre com o olho.
+        */}
+        {custo.statusPagamento === 'pago' ? (
+          <span className="flex items-center gap-1">
+            <Etiqueta tom="pronto" comPonto>
+              {ROTULO_STATUS_PAGAMENTO.pago}
+            </Etiqueta>
+            {podeEditar ? (
+              <button
+                type="button"
+                onClick={() => aoEditar({ statusPagamento: 'pendente' })}
+                aria-label={`Desfazer o pagamento de ${daLinha}`}
+                title="Voltar para pendente (não apaga o valor)"
+                className={cn(
+                  'alvo-de-toque px-0.5 text-tinta3 opacity-0 transition-opacity',
+                  'hover:text-negativo group-hover:opacity-100 focus:opacity-100',
+                )}
+              >
+                ×
+              </button>
+            ) : null}
+          </span>
+        ) : podeEditar ? (
+          <button
+            type="button"
+            onClick={() => {
+              const precisaPreencher = !ehPercentual && custo.valorRealizadoCentavos === null
+              aoEditar({
+                statusPagamento: 'pago',
+                ...(precisaPreencher && { valorRealizadoCentavos: custo.valorOrcadoCentavos }),
+              })
+            }}
+            title={
+              ehPercentual || custo.valorRealizadoCentavos !== null
                 ? 'Marcar como pago'
                 : 'Marcar como pago e preencher com o previsto'
-          }
-        >
-          <Etiqueta tom={custo.statusPagamento === 'pago' ? 'neutro' : 'atencao'} comPonto>
-            {ROTULO_STATUS_PAGAMENTO[custo.statusPagamento]}
+            }
+            className={cn(
+              'alvo-de-toque whitespace-nowrap rounded-full border border-atencao/40 px-2 py-[3px]',
+              'text-2xs font-medium leading-none text-atencao',
+              'transition-colors duration-[var(--dur-1)] hover:border-acento hover:text-acento',
+              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco',
+            )}
+          >
+            Pagar
+          </button>
+        ) : (
+          <Etiqueta tom="atencao" comPonto>
+            {ROTULO_STATUS_PAGAMENTO.pendente}
           </Etiqueta>
-        </button>
+        )}
       </td>
 
       <td className="px-1 text-right">

@@ -8,13 +8,14 @@ import { cn } from '@/lib/ui'
 /**
  * Cadastros globais: o que é digitado uma vez e reusado em todo evento.
  *
- * Aqui as seções SÃO rotas, e não abas de estado local, porque são três telas
+ * Aqui as seções SÃO rotas, e não abas de estado local, porque são quatro telas
  * independentes que a pessoa acessa direto por link — diferente das abas do
  * evento, que compartilham o mesmo dado carregado uma vez.
  */
 const SECOES = [
   { href: '/cadastros/pessoas', rotulo: 'Pessoas' },
   { href: '/cadastros/categorias', rotulo: 'Categorias' },
+  { href: '/cadastros/locais', rotulo: 'Locais' },
   { href: '/cadastros/canais', rotulo: 'Canais' },
 ] as const
 

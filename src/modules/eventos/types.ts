@@ -4,7 +4,10 @@ import type { StatusEvento } from './schema'
 export interface EventoBase {
   id: string
   nome: string
-  local: string | null
+  /** Referência ao cadastro de locais. null = local ainda não definido. */
+  localId: string | null
+  /** O nome do local, trazido por join. Poupa uma busca só para exibir. */
+  localNome: string | null
   /** Slug da paleta de identidade. null = derivado do nome (lib/cores.ts). */
   cor: string | null
   dataInicio: Date

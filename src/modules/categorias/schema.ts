@@ -24,6 +24,30 @@ const nome = z
 
 const cor = z.enum(CORES_DE_IDENTIDADE).nullish()
 
+/**
+ * A categoria de receita onde a venda externa nasce.
+ *
+ * ## Por que ela é FIXA e não apagável
+ *
+ * Venda externa é receita, e toda receita precisa de categoria (a coluna é NOT
+ * NULL). Antes, a aba de vendas escolhia "a primeira categoria que não é
+ * bilheteria" para o lançamento novo — o que jogava camarote dentro de "Bar" se
+ * Bar viesse primeiro, e obrigava o usuário a corrigir depois.
+ *
+ * Com uma categoria própria, a venda nasce no lugar certo sem ninguém escolher
+ * nada. Ela é criada SOB DEMANDA, na primeira venda registrada: cadastro que
+ * nasce cheio de linha que ninguém pediu é cadastro que o usuário aprende a
+ * ignorar.
+ *
+ * Não é apagável enquanto existir venda nela — a regra normal já desativa
+ * categoria em uso, mas esta merece mensagem própria, porque apagá-la deixaria
+ * a aba de vendas sem onde lançar.
+ *
+ * O nome mora aqui, e não escrito nas telas, pelo mesmo motivo de todo rótulo
+ * de domínio (seção 8): quem renomeia edita uma linha.
+ */
+export const NOME_CATEGORIA_VENDA_EXTERNA = 'Vendas externas'
+
 export const criarCategoria = z.object({
   nome,
   natureza: naturezaCategoria,

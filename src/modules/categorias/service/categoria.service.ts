@@ -11,6 +11,7 @@ import { contextoComPermissao, getContextoOrg } from '@/lib/tenant'
 import * as repositorio from '../repository/categoria.repo'
 import {
   atualizarCategoria,
+  NOME_CATEGORIA_VENDA_EXTERNA,
   criarCategoria,
   filtroCategorias,
   reordenarCategorias,
@@ -75,12 +76,65 @@ export async function atualizar(
  * históricos e mudar relatório de evento já fechado. Vira inativa, some das
  * listas de seleção e continua nomeando o que já existe.
  */
+/**
+ * Devolve a categoria de vendas externas, criando-a se ainda não existir.
+ *
+ * Idempotente de propósito: é chamada toda vez que a aba de vendas carrega, e
+ * precisa ser barata e segura de repetir. A unicidade real está no índice
+ * `categoria_org_nome_natureza_idx` — o SELECT antes do INSERT é conveniência,
+ * não garantia. Se duas abas abrirem ao mesmo tempo, o banco recusa a segunda e
+ * a releitura devolve a que venceu.
+ */
+export async function garantirCategoriaDeVendaExterna(): Promise<CategoriaVisivel> {
+  const contexto = await contextoComPermissao('editar_dados')
+
+  return comOrg(contexto.organizacaoId, async (tx) => {
+    const existentes = await repositorio.listar(contexto.organizacaoId, tx, {
+      natureza: 'receita',
+      incluirInativas: true,
+    })
+    const achada = existentes.find(
+      (categoria) => categoria.nome === NOME_CATEGORIA_VENDA_EXTERNA,
+    )
+    if (achada) return achada
+
+    const ordem = await repositorio.proximaOrdem(contexto.organizacaoId, tx, 'receita')
+    const id = await repositorio.inserir(contexto.organizacaoId, tx, {
+      nome: NOME_CATEGORIA_VENDA_EXTERNA,
+      natureza: 'receita',
+      // NÃO é bilheteria: camarote e pacote não entram no ticket médio, que é
+      // bilheteria dividida por pagante.
+      ehBilheteria: false,
+      ordem,
+      criadoPor: contexto.usuarioId,
+    })
+    const criada = await repositorio.porId(contexto.organizacaoId, tx, id)
+    if (!criada) throw naoEncontrado('categoria')
+    return criada
+  })
+}
+
 export async function excluir(id: string): Promise<{ excluida: boolean; desativada: boolean }> {
   const contexto = await contextoComPermissao('gerenciar_cadastros')
 
   return comOrg(contexto.organizacaoId, async (tx) => {
     const atual = await repositorio.porId(contexto.organizacaoId, tx, id)
     if (!atual) throw naoEncontrado('categoria')
+
+    /*
+     * A categoria de vendas externas não se apaga enquanto tiver venda.
+     *
+     * A regra geral (desativar em vez de excluir quando em uso) já impediria a
+     * perda de dado, mas deixaria a categoria INATIVA — e a aba de vendas
+     * passaria a lançar em lugar nenhum. A mensagem explícita evita o suporte
+     * de "sumiu a aba de vendas".
+     */
+    if (atual.nome === NOME_CATEGORIA_VENDA_EXTERNA && atual.emUso > 0) {
+      throw conflito(
+        'Esta categoria guarda as vendas externas já registradas e não pode ser removida. ' +
+          'Apague as vendas primeiro, na aba do evento.',
+      )
+    }
 
     if (atual.emUso > 0) {
       await repositorio.atualizar(contexto.organizacaoId, tx, id, {

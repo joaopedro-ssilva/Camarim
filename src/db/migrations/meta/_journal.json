@@ -43,6 +43,20 @@
       "when": 1789237487928,
       "tag": "0005_venda_externa",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1789244567979,
+      "tag": "0006_local_como_cadastro",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1789244608561,
+      "tag": "0007_derruba_local_texto",
+      "breakpoints": true
     }
   ]
 }

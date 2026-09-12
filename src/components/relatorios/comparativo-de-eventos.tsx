@@ -546,8 +546,8 @@ function LinhaComparada({ evento, timezone }: { evento: EventoNaLista; timezone:
                 {ROTULO_STATUS[evento.status]}
               </Etiqueta>
             </span>
-            {evento.local ? (
-              <span className="block truncate text-xs text-tinta3">{evento.local}</span>
+            {evento.localNome ? (
+              <span className="block truncate text-xs text-tinta3">{evento.localNome}</span>
             ) : null}
           </span>
         </Link>

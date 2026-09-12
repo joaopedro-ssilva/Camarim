@@ -18,7 +18,7 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core'
-import { categoria, pessoa } from './cadastros'
+import { categoria, local, pessoa } from './cadastros'
 import {
   colunaOrganizacao,
   colunasAuditoria,
@@ -34,8 +34,18 @@ export const evento = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     organizacaoId: colunaOrganizacao(),
     nome: text('nome').notNull(),
-    /** Campo livre. Local não é entidade no MVP e não vira cadastro. */
-    local: text('local'),
+    /*
+     * O local virou CADASTRO (ver cadastros.ts), então aqui é uma referência.
+     *
+     * A coluna de texto foi embora na migration 0006, que primeiro criou um
+     * registro de local para cada nome distinto e só depois derrubou o texto.
+     * Manter as duas seria duas fontes de verdade para a mesma pergunta.
+     *
+     * onDelete restrict: apagar um local com evento apontando para ele deixaria
+     * o histórico sem lugar. O service desativa em vez de apagar, exatamente
+     * como já faz com categoria e pessoa.
+     */
+    localId: uuid('local_id').references(() => local.id, { onDelete: 'restrict' }),
     /**
      * Cor de identidade, como slug da paleta fechada de `lib/cores.ts`.
      *

@@ -7,7 +7,6 @@ import { Botao } from '@/components/ui/botao'
 import { Entrada } from '@/components/ui/campo'
 import { useAvisos } from '@/components/ui/avisos'
 import { ReguaDeCor } from '@/components/ui/identidade'
-import { FiltroSimples } from '@/components/ui/selecao'
 import { atualizar, buscar, criar, mensagemDoErro, remover } from '@/lib/http'
 import { centavosDeTexto, formatarValor, somarLista } from '@/lib/money'
 import { chaves } from '@/lib/query'
@@ -39,6 +38,17 @@ import type { ReceitaVisivel } from '@/modules/receitas/types'
  * com espaço para texto longo, bom para registrar uma venda com história. O
  * mesmo registro aparece nas duas.
  *
+ * ## Onde a venda é lançada
+ *
+ * Numa categoria de receita FIXA, "Vendas externas", criada sob demanda na
+ * primeira venda registrada. Antes, a aba escolhia "a primeira categoria que não
+ * é bilheteria" — o que jogava camarote dentro de "Bar" se Bar viesse primeiro,
+ * e obrigava a corrigir depois. Com categoria própria, a venda nasce no lugar
+ * certo sem ninguém escolher nada.
+ *
+ * Sob demanda, e não semeada: cadastro que nasce cheio de linha que ninguém
+ * pediu é cadastro que o usuário aprende a ignorar.
+ *
  * ## O que conta como venda externa, e como eu errei isso primeiro
  *
  * A primeira versão filtrava por CATEGORIA, com padrão na primeira que não era
@@ -59,12 +69,10 @@ import type { ReceitaVisivel } from '@/modules/receitas/types'
 export function VendasDoEvento({
   eventoId,
   inicial,
-  categorias,
   podeEditar,
 }: {
   eventoId: string
   inicial: ReceitaVisivel[]
-  categorias: CategoriaVisivel[]
   podeEditar: boolean
 }) {
   const clienteDeQuery = useQueryClient()
@@ -85,14 +93,20 @@ export function VendasDoEvento({
     initialData: inicial,
   })
 
-/** As categorias em que uma venda externa pode entrar: tudo que não é bilheteria. */
-  const candidatas = useMemo(
-    () => categorias.filter((categoria) => !categoria.ehBilheteria),
-    [categorias],
-  )
-
-  /** Em qual categoria a PRÓXIMA venda entra. Não é filtro de leitura. */
-  const [categoriaNova, setCategoriaNova] = useState<string>(() => candidatas[0]?.id ?? '')
+  /**
+   * A categoria fixa, garantida no servidor.
+   *
+   * Roda uma vez quando a aba monta. É POST porque escreve na primeira chamada
+   * (ver o comentário da rota), e é idempotente, então voltar à aba não duplica.
+   *
+   * Enquanto não responde, o botão de registrar fica desabilitado em vez de
+   * sumir: sumir e reaparecer é pior que ficar um instante inativo.
+   */
+  const { data: categoriaDeVendas } = useQuery({
+    queryKey: ['categoria-vendas-externas'],
+    queryFn: () => criar<CategoriaVisivel>('/api/categorias/vendas-externas', {}),
+    staleTime: Infinity,
+  })
 
   /*
    * Ids criados nesta sessão, para a linha nova não sumir antes de ser
@@ -131,7 +145,7 @@ export function VendasDoEvento({
     mutationFn: () =>
       criar<ReceitaVisivel>('/api/receitas', {
         eventoId,
-        categoriaId: categoriaNova,
+        categoriaId: categoriaDeVendas!.id,
         descricao: 'nova venda',
         valorPrevistoCentavos: 0,
       }),
@@ -155,41 +169,12 @@ export function VendasDoEvento({
     onError: (erro) => avisos.falhou('não consegui excluir', mensagemDoErro(erro)),
   })
 
-  if (candidatas.length === 0) {
-    return (
-      <Vazio
-        titulo="Nenhuma categoria para venda"
-        descricao="Venda externa entra numa categoria de receita que não seja bilheteria — camarote, aniversário, patrocínio. Cadastre uma em Categorias."
-      />
-    )
-  }
-
   return (
     <div className="flex flex-col">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-linha px-3 py-2.5 sm:px-4">
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-tinta2">
-            {plural(vendas.length, 'venda registrada', 'vendas registradas')}
-          </span>
-          {/*
-            O seletor diz onde a PRÓXIMA venda entra — não filtra a lista. Rótulo
-            explícito porque um seletor ao lado de uma lista é lido como filtro
-            por padrão, e aqui ele não é.
-          */}
-          {podeEditar ? (
-            <span className="flex items-center gap-1.5 text-xs text-tinta3">
-              nova em
-              <FiltroSimples
-                rotulo="Categoria da próxima venda"
-                valor={categoriaNova}
-                aoMudar={setCategoriaNova}
-                opcoes={candidatas.map((categoria) => ({
-                  valor: categoria.id,
-                  rotulo: categoria.nome,
-                }))}
-              />
-            </span>
-          ) : null}
+        {/* O seletor de categoria saiu: agora só existe um destino possível. */}
+        <span className="text-sm text-tinta2">
+          {plural(vendas.length, 'venda registrada', 'vendas registradas')}
         </span>
 
         <span className="flex items-baseline gap-2">
@@ -217,7 +202,8 @@ export function VendasDoEvento({
           descricao="Registre aqui o que foi vendido por fora: camarote fechado no direct, pacote de aniversário adiantado no pix. O valor entra na receita do evento."
           acao={
             podeEditar ? (
-              <Botao variante="primario" onClick={() => adicionar.mutate()}>
+              <Botao variante="primario" disabled={!categoriaDeVendas}
+              onClick={() => adicionar.mutate()}>
                 Registrar venda
               </Botao>
             ) : null
@@ -239,7 +225,8 @@ export function VendasDoEvento({
 
       {podeEditar && vendas.length > 0 ? (
         <div className="border-t border-linha px-2 py-2 sm:px-3">
-          <Botao variante="fantasma" tamanho="sm" onClick={() => adicionar.mutate()}>
+          <Botao variante="fantasma" tamanho="sm" disabled={!categoriaDeVendas}
+              onClick={() => adicionar.mutate()}>
             + Registrar venda
           </Botao>
         </div>

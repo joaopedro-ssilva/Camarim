@@ -91,6 +91,44 @@ export const categoria = pgTable(
   ],
 )
 
+/**
+ * Local: onde a festa acontece.
+ *
+ * ## Por que virou cadastro, sendo que era campo livre
+ *
+ * `evento.local` era texto solto, e o formulario dizia "Campo livre; nao vira
+ * cadastro". Na pratica a mesma casa se repete em dezenas de eventos, e digitar
+ * de novo contraria o valor central do produto (nao digitar duas vezes). Pior:
+ * "Galpao 7", "Galpao 07" e "galpao 7" viravam tres lugares diferentes para
+ * qualquer agrupamento futuro.
+ *
+ * Com cadastro, o endereco vem junto — que e o que o produtor precisa mandar
+ * para DJ, fornecedor e publico — e a capacidade preenche a do evento sozinha.
+ *
+ * ## Capacidade aqui e capacidade no evento
+ *
+ * Sao campos diferentes de proposito. O local tem a lotacao FISICA; o evento
+ * pode operar abaixo dela (metade da casa, area VIP fechada). A do local so
+ * sugere a do evento quando esta vazia, e nunca sobrescreve.
+ */
+export const local = pgTable(
+  'local',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizacaoId: colunaOrganizacao(),
+    nome: text('nome').notNull(),
+    endereco: text('endereco'),
+    /** Lotacao fisica do lugar. Sugere a do evento, nunca a substitui. */
+    capacidade: integer('capacidade'),
+    observacoes: text('observacoes'),
+    ordem: integer('ordem').notNull().default(0),
+    ativo: boolean('ativo').notNull().default(true),
+    ...colunasTempo(),
+    ...colunasAuditoria(),
+  },
+  (t) => [uniqueIndex('local_org_nome_idx').on(t.organizacaoId, t.nome)],
+)
+
 export const canalPost = pgTable(
   'canal_post',
   {
@@ -125,5 +163,7 @@ export type Pessoa = typeof pessoa.$inferSelect
 export type NovaPessoa = typeof pessoa.$inferInsert
 export type Categoria = typeof categoria.$inferSelect
 export type NovaCategoria = typeof categoria.$inferInsert
+export type Local = typeof local.$inferSelect
+export type NovoLocal = typeof local.$inferInsert
 export type CanalPost = typeof canalPost.$inferSelect
 export type NovoCanalPost = typeof canalPost.$inferInsert

@@ -11,6 +11,7 @@ import { chaves } from '@/lib/query'
 import { plural } from '@/lib/ui'
 import { EmblemaDeEvento } from '@/components/ui/identidade'
 import { SeletorDeCor } from '@/components/ui/seletor-de-cor'
+import type { LocalVisivel } from '@/modules/locais/types'
 import { FiltroSimples } from '@/components/ui/selecao'
 import { ROTULO_STATUS, type StatusEvento } from '@/modules/eventos/schema'
 import { ehCorDeIdentidade, type CorDeIdentidade } from '@/lib/cores'
@@ -35,7 +36,7 @@ interface Rascunho {
   status: StatusEvento
   /** null = a cor é derivada do nome (lib/cores.ts). */
   cor: CorDeIdentidade | null
-  local: string
+  localId: string
   dataInicioLocal: string
   dataFimLocal: string
   capacidade: string
@@ -45,7 +46,7 @@ interface Rascunho {
 interface RascunhoDoServidor {
   nome: string
   cor: string | null
-  local: string | null
+  localId: string | null
   dataInicioLocal: string
   dataFimLocal: string
   capacidade: number | null
@@ -91,6 +92,19 @@ export function FormularioDeEvento({
   /** Necessário só em 'editar', para converter o instante salvo em hora local. */
   timezone?: string
 }) {
+  /*
+   * Os locais cadastrados, para o seletor.
+   *
+   * `staleTime` alto porque cadastro de local muda raramente e o formulário
+   * abre muitas vezes: buscar de novo a cada abertura seria ida ao servidor para
+   * devolver a mesma lista.
+   */
+  const { data: locais = [] } = useQuery({
+    queryKey: ['locais'],
+    queryFn: () => buscar<LocalVisivel[]>('/api/locais'),
+    staleTime: 5 * 60 * 1000,
+  })
+
   const clienteDeQuery = useQueryClient()
   const avisos = useAvisos()
   const duplicando = modo === 'duplicar'
@@ -124,7 +138,7 @@ export function FormularioDeEvento({
       nome: origem.nome,
       status: origem.status,
       cor: ehCorDeIdentidade(origem.cor) ? origem.cor : null,
-      local: origem.local ?? '',
+      localId: origem.localId ?? '',
       dataInicioLocal: utcParaInputLocal(origem.dataInicio, timezone),
       dataFimLocal: utcParaInputLocal(origem.dataFim, timezone),
       capacidade: origem.capacidade === null ? '' : String(origem.capacidade),
@@ -142,7 +156,8 @@ export function FormularioDeEvento({
       status: 'planejado',
       // A festa duplicada herda a cor da origem: é a mesma série.
       cor: ehCorDeIdentidade(doServidor.cor) ? doServidor.cor : null,
-      local: doServidor.local ?? '',
+      // A cópia herda o local da origem: é a mesma casa, na maioria das vezes.
+      localId: doServidor.localId ?? '',
       dataInicioLocal: doServidor.dataInicioLocal,
       dataFimLocal: doServidor.dataFimLocal,
       capacidade: doServidor.capacidade === null ? '' : String(doServidor.capacidade),
@@ -158,7 +173,8 @@ export function FormularioDeEvento({
         // Só na edição: em criar e duplicar o servidor aplica o padrão, e mandar
         // "planejado" explicitamente seria decidir por ele.
         ...(editando && { status: rascunho.status }),
-        local: rascunho.local,
+        // String vazia significa "sem local", e o contrato espera null.
+        localId: rascunho.localId || null,
         dataInicioLocal: rascunho.dataInicioLocal,
         dataFimLocal: rascunho.dataFimLocal,
         capacidade: rascunho.capacidade === '' ? null : Number(rascunho.capacidade),
@@ -319,10 +335,44 @@ export function FormularioDeEvento({
             </span>
           )}
         </Campo>
+        {/*
+          O local deixou de ser texto livre e virou seleção do cadastro.
 
-        <Campo rotulo="Local" ajuda="Campo livre; não vira cadastro" erro={erro('local')}>
-          {(props) => <Entrada {...props} {...campo('local')} placeholder="Galpão 7" />}
-        </Campo>
+          Era "Campo livre; não vira cadastro" — decisão revista pelo dono do
+          produto, e com razão: a mesma casa se repete em dezenas de eventos, e
+          redigitar contraria o valor central do produto. Pior, "Galpão 7" e
+          "Galpão 07" viravam dois lugares para qualquer agrupamento futuro.
+
+          Escolher um local com capacidade preenche a capacidade do evento
+          quando ela está VAZIA. Nunca sobrescreve: a lotação do evento pode ser
+          menor que a da casa (meia casa, área VIP fechada), e apagar um número
+          que o usuário digitou é a forma mais rápida de perder a confiança dele.
+        */}
+        <label className="flex flex-col gap-1.5">
+          <span className="text-xs font-medium text-tinta2">Local</span>
+          <FiltroSimples
+            rotulo="Local do evento"
+            valor={rascunho.localId}
+            aoMudar={(valor) => {
+              const escolhido = locais.find((item) => item.id === valor)
+              setRascunho((atual) => ({
+                ...atual,
+                localId: valor,
+                ...(atual.capacidade === '' && escolhido?.capacidade
+                  ? { capacidade: String(escolhido.capacidade) }
+                  : {}),
+              }))
+            }}
+            opcoes={[
+              { valor: '', rotulo: 'Sem local definido' },
+              ...locais.map((item) => ({ valor: item.id, rotulo: item.nome })),
+            ]}
+            className="w-full"
+          />
+          <span className="text-2xs text-tinta3">
+            Cadastre casas e galpões em Cadastros · Locais
+          </span>
+        </label>
 
         <LinhaDeCampos>
           <Campo rotulo="Início" obrigatorio erro={erro('dataInicioLocal')}>
@@ -419,7 +469,7 @@ function rascunhoInicial(): Rascunho {
     // Nasce sem cor escolhida: o emblema já mostra a derivada do nome, e o
     // usuário só mexe se quiser outra.
     cor: null,
-    local: '',
+    localId: '',
     dataInicioLocal: `${dia}T22:00`,
     dataFimLocal: deslocarDataHoraLocal(`${dia}T04:00`, 1),
     capacidade: '',

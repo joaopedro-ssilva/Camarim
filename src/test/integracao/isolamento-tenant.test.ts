@@ -27,6 +27,7 @@ import { pool } from '@/db'
 import * as esquema from '@/db/schema'
 import * as repoCategorias from '@/modules/categorias/repository/categoria.repo'
 import * as repoCanais from '@/modules/canais/repository/canal.repo'
+import * as repoLocais from '@/modules/locais/repository/local.repo'
 import * as repoPessoas from '@/modules/pessoas/repository/pessoa.repo'
 import * as repoEventos from '@/modules/eventos/repository/evento.repo'
 import * as repoCustos from '@/modules/custos/repository/custo.repo'
@@ -41,6 +42,7 @@ interface Cenario {
   categoriaCustoId: string
   categoriaReceitaId: string
   canalId: string
+  localId: string
   pessoaId: string
   eventoId: string
   custoId: string
@@ -99,6 +101,15 @@ async function montarCenario(rotulo: string): Promise<Cenario> {
       ordem: 0,
       criadoPor: usuarioId,
     })
+    const localId = await repoLocais.inserir(organizacaoId, tx, {
+      nome: `Casa ${rotulo}`,
+      endereco: `Rua ${rotulo}, 100`,
+      capacidade: 300,
+      observacoes: null,
+      ordem: 0,
+      criadoPor: usuarioId,
+    })
+
     const canalId = await repoCanais.inserir(organizacaoId, tx, {
       nome: `Instagram ${rotulo}`,
       instagram: null,
@@ -119,7 +130,7 @@ async function montarCenario(rotulo: string): Promise<Cenario> {
     })
     const eventoId = await repoEventos.inserir(organizacaoId, tx, {
       nome: `Festa ${rotulo}`,
-      local: 'Galpão',
+      localId,
       dataInicio: new Date('2026-09-11T22:00:00Z'),
       dataFim: new Date('2026-09-12T05:00:00Z'),
       capacidade: 300,
@@ -178,6 +189,7 @@ async function montarCenario(rotulo: string): Promise<Cenario> {
       categoriaCustoId,
       categoriaReceitaId,
       canalId,
+      localId,
       pessoaId,
       eventoId,
       custoId,
@@ -217,6 +229,31 @@ describe('leitura: a organização B nunca enxerga dado da A', () => {
       repoCategorias.porId(b.organizacaoId, tx, a.categoriaCustoId),
     )
     expect(alheia).toBeNull()
+  })
+
+  it('locais', async () => {
+    const lista = await comOrg(b.organizacaoId, (tx) => repoLocais.listar(b.organizacaoId, tx))
+    expect(lista.map((item) => item.id)).not.toContain(a.localId)
+
+    const alheio = await comOrg(b.organizacaoId, (tx) =>
+      repoLocais.porId(b.organizacaoId, tx, a.localId),
+    )
+    expect(alheio).toBeNull()
+
+    // Escrita cruzada precisa falhar silenciosamente (0 linhas), não estourar:
+    // é assim que o filtro por organizacao_id se comporta quando o id é alheio.
+    const alterou = await comOrg(b.organizacaoId, (tx) =>
+      repoLocais.atualizar(b.organizacaoId, tx, a.localId, {
+        nome: 'invadido',
+        atualizadoPor: b.usuarioId,
+      }),
+    )
+    expect(alterou).toBe(false)
+
+    const excluiu = await comOrg(b.organizacaoId, (tx) =>
+      repoLocais.excluir(b.organizacaoId, tx, a.localId),
+    )
+    expect(excluiu).toBe(false)
   })
 
   it('canais', async () => {
@@ -474,6 +511,7 @@ describe('cobertura', () => {
     'organizacao/repository/organizacao.repo.ts',
     'recorrentes/repository/recorrente.repo.ts',
     'cronograma/repository/cronograma.repo.ts',
+    'locais/repository/local.repo.ts',
   ]
 
   it('todo repository do projeto está coberto por este teste', () => {

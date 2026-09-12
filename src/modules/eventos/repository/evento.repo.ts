@@ -13,6 +13,7 @@ import {
   categoria,
   custoEvento,
   evento,
+  local,
   postPlanejado,
   receitaEvento,
 } from '@/db/schema'
@@ -23,7 +24,17 @@ import type { EventoBase } from '../types'
 const colunasEvento = {
   id: evento.id,
   nome: evento.nome,
-  local: evento.local,
+  localId: evento.localId,
+  /*
+   * O NOME do local vem junto, por join.
+   *
+   * A tela precisa dele em toda lista de evento, e sem isto ela teria de buscar
+   * o cadastro de locais em separado e casar no cliente — uma segunda ida ao
+   * servidor para mostrar uma palavra. `leftJoin` e não `innerJoin`: evento sem
+   * local é válido (a casa ainda não foi definida), e um innerJoin sumiria com
+   * ele da lista sem avisar.
+   */
+  localNome: local.nome,
   cor: evento.cor,
   dataInicio: evento.dataInicio,
   dataFim: evento.dataFim,
@@ -39,7 +50,8 @@ const colunasEvento = {
 type LinhaEvento = {
   id: string
   nome: string
-  local: string | null
+  localId: string | null
+  localNome: string | null
   cor: string | null
   dataInicio: Date
   dataFim: Date
@@ -56,7 +68,8 @@ function paraEventoBase(linha: LinhaEvento): EventoBase {
   return {
     id: linha.id,
     nome: linha.nome,
-    local: linha.local,
+    localId: linha.localId,
+    localNome: linha.localNome,
     cor: linha.cor,
     dataInicio: linha.dataInicio,
     dataFim: linha.dataFim,
@@ -98,6 +111,7 @@ export async function listar(
   const consulta = executor
     .select(colunasEvento)
     .from(evento)
+    .leftJoin(local, eq(local.id, evento.localId))
     .where(and(...condicoesDaListagem(organizacaoId, filtro)))
     .orderBy(desc(evento.dataInicio))
     .$dynamic()
@@ -116,6 +130,7 @@ export async function proximos(
   const linhas = await executor
     .select(colunasEvento)
     .from(evento)
+    .leftJoin(local, eq(local.id, evento.localId))
     .where(
       and(
         eq(evento.organizacaoId, organizacaoId),
@@ -137,6 +152,7 @@ export async function porId(
   const linhas = await executor
     .select(colunasEvento)
     .from(evento)
+    .leftJoin(local, eq(local.id, evento.localId))
     .where(and(eq(evento.organizacaoId, organizacaoId), eq(evento.id, id)))
     .limit(1)
   const linha = linhas[0]
@@ -225,7 +241,7 @@ export async function linhasDosEventos(
 export interface DadosEvento {
   nome: string
   cor?: string | null
-  local: string | null
+  localId?: string | null
   dataInicio: Date
   dataFim: Date
   capacidade: number | null
@@ -247,7 +263,7 @@ export async function inserir(
       organizacaoId,
       nome: dados.nome,
       cor: dados.cor ?? null,
-      local: dados.local,
+      localId: dados.localId ?? null,
       dataInicio: dados.dataInicio,
       dataFim: dados.dataFim,
       capacidade: dados.capacidade,

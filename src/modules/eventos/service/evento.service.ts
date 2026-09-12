@@ -233,7 +233,7 @@ export async function criar(entradaBruta: EntradaCriarEvento): Promise<EventoDet
     repositorio.inserir(contexto.organizacaoId, tx, {
       nome: entrada.nome,
       cor: entrada.cor ?? null,
-      local: entrada.local,
+      localId: entrada.localId,
       // A hora digitada é hora local da organização, não do navegador.
       dataInicio: localParaUtc(entrada.dataInicioLocal, contexto.timezone),
       dataFim: localParaUtc(entrada.dataFimLocal, contexto.timezone),
@@ -273,7 +273,7 @@ export async function atualizar(
     const alterou = await repositorio.atualizar(contexto.organizacaoId, tx, id, {
       ...(entrada.nome !== undefined && { nome: entrada.nome }),
       ...(entrada.cor !== undefined && { cor: entrada.cor ?? null }),
-      ...(entrada.local !== undefined && { local: entrada.local }),
+      ...(entrada.localId !== undefined && { local: entrada.localId }),
       ...(entrada.dataInicioLocal !== undefined && { dataInicio: inicio }),
       ...(entrada.dataFimLocal !== undefined && { dataFim: fim }),
       ...(entrada.capacidade !== undefined && { capacidade: entrada.capacidade }),
@@ -331,7 +331,7 @@ export async function prepararDuplicacao(origemId: string): Promise<RascunhoDeDu
   return {
     nome: origem.nome,
     cor: origem.cor,
-    local: origem.local,
+    local: origem.localId,
     dataInicioLocal: sugestao.dataInicioLocal,
     dataFimLocal: sugestao.dataFimLocal,
     capacidade: origem.capacidade,
@@ -370,7 +370,7 @@ export async function duplicar(entradaBruta: EntradaDuplicarEvento): Promise<{
     const novoId = await repositorio.inserir(contexto.organizacaoId, tx, {
       nome: entrada.nome,
       cor: entrada.cor ?? origem.cor,
-      local: entrada.local,
+      localId: entrada.localId,
       dataInicio: localParaUtc(entrada.dataInicioLocal, contexto.timezone),
       dataFim: localParaUtc(entrada.dataFimLocal, contexto.timezone),
       capacidade: entrada.capacidade,

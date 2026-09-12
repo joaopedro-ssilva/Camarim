@@ -59,7 +59,14 @@ export const criarEvento = z
   .object({
     nome: z.string().trim().min(1, 'dê um nome ao evento').max(120, 'no máximo 120 caracteres'),
     cor: corDeIdentidade.nullish(),
-    local: textoOpcional(120),
+    /*
+     * O local deixou de ser texto e virou referência ao cadastro.
+     *
+     * `nullish` porque evento sem local é válido: a casa costuma ser fechada
+     * depois do nome e da data. O que não pode é apontar para um id de outra
+     * organização — o service confere isso, e o RLS recusaria de qualquer jeito.
+     */
+    localId: z.uuid('escolha um local').nullish().transform((valor) => valor ?? null),
     dataInicioLocal: dataHoraLocal,
     dataFimLocal: dataHoraLocal,
     capacidade: inteiroOpcional(1_000_000),
@@ -76,7 +83,11 @@ export const atualizarEvento = z
   .object({
     nome: z.string().trim().min(1, 'dê um nome ao evento').max(120).optional(),
     cor: corDeIdentidade.nullish(),
-    local: textoOpcional(120).optional(),
+    localId: z
+      .uuid('escolha um local')
+      .nullish()
+      .transform((valor) => valor ?? null)
+      .optional(),
     dataInicioLocal: dataHoraLocal.optional(),
     dataFimLocal: dataHoraLocal.optional(),
     capacidade: inteiroOpcional(1_000_000).optional(),
@@ -103,7 +114,7 @@ export const duplicarEvento = z.object({
   origemId: z.uuid(),
   nome: z.string().trim().min(1, 'dê um nome ao evento').max(120),
   cor: corDeIdentidade.nullish(),
-  local: textoOpcional(120),
+  localId: z.uuid().nullish().transform((valor) => valor ?? null),
   dataInicioLocal: dataHoraLocal,
   dataFimLocal: dataHoraLocal,
   capacidade: inteiroOpcional(1_000_000),
