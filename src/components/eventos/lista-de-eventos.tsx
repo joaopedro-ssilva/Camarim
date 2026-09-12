@@ -20,7 +20,7 @@ import { formatarPercentual } from '@/lib/money'
 import { chaves } from '@/lib/query'
 import { buscar } from '@/lib/http'
 import { cn, plural } from '@/lib/ui'
-import { TOM_STATUS } from '@/modules/eventos/domain/evento'
+import { entraNasAgregacoes, TOM_STATUS } from '@/modules/eventos/domain/evento'
 import { ROTULO_STATUS, type StatusEvento } from '@/modules/eventos/schema'
 import type { EventoNaLista } from '@/modules/eventos/types'
 import { reidratarEvento, type EventoNaListaSerializado } from '@/modules/eventos/wire'
@@ -116,8 +116,26 @@ export function ListaDeEventos({
     })
   }, [eventos, busca, status, ordenacao])
 
+  /**
+   * O "a pagar" do cabeçalho, e ele NÃO é a soma da lista visível.
+   *
+   * Cancelado e arquivado ficam fora de qualquer agregação (seção 7), e este
+   * total estava somando tudo que aparecia na tela. Com um evento cancelado de
+   * porte grande, o cabeçalho anunciava dívida que não existe — a festa não vai
+   * acontecer e os custos dela não vão ser pagos.
+   *
+   * A lista continua MOSTRANDO cancelado, de propósito: é para isso que existe
+   * o filtro de status. O que não pode é entrar na conta.
+   *
+   * O bug era invisível até a seed passar a ter um evento cancelado. Ficam as
+   * duas lições: agregado da tela precisa da mesma regra de domínio que o
+   * servidor usa, e seed sem caso de borda é seed que esconde bug.
+   */
   const totalEmAberto = useMemo(
-    () => visiveis.reduce((soma, evento) => soma + evento.custosPendentesCentavos, 0),
+    () =>
+      visiveis
+        .filter(entraNasAgregacoes)
+        .reduce((soma, evento) => soma + evento.custosPendentesCentavos, 0),
     [visiveis],
   )
 
