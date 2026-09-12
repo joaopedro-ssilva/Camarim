@@ -506,22 +506,31 @@ quebrado sobreviveram em todas as telas por duas rodadas. Leia o console junto: 
 
 ## 9. Estado do projeto
 
-| Fase | Conteúdo | Situação |
-|---|---|---|
-| 0 | Projeto, Tailwind, Radix, Drizzle, Better Auth, RLS, ESLint de fronteiras, libs de money/dates/tenant | **pronto** |
-| 1 | Cadastros globais: pessoas, categorias, canais | **pronto** |
-| 2 | Evento: CRUD, lista, arquivar | **pronto** |
-| 3 | Custos do evento, grade editável desktop | **pronto** (cards de celular incluídos) |
-| 4 | Receitas, cálculos de domínio com testes, cards de resultado | **pronto** |
-| 5 | Contas a pagar e ponto de equilíbrio | **pronto** |
-| 6 | Duplicar evento | **pronto** (antecipado — é a feature não-cortável) |
-| 7 | Dashboards geral e comparativo | **pronto** |
-| 8 | Custos recorrentes e apuração mensal | **pronto** |
-| 9 | Cronograma de posts | **pronto** |
-| 10 | Exportação CSV, convite de membros, polimento, acessibilidade | **pronto** |
+> **O plano das fases é da especificação, seção 11 ("Ordem de construção").** Esta tabela não
+> repete o plano: ela diz o que foi ENTREGUE, ONDE o código está e O QUE divergiu do plano. Para
+> revisar uma fase, leia a linha dela na especificação e a linha correspondente aqui.
 
-**As dez fases da especificação estão entregues.** O que resta é dívida conhecida e
-configuração de produção, não funcionalidade — ver abaixo e em DESAFIOS.md.
+| Fase | Situação | Onde o código mora | Divergiu do plano? |
+|---|---|---|---|
+| 0 | **parcial** | `db/`, `lib/`, `eslint.config.mjs`, `instrumentation*.ts` | **Sim.** O plano inclui Neon, deploy na Vercel e Sentry ligado. Nada disso existe: o banco é Postgres local em Docker, não há deploy, e o Sentry é no-op sem DSN. O CÓDIGO da fase está pronto; a INFRAESTRUTURA não. Ver "Dívidas conhecidas" e DESAFIOS.md 2.12. |
+| 1 | pronto | `modules/{pessoas,categorias,canais,locais}`, `components/cadastros/` | Ganhou um cadastro a mais que o plano: **locais** (migrations 0006 e 0007). |
+| 2 | pronto | `modules/eventos`, `components/eventos/` | Ganhou editar evento (nome, cor, data, situação), que o plano não previa. |
+| 3 | pronto | `components/grades/grade-de-custos.tsx` | Não. Grade de desktop e cartão de celular, como pedido. |
+| 4 | pronto | `modules/receitas`, `modules/relatorios/domain/calculos.ts` | Não. Os cálculos são funções puras testadas, e rodam iguais no servidor e no cliente. |
+| 5 | pronto | `components/eventos/{contas-a-pagar,ponto-de-equilibrio}.tsx` | Não. Duas decisões de produto ficaram embutidas: ver DESAFIOS.md 2.3. |
+| 6 | pronto | `evento.service.duplicar`, `evento.repo.copiarCampanha` | Antecipado de propósito — é a feature não-cortável. |
+| 7 | pronto | `app/(app)/dashboard`, `components/relatorios/` | Não. Decisões que precisam de confirmação: DESAFIOS.md 2.14. |
+| 8 | pronto | `modules/recorrentes`, `components/mensal/` | Não. |
+| 9 | pronto | `modules/cronograma`, `components/cronograma/` | Sem versão de celular própria (DESAFIOS.md 2.18). |
+| 10 | **parcial** | `modules/relatorios/domain/csv.ts`, `modules/organizacao` | **Sim.** CSV e convite entregues; o convite é o único fluxo sem teste de integração, e a auditoria de acessibilidade é própria e básica. Detalhado em DESAFIOS.md 2.18. |
+
+**A FUNCIONALIDADE das dez fases está entregue.** As duas marcadas "parcial" não têm código
+faltando: a 0 depende de infraestrutura que o dono do produto precisa contratar (domínio, Neon,
+Vercel, DSN do Sentry) e a 10 tem lacunas de verificação, não de recurso. Nenhuma outra fase
+tem pendência.
+
+Esta distinção existe porque "pronto" chapado nas onze linhas escondia justamente o que falta
+para o sistema rodar fora desta máquina.
 
 ### Depois das dez fases
 
