@@ -13,6 +13,8 @@ const contagemDeUso = sql<number>`(
 const colunas = {
   id: canalPost.id,
   nome: canalPost.nome,
+  instagram: canalPost.instagram,
+  telefone: canalPost.telefone,
   ordem: canalPost.ordem,
   ativo: canalPost.ativo,
   emUso: contagemDeUso,
@@ -57,13 +59,21 @@ export async function proximaOrdem(organizacaoId: string, executor: Executor): P
 export async function inserir(
   organizacaoId: string,
   executor: Executor,
-  dados: { nome: string; ordem: number; criadoPor: string },
+  dados: {
+    nome: string
+    instagram: string | null
+    telefone: string | null
+    ordem: number
+    criadoPor: string
+  },
 ): Promise<string> {
   const linhas = await executor
     .insert(canalPost)
     .values({
       organizacaoId,
       nome: dados.nome,
+      instagram: dados.instagram,
+      telefone: dados.telefone,
       ordem: dados.ordem,
       criadoPor: dados.criadoPor,
       atualizadoPor: dados.criadoPor,
@@ -78,12 +88,20 @@ export async function atualizar(
   organizacaoId: string,
   executor: Executor,
   id: string,
-  dados: { nome?: string | undefined; ativo?: boolean | undefined; atualizadoPor: string },
+  dados: {
+    nome?: string | undefined
+    instagram?: string | null | undefined
+    telefone?: string | null | undefined
+    ativo?: boolean | undefined
+    atualizadoPor: string
+  },
 ): Promise<boolean> {
   const linhas = await executor
     .update(canalPost)
     .set({
       ...(dados.nome !== undefined && { nome: dados.nome }),
+      ...(dados.instagram !== undefined && { instagram: dados.instagram }),
+      ...(dados.telefone !== undefined && { telefone: dados.telefone }),
       ...(dados.ativo !== undefined && { ativo: dados.ativo }),
       atualizadoPor: dados.atualizadoPor,
     })

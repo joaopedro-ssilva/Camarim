@@ -29,6 +29,8 @@ export async function criar(entradaBruta: EntradaCriarCanal): Promise<CanalVisiv
     const ordem = await repositorio.proximaOrdem(contexto.organizacaoId, tx)
     const id = await repositorio.inserir(contexto.organizacaoId, tx, {
       nome: entrada.nome,
+      instagram: entrada.instagram,
+      telefone: entrada.telefone,
       ordem,
       criadoPor: contexto.usuarioId,
     })
@@ -48,6 +50,8 @@ export async function atualizar(
   return comOrg(contexto.organizacaoId, async (tx) => {
     const alterou = await repositorio.atualizar(contexto.organizacaoId, tx, id, {
       nome: entrada.nome,
+      instagram: entrada.instagram,
+      telefone: entrada.telefone,
       ativo: entrada.ativo,
       atualizadoPor: contexto.usuarioId,
     })
@@ -107,6 +111,9 @@ export async function garantirPadroes(nomes: string[]): Promise<number> {
       const ordem = await repositorio.proximaOrdem(contexto.organizacaoId, tx)
       await repositorio.inserir(contexto.organizacaoId, tx, {
         nome,
+        // Canal padrao nasce sem contato: quem sabe o @ da casa e o usuario.
+        instagram: null,
+        telefone: null,
         ordem,
         criadoPor: contexto.usuarioId,
       })

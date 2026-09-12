@@ -77,6 +77,21 @@ export const canalPost = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     organizacaoId: colunaOrganizacao(),
     nome: text('nome').notNull(),
+    /*
+     * O contato do canal: o @ do perfil ou o número que atende.
+     *
+     * São duas colunas, e não um campo genérico "identificador", pelos mesmos
+     * nomes que `pessoa` já usa. Isso paga três coisas de graça: os formatadores
+     * de `pessoas/domain` (`urlDoInstagram`, `formatarTelefone`) servem aqui sem
+     * adaptação, o @ vira link clicável para o perfil e o número vira `tel:`.
+     * Um campo só, misturando "@casa" e "11999990000", não daria nem link nem
+     * máscara — e ninguém sabe qual dos dois está lá sem olhar.
+     *
+     * As duas são opcionais e normalmente só uma é preenchida: canal de
+     * Instagram tem @, canal de WhatsApp tem número.
+     */
+    instagram: text('instagram'),
+    telefone: text('telefone'),
     ordem: integer('ordem').notNull().default(0),
     ativo: boolean('ativo').notNull().default(true),
     ...colunasTempo(),

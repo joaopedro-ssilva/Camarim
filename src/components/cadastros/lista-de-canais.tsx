@@ -48,11 +48,18 @@ export function ListaDeCanais({
     onError: (erro) => avisos.falhou('não consegui criar', mensagemDoErro(erro)),
   })
 
-  const renomear = useMutation({
-    mutationFn: ({ id, nome }: { id: string; nome: string }) =>
-      atualizar<CanalVisivel>(`/api/canais/${id}`, { nome }),
+  /**
+   * Uma mutação para os três campos, não três mutações.
+   *
+   * Nome, @ e telefone são campos da MESMA linha e o PATCH aceita qualquer
+   * subconjunto (`atualizarCanal` é todo opcional). Uma mutação por campo
+   * triplicaria o tratamento de erro e o invalidate sem nenhum ganho.
+   */
+  const editar = useMutation({
+    mutationFn: ({ id, mudanca }: { id: string; mudanca: Partial<CanalVisivel> }) =>
+      atualizar<CanalVisivel>(`/api/canais/${id}`, mudanca),
     onSuccess: invalidar,
-    onError: (erro) => avisos.falhou('não consegui renomear', mensagemDoErro(erro)),
+    onError: (erro) => avisos.falhou('não consegui salvar', mensagemDoErro(erro)),
   })
 
   const excluir = useMutation({
@@ -134,28 +141,53 @@ export function ListaDeCanais({
                     ⠿
                   </span>
 
-                  <input
-                    defaultValue={canal.nome}
-                    aria-label={`Renomear o canal ${canal.nome}`}
-                    disabled={!podeEditar}
-                    onBlur={(evento) => {
-                      const nome = evento.target.value.trim()
-                      if (nome && nome !== canal.nome) renomear.mutate({ id: canal.id, nome })
-                    }}
-                    onKeyDown={(evento) => {
-                      if (evento.key === 'Enter') evento.currentTarget.blur()
-                      if (evento.key === 'Escape') {
-                        evento.currentTarget.value = canal.nome
-                        evento.currentTarget.blur()
-                      }
+                  <CampoInline
+                    valor={canal.nome}
+                    rotulo={`Renomear o canal ${canal.nome}`}
+                    desabilitado={!podeEditar}
+                    aoGravar={(nome) => {
+                      if (nome) editar.mutate({ id: canal.id, mudanca: { nome } })
                     }}
                     className={cn(
-                      // Mais alto no celular, denso no desktop: 30px de altura é alvo de
-                    // ponteiro, não de polegar.
-                    'min-w-0 flex-1 border border-transparent bg-transparent px-1.5 py-2 sm:py-1',
-                      'text-sm outline-none hover:border-linha focus:border-acento',
+                      'flex-1',
                       canal.ativo ? 'text-tinta' : 'text-tinta3 line-through',
                     )}
+                  />
+
+                  {/*
+                    O contato do canal: o @ do perfil ou o número que atende.
+
+                    Dois campos, não um "contato" que adivinha o tipo pelo
+                    conteúdo. Adivinhar erra em caso real — perfil que começa com
+                    número, telefone colado sem símbolo — e o erro é silencioso:
+                    o link vai para o lugar errado e ninguém percebe até clicar.
+
+                    Normalmente só um dos dois é preenchido, e é por isso que os
+                    dois ficam visíveis vazios: um campo escondido atrás de menu
+                    não é descoberto, e o pedido era justamente poder anexar o
+                    contato.
+                  */}
+                  <CampoInline
+                    valor={canal.instagram ?? ''}
+                    rotulo={`@ do canal ${canal.nome}`}
+                    prefixo="@"
+                    espaco="perfil"
+                    desabilitado={!podeEditar}
+                    aoGravar={(instagram) =>
+                      editar.mutate({ id: canal.id, mudanca: { instagram: instagram || null } })
+                    }
+                    className="w-40 shrink-0 text-tinta2"
+                  />
+
+                  <CampoInline
+                    valor={canal.telefone ?? ''}
+                    rotulo={`Telefone do canal ${canal.nome}`}
+                    espaco="telefone"
+                    desabilitado={!podeEditar}
+                    aoGravar={(telefone) =>
+                      editar.mutate({ id: canal.id, mudanca: { telefone: telefone || null } })
+                    }
+                    className="num w-32 shrink-0 text-tinta2"
                   />
 
                   {canal.emUso > 0 ? (
@@ -205,5 +237,70 @@ export function ListaDeCanais({
         </Painel>
       </div>
     </>
+  )
+}
+
+/**
+ * Campo que se edita no lugar: grava ao sair, Enter confirma, Esc desfaz.
+ *
+ * Existe porque a linha de canal tem TRÊS campos com exatamente esse
+ * comportamento, e copiar o par onBlur/onKeyDown três vezes é como um deles
+ * acaba divergindo em silêncio — o Esc que não volta, o Enter que não fecha.
+ *
+ * Não grava a cada tecla de propósito: seriam dez PATCH para digitar um @.
+ */
+function CampoInline({
+  valor,
+  rotulo,
+  prefixo,
+  espaco,
+  desabilitado,
+  aoGravar,
+  className,
+}: {
+  valor: string
+  rotulo: string
+  /** Símbolo fixo à esquerda, fora do input. O "@" não é parte do dado. */
+  prefixo?: string
+  espaco?: string
+  desabilitado?: boolean
+  aoGravar: (valor: string) => void
+  className?: string
+}) {
+  return (
+    <span className={cn('flex min-w-0 items-center', className)}>
+      {prefixo ? (
+        <span aria-hidden className="shrink-0 pl-1.5 text-xs text-tinta3">
+          {prefixo}
+        </span>
+      ) : null}
+      <input
+        // `key` amarrado ao valor do servidor: depois que a mutação confirma, o
+        // defaultValue sozinho não recria o input e o campo mostraria o texto
+        // antigo se outra aba tivesse editado.
+        key={valor}
+        defaultValue={valor}
+        aria-label={rotulo}
+        placeholder={espaco}
+        disabled={desabilitado}
+        onBlur={(evento) => {
+          const novo = evento.target.value.trim()
+          if (novo !== valor) aoGravar(novo)
+        }}
+        onKeyDown={(evento) => {
+          if (evento.key === 'Enter') evento.currentTarget.blur()
+          if (evento.key === 'Escape') {
+            evento.currentTarget.value = valor
+            evento.currentTarget.blur()
+          }
+        }}
+        className={cn(
+          // Mais alto no celular, denso no desktop: 30px de altura é alvo de
+          // ponteiro, não de polegar.
+          'min-w-0 flex-1 border border-transparent bg-transparent px-1.5 py-2 sm:py-1',
+          'text-sm outline-none placeholder:text-tinta3/60 hover:border-linha focus:border-acento',
+        )}
+      />
+    </span>
   )
 }

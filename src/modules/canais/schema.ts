@@ -7,10 +7,45 @@ import { z } from 'zod'
  */
 const nome = z.string().trim().min(1, 'dê um nome ao canal').max(40, 'no máximo 40 caracteres')
 
-export const criarCanal = z.object({ nome })
+/**
+ * Texto opcional em que string vazia do formulário vira null no banco.
+ *
+ * Mesma forma do helper de `pessoas/schema.ts`, e de propósito: campo de
+ * contato vazio precisa gravar null, não '', senão a tela mostra um link para
+ * lugar nenhum e o índice único de uma futura coluna reclamaria de duas strings
+ * vazias diferentes de null.
+ */
+const contatoOpcional = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `no máximo ${max} caracteres`)
+    .transform((valor) => (valor === '' ? null : valor))
+    .nullish()
+    .transform((valor) => valor ?? null)
+
+/**
+ * O @ do perfil, sem o arroba.
+ *
+ * O arroba é removido na entrada porque ele é decoração de apresentação: a tela
+ * escreve o "@" e o link monta `instagram.com/<valor>`. Guardar "@casa" faria a
+ * URL virar `instagram.com/@casa`, que funciona por acidente hoje e não é
+ * contrato de ninguém.
+ */
+const arroba = contatoOpcional(60).transform((valor) =>
+  valor === null ? null : valor.replace(/^@+/, ''),
+)
+
+export const criarCanal = z.object({
+  nome,
+  instagram: arroba,
+  telefone: contatoOpcional(30),
+})
 
 export const atualizarCanal = z.object({
   nome: nome.optional(),
+  instagram: arroba.optional(),
+  telefone: contatoOpcional(30).optional(),
   ativo: z.boolean().optional(),
 })
 

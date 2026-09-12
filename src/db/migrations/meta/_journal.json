@@ -22,6 +22,13 @@
       "when": 1789167229279,
       "tag": "0002_cor_de_identidade",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1789234666691,
+      "tag": "0003_contato_do_canal",
+      "breakpoints": true
     }
   ]
 }

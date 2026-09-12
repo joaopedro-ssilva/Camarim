@@ -101,6 +101,8 @@ async function montarCenario(rotulo: string): Promise<Cenario> {
     })
     const canalId = await repoCanais.inserir(organizacaoId, tx, {
       nome: `Instagram ${rotulo}`,
+      instagram: null,
+      telefone: null,
       ordem: 0,
       criadoPor: usuarioId,
     })
