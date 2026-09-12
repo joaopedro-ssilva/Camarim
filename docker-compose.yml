@@ -1,0 +1,22 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: camarim-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: camarim
+      POSTGRES_PASSWORD: camarim
+      POSTGRES_DB: camarim
+    # 5433 no host para não colidir com um Postgres já instalado na máquina.
+    ports:
+      - '5433:5432'
+    volumes:
+      - camarim-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U camarim -d camarim']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  camarim-pgdata:

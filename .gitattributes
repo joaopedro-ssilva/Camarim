@@ -1,0 +1,15 @@
+# Fim de linha normalizado em LF no repositório E na cópia de trabalho.
+#
+# Sem isto, o Git do Windows (core.autocrlf) converte tudo para CRLF ao tocar
+# nos arquivos, e o repositório passa a acusar 220 arquivos "modificados" que
+# só mudaram de fim de linha — diff fantasma que esconde a mudança real.
+* text=auto eol=lf
+
+# Binário: nunca converter.
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
+
+# Lockfile não precisa aparecer em revisão de diff.
+package-lock.json -diff linguist-generated
