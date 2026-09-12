@@ -28,11 +28,21 @@ export const criarCategoria = z.object({
   nome,
   natureza: naturezaCategoria,
   cor,
+  /**
+   * Só faz sentido com `natureza: 'receita'`.
+   *
+   * Não é validado contra a natureza de propósito: um `refine` cruzado aqui
+   * daria erro de formulário em algo que o usuário não pode ver nem corrigir
+   * (a natureza é escolhida pela aba em que ele está). Em categoria de custo o
+   * valor fica false e é ignorado por quem calcula.
+   */
+  ehBilheteria: z.boolean().default(false),
 })
 
 export const atualizarCategoria = z.object({
   nome: nome.optional(),
   cor,
+  ehBilheteria: z.boolean().optional(),
   ativo: z.boolean().optional(),
 })
 

@@ -17,12 +17,17 @@ import { useEhCompacto } from './usar-largura'
 import { CelulaSelecao, CelulaTexto, CelulaValor } from './celula'
 
 /**
- * Grade de receitas. Mesma mecânica da grade de custos, com uma coluna a
- * menos e uma decisão a mais: a marca de bilheteria.
+ * Grade de receitas. Mesma mecânica da grade de custos, com duas colunas a
+ * menos.
  *
- * `ehBilheteria` merece destaque porque muda cálculo, não só classificação —
- * é o que alimenta ticket médio e ponto de equilíbrio. Por isso é uma caixa
- * visível na linha, e não uma opção escondida num menu.
+ * A marca de bilheteria SAIU daqui. Ela continua existindo e continua mudando
+ * cálculo (ticket médio e ponto de equilíbrio), mas passou a ser propriedade da
+ * CATEGORIA — marcada uma vez em Cadastros, não em cada lançamento. A pergunta
+ * do dono do produto foi exatamente essa: por que ele tinha que dizer de novo,
+ * em toda linha, que ingresso é ingresso.
+ *
+ * Quem é bilheteria aparece nesta tela como legenda ao lado do nome da
+ * categoria, para o cálculo não ficar invisível — só não é mais editável aqui.
  */
 export function GradeDeReceitas({
   eventoId,
@@ -60,7 +65,6 @@ export function GradeDeReceitas({
                 ...linha,
                 ...(mudanca.categoriaId !== undefined && { categoriaId: mudanca.categoriaId }),
                 ...(mudanca.descricao !== undefined && { descricao: mudanca.descricao }),
-                ...(mudanca.ehBilheteria !== undefined && { ehBilheteria: mudanca.ehBilheteria }),
                 ...(mudanca.valorPrevistoCentavos !== undefined && {
                   valorPrevistoCentavos: mudanca.valorPrevistoCentavos,
                 }),
@@ -92,8 +96,6 @@ export function GradeDeReceitas({
         eventoId,
         categoriaId: primeira.id,
         descricao: 'nova receita',
-        // A primeira receita de um evento quase sempre é bilheteria.
-        ehBilheteria: receitas.length === 0,
         valorPrevistoCentavos: 0,
       })
     },
@@ -229,7 +231,6 @@ export function GradeDeReceitas({
               <th className="w-6" />
               <th className="w-28">Categoria</th>
               <th className="w-48">Descrição</th>
-              <th className="w-20 text-center">Bilheteria</th>
               <th className="w-24 text-right">{ROTULO_CENARIO_RECEITA.orcado}</th>
               <th className="w-24 text-right">{ROTULO_CENARIO_RECEITA.realizado}</th>
               {/* Sem largura: absorve a sobra, para os dados ficarem juntos à esquerda. */}
@@ -285,23 +286,6 @@ export function GradeDeReceitas({
                     aoGravar={(valor) =>
                       valor && editar.mutate({ id: receita.id, mudanca: { descricao: valor } })
                     }
-                  />
-                </td>
-                <td className="text-center">
-                  <input
-                    type="checkbox"
-                    data-linha={indice}
-                    data-coluna="bilheteria"
-                    disabled={!podeEditar}
-                    checked={receita.ehBilheteria}
-                    aria-label={`${receita.descricao} é bilheteria`}
-                    onChange={(evento) =>
-                      editar.mutate({
-                        id: receita.id,
-                        mudanca: { ehBilheteria: evento.target.checked },
-                      })
-                    }
-                    className="size-4 accent-[var(--acento)]"
                   />
                 </td>
                 <td>
@@ -413,17 +397,14 @@ function CartaoDeReceita({
   return (
     <li className="rounded-[var(--raio-grande)] border border-linha bg-elevado p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <label className="flex items-center gap-2 text-xs text-tinta2">
-          <input
-            type="checkbox"
-            disabled={!podeEditar}
-            checked={receita.ehBilheteria}
-            aria-label={`${daLinha} é bilheteria`}
-            onChange={(evento) => aoEditar({ ehBilheteria: evento.target.checked })}
-            className="size-4 accent-[var(--acento)]"
-          />
-          Bilheteria
-        </label>
+        {/*
+          Legenda, não caixa: a marca é da categoria e se edita em Cadastros.
+          Continua visível porque ela muda o ticket médio, e número que muda por
+          motivo invisível é número em que ninguém confia.
+        */}
+        <span className="text-xs text-tinta3">
+          {receita.ehBilheteria ? 'Conta no ticket médio' : ''}
+        </span>
 
         {podeEditar ? (
           <span className="flex items-center gap-1">

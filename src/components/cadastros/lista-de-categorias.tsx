@@ -104,6 +104,20 @@ function ColunaDeCategorias({
     onError: (erro) => avisos.falhou('não consegui renomear', mensagemDoErro(erro)),
   })
 
+  /**
+   * A marca de bilheteria, que só existe em categoria de receita.
+   *
+   * Fica aqui, no cadastro, e não em cada linha lançada: é propriedade da
+   * categoria. Marcar uma vez resolve todas as receitas daquela categoria, e
+   * foi o que tirou uma coluna da grade.
+   */
+  const alternarBilheteria = useMutation({
+    mutationFn: ({ id, ehBilheteria }: { id: string; ehBilheteria: boolean }) =>
+      atualizar<CategoriaVisivel>(`/api/categorias/${id}`, { ehBilheteria }),
+    onSuccess: invalidar,
+    onError: (erro) => avisos.falhou('não consegui salvar', mensagemDoErro(erro)),
+  })
+
   const trocarCor = useMutation({
     mutationFn: ({ id, cor }: { id: string; cor: CorDeIdentidade }) =>
       atualizar<CategoriaVisivel>(`/api/categorias/${id}`, { cor }),
@@ -209,6 +223,45 @@ function ColunaDeCategorias({
                   categoria.ativo ? 'text-tinta' : 'text-tinta3 line-through',
                 )}
               />
+
+              {/*
+                Só em receita, e sempre visível quando marcada.
+
+                Sempre visível porque ela MUDA CONTA: define o que entra no
+                ticket médio e o que escala com lotação no ponto de equilíbrio.
+                Escondida atrás de hover, o usuário veria o ticket médio mudar
+                sem descobrir por quê — e número que muda por motivo invisível é
+                número em que ninguém confia.
+
+                Em categoria de custo o controle não aparece: lá o campo existe
+                no banco mas não significa nada.
+              */}
+              {natureza === 'receita' ? (
+                <label
+                  className={cn(
+                    'alvo-de-toque flex shrink-0 items-center gap-1.5 whitespace-nowrap',
+                    'text-2xs transition-opacity',
+                    categoria.ehBilheteria
+                      ? 'text-tinta2'
+                      : 'text-tinta3 opacity-0 group-hover:opacity-100 focus-within:opacity-100',
+                  )}
+                  title="Entra no ticket médio e escala com a lotação no ponto de equilíbrio"
+                >
+                  <input
+                    type="checkbox"
+                    checked={categoria.ehBilheteria}
+                    disabled={!podeEditar}
+                    onChange={(evento) =>
+                      alternarBilheteria.mutate({
+                        id: categoria.id,
+                        ehBilheteria: evento.target.checked,
+                      })
+                    }
+                    className="size-3.5 accent-[var(--acento)]"
+                  />
+                  Bilheteria
+                </label>
+              ) : null}
 
               {categoria.emUso > 0 ? (
                 <span className="num shrink-0 text-xs text-tinta3">{categoria.emUso}</span>

@@ -3,7 +3,8 @@ import { z } from 'zod'
 /**
  * Contratos da linha de receita.
  *
- * `ehBilheteria` é a única marcação que muda cálculo: só o que é bilheteria
+ * A marca de bilheteria NÃO está aqui: ela é da categoria (ver
+ * `db/schema/cadastros.ts`). Só o que é bilheteria
  * entra no ticket médio e no ponto de equilíbrio. Bar, camarote e patrocínio
  * são "outras receitas" e abatem o custo fixo antes de exigir público.
  */
@@ -17,14 +18,12 @@ export const criarReceita = z.object({
   eventoId: z.uuid(),
   categoriaId: z.uuid('escolha uma categoria'),
   descricao: z.string().trim().min(1, 'descreva a receita').max(160, 'no máximo 160 caracteres'),
-  ehBilheteria: z.boolean().default(false),
   valorPrevistoCentavos: centavos.default(0),
 })
 
 export const atualizarReceita = z.object({
   categoriaId: z.uuid().optional(),
   descricao: z.string().trim().min(1, 'descreva a receita').max(160).optional(),
-  ehBilheteria: z.boolean().optional(),
   valorPrevistoCentavos: centavos.optional(),
   /** null limpa o realizado, devolvendo a linha ao estado "não preenchido". */
   valorRealizadoCentavos: centavos.nullish().optional(),

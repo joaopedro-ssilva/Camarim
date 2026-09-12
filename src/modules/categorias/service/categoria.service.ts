@@ -38,6 +38,7 @@ export async function criar(entradaBruta: EntradaCriarCategoria): Promise<Catego
       nome: entrada.nome,
       natureza: entrada.natureza,
       cor: entrada.cor ?? null,
+      ehBilheteria: entrada.ehBilheteria,
       ordem,
       criadoPor: contexto.usuarioId,
     })
@@ -58,6 +59,7 @@ export async function atualizar(
     const alterou = await repositorio.atualizar(contexto.organizacaoId, tx, id, {
       nome: entrada.nome,
       ...(entrada.cor !== undefined && { cor: entrada.cor ?? null }),
+      ...(entrada.ehBilheteria !== undefined && { ehBilheteria: entrada.ehBilheteria }),
       ativo: entrada.ativo,
       atualizadoPor: contexto.usuarioId,
     })

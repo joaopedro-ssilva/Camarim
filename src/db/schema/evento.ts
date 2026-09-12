@@ -120,7 +120,6 @@ export const receitaEvento = pgTable(
       .references(() => categoria.id, { onDelete: 'restrict' }),
     descricao: text('descricao').notNull(),
     /** Só o que é bilheteria entra no ticket médio. */
-    ehBilheteria: boolean('eh_bilheteria').notNull().default(false),
     valorPrevistoCentavos: bigint('valor_previsto_centavos', { mode: 'number' })
       .notNull()
       .default(0),

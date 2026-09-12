@@ -8,7 +8,14 @@
  */
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, sql, type SQL } from 'drizzle-orm'
 import type { Executor } from '@/db/escopo'
-import { campanha, custoEvento, evento, postPlanejado, receitaEvento } from '@/db/schema'
+import {
+  campanha,
+  categoria,
+  custoEvento,
+  evento,
+  postPlanejado,
+  receitaEvento,
+} from '@/db/schema'
 import { bpsDePercentual } from '@/lib/money'
 import type { StatusEvento } from '../schema'
 import type { EventoBase } from '../types'
@@ -194,11 +201,16 @@ export async function linhasDosEventos(
     executor
       .select({
         eventoId: receitaEvento.eventoId,
-        ehBilheteria: receitaEvento.ehBilheteria,
+        ehBilheteria: categoria.ehBilheteria,
         valorPrevistoCentavos: receitaEvento.valorPrevistoCentavos,
         valorRealizadoCentavos: receitaEvento.valorRealizadoCentavos,
       })
       .from(receitaEvento)
+      // O join passou a ser necessário: a marca de bilheteria mora na
+      // categoria, não na linha. `innerJoin` e não `leftJoin` porque
+      // `categoria_id` é NOT NULL — receita sem categoria não existe, e um
+      // leftJoin daria `null` num boolean e esconderia dado corrompido.
+      .innerJoin(categoria, eq(categoria.id, receitaEvento.categoriaId))
       .where(
         and(
           eq(receitaEvento.organizacaoId, organizacaoId),

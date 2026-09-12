@@ -141,7 +141,6 @@ async function montarCenario(rotulo: string): Promise<Cenario> {
       eventoId,
       categoriaId: categoriaReceitaId,
       descricao: `ingressos ${rotulo}`,
-      ehBilheteria: true,
       valorPrevistoCentavos: 1_000_000,
       ordem: 0,
       criadoPor: usuarioId,

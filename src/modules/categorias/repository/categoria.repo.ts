@@ -42,6 +42,7 @@ export async function listar(
       nome: categoria.nome,
       natureza: categoria.natureza,
       cor: categoria.cor,
+      ehBilheteria: categoria.ehBilheteria,
       ordem: categoria.ordem,
       ativo: categoria.ativo,
       emUso: contagemDeUso,
@@ -62,6 +63,7 @@ export async function porId(
       nome: categoria.nome,
       natureza: categoria.natureza,
       cor: categoria.cor,
+      ehBilheteria: categoria.ehBilheteria,
       ordem: categoria.ordem,
       ativo: categoria.ativo,
       emUso: contagemDeUso,
@@ -92,6 +94,7 @@ export async function inserir(
     nome: string
     natureza: NaturezaCategoria
     cor?: string | null
+    ehBilheteria?: boolean
     ordem: number
     criadoPor: string
   },
@@ -103,6 +106,7 @@ export async function inserir(
       nome: dados.nome,
       natureza: dados.natureza,
       cor: dados.cor ?? null,
+      ehBilheteria: dados.ehBilheteria ?? false,
       ordem: dados.ordem,
       criadoPor: dados.criadoPor,
       atualizadoPor: dados.criadoPor,
@@ -120,6 +124,7 @@ export async function atualizar(
   dados: {
     nome?: string | undefined
     cor?: string | null | undefined
+    ehBilheteria?: boolean | undefined
     ativo?: boolean | undefined
     atualizadoPor: string
   },
@@ -129,6 +134,7 @@ export async function atualizar(
     .set({
       ...(dados.nome !== undefined && { nome: dados.nome }),
       ...(dados.cor !== undefined && { cor: dados.cor }),
+      ...(dados.ehBilheteria !== undefined && { ehBilheteria: dados.ehBilheteria }),
       ...(dados.ativo !== undefined && { ativo: dados.ativo }),
       atualizadoPor: dados.atualizadoPor,
     })

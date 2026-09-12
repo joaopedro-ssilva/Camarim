@@ -13,7 +13,9 @@ const colunas = {
   categoriaNome: categoria.nome,
   categoriaCor: categoria.cor,
   descricao: receitaEvento.descricao,
-  ehBilheteria: receitaEvento.ehBilheteria,
+  // Vem da CATEGORIA, não da linha: a marca mudou de lugar para não ter de
+  // ser repetida em todo lançamento. O join com categoria já existia.
+  ehBilheteria: categoria.ehBilheteria,
   valorPrevistoCentavos: receitaEvento.valorPrevistoCentavos,
   valorRealizadoCentavos: receitaEvento.valorRealizadoCentavos,
   ordem: receitaEvento.ordem,
@@ -66,7 +68,6 @@ export interface DadosReceita {
   eventoId: string
   categoriaId: string
   descricao: string
-  ehBilheteria: boolean
   valorPrevistoCentavos: number
 }
 
@@ -82,7 +83,6 @@ export async function inserir(
       eventoId: dados.eventoId,
       categoriaId: dados.categoriaId,
       descricao: dados.descricao,
-      ehBilheteria: dados.ehBilheteria,
       valorPrevistoCentavos: dados.valorPrevistoCentavos,
       ordem: dados.ordem,
       criadoPor: dados.criadoPor,
@@ -97,7 +97,6 @@ export async function inserir(
 export interface AlteracoesReceita {
   categoriaId?: string
   descricao?: string
-  ehBilheteria?: boolean
   valorPrevistoCentavos?: number
   valorRealizadoCentavos?: number | null
   ordem?: number

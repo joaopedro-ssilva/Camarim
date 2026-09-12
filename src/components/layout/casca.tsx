@@ -132,7 +132,28 @@ export function Casca({ contexto, children }: { contexto: ContextoOrg; children:
       {/* `w-65` = 16.25rem = os mesmos 260px de antes, mas em rem: acompanha o
           multiplicador de 110% da raiz. Em px, o texto cresceria dentro de uma
           coluna parada e a barra ficaria apertada. */}
-      <aside className="hidden w-65 shrink-0 flex-col border-r border-linha bg-afundado md:flex">
+      {/*
+        `sticky top-0 h-dvh` é o que impede a barra de subir junto com a página.
+
+        Antes ela era um item de flex de altura natural: numa tela longa (grade
+        de custos com 30 linhas, comparativo com 14 eventos) a barra rolava com
+        o documento e a navegação simplesmente saía da vista. Em `sticky` ela
+        ocupa exatamente a altura da janela e fica.
+
+        `h-dvh`, e não `h-screen`: no celular `100vh` ignora a barra de
+        endereço, então o rodapé com o nome do usuário ficava escondido atrás
+        dela. `dvh` acompanha a área realmente visível.
+
+        A nav de dentro já é `flex-1 overflow-y-auto`, então ela é que rola
+        quando a lista de destinos não cabe — nunca a barra inteira. É por isso
+        que a altura fixa aqui não corta nada.
+      */}
+      <aside
+        className={cn(
+          'hidden w-65 shrink-0 flex-col border-r border-linha bg-afundado md:flex',
+          'md:sticky md:top-0 md:h-dvh',
+        )}
+      >
         <Marca className="px-3.5 pb-1 pt-4" />
         <MarcaDaOrganizacao nome={contexto.nomeOrganizacao} />
         <NavegacaoLateral caminho={caminho} />

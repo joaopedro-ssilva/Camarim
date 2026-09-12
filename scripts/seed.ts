@@ -131,7 +131,23 @@ const CATEGORIAS_CUSTO = [
   'Conteúdo',
   'Taxas',
 ]
-const CATEGORIAS_RECEITA = ['Bilheteria', 'Bar', 'Camarote', 'Aniversário', 'Patrocínio']
+/**
+ * Categoria de receita, e quais delas são BILHETERIA.
+ *
+ * A marca virou propriedade da categoria (ver `db/schema/cadastros.ts`), então
+ * é aqui que ela se declara — uma vez, e não em cada uma das 50 receitas.
+ *
+ * Só ingresso conta: é o que divide por público para dar ticket médio, e o que
+ * ESCALA com lotação no ponto de equilíbrio. Bar e camarote crescem com o
+ * público também, mas não por cabeça paga, e patrocínio não cresce nada.
+ */
+const CATEGORIAS_RECEITA: ReadonlyArray<{ nome: string; bilheteria: boolean }> = [
+  { nome: 'Bilheteria', bilheteria: true },
+  { nome: 'Bar', bilheteria: false },
+  { nome: 'Camarote', bilheteria: false },
+  { nome: 'Aniversário', bilheteria: false },
+  { nome: 'Patrocínio', bilheteria: false },
+]
 const CANAIS = ['Instagram', 'Stories', 'TikTok', 'WhatsApp']
 
 /**
@@ -520,19 +536,20 @@ async function principal(): Promise<void> {
         .returning({ id: esquema.categoria.id })
       if (linha) categorias.set(`custo:${nome}`, linha.id)
     }
-    for (const [indice, nome] of CATEGORIAS_RECEITA.entries()) {
+    for (const [indice, dados] of CATEGORIAS_RECEITA.entries()) {
       const [linha] = await tx
         .insert(esquema.categoria)
         .values({
           organizacaoId,
-          nome,
+          nome: dados.nome,
           natureza: 'receita',
+          ehBilheteria: dados.bilheteria,
           ordem: indice,
           criadoPor: usuarioId,
           atualizadoPor: usuarioId,
         })
         .returning({ id: esquema.categoria.id })
-      if (linha) categorias.set(`receita:${nome}`, linha.id)
+      if (linha) categorias.set(`receita:${dados.nome}`, linha.id)
     }
 
     for (const [indice, nome] of CANAIS.entries()) {
@@ -685,7 +702,6 @@ async function principal(): Promise<void> {
             eventoId: criado.id,
             categoriaId: categoriaId(`receita:${modelo.categoria}`),
             descricao: modelo.descricao,
-            ehBilheteria: modelo.bilheteria,
             valorPrevistoCentavos: previsto,
             valorRealizadoCentavos: realizado,
             ordem: indice,

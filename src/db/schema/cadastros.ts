@@ -60,6 +60,26 @@ export const categoria = pgTable(
     natureza: naturezaCategoriaEnum('natureza').notNull(),
     /** Slug da paleta de `lib/cores.ts`. null = deriva do nome. */
     cor: text('cor'),
+    /*
+     * Esta categoria de receita é BILHETERIA?
+     *
+     * A marca vivia em cada linha de `receita_evento`, o que obrigava a marcar
+     * um checkbox em toda receita lançada — e o dono do produto perguntou, com
+     * razão, por que ele tinha que dizer isso de novo a cada vez.
+     *
+     * É propriedade da CATEGORIA, não do lançamento: "Bilheteria" é sempre
+     * bilheteria, "Bar" nunca é. Marcando uma vez no cadastro, toda receita
+     * daquela categoria já entra certa na conta e a grade perde uma coluna.
+     *
+     * O que ela decide, e por isso não pode simplesmente deixar de existir:
+     *  - ticket médio = bilheteria / pagantes. Dividir bar e patrocínio por
+     *    pagantes não significa nada.
+     *  - ponto de equilíbrio, que separa receita que ESCALA com o público
+     *    (ingresso) da que é fixa (patrocínio, cota de bar).
+     *
+     * Sem efeito em categoria de custo.
+     */
+    ehBilheteria: boolean('eh_bilheteria').notNull().default(false),
     ordem: integer('ordem').notNull().default(0),
     ativo: boolean('ativo').notNull().default(true),
     ...colunasTempo(),

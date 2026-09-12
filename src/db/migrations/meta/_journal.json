@@ -29,6 +29,13 @@
       "when": 1789234666691,
       "tag": "0003_contato_do_canal",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1789235926836,
+      "tag": "0004_bilheteria_na_categoria",
+      "breakpoints": true
     }
   ]
 }
