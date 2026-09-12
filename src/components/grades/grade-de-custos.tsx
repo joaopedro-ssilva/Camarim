@@ -340,7 +340,7 @@ export function GradeDeCustos({
           Com o mínimo certo, nenhuma coluna corta; a grade rola de lado quando a
           janela não comporta, e para de rolar a partir de ~1620px.
         */}
-        <table className={cn('grade-densa w-full', agrupado ? 'min-w-[71rem]' : 'min-w-[76rem]')}>
+        <table className={cn('grade-densa w-full', agrupado ? 'min-w-[65rem]' : 'min-w-[68rem]')}>
           <thead>
             <tr>
               <th className="w-6" />
@@ -353,7 +353,7 @@ export function GradeDeCustos({
                 O nome da categoria não sofre: a linha de cabeçalho do grupo usa
                 colSpan={5} e não está presa a esta largura.
               */}
-              <th className={agrupado ? 'w-20' : 'w-40'}>
+              <th className={agrupado ? 'w-24' : 'w-36'}>
                 {agrupado ? <span className="sr-only">Mover de categoria</span> : 'Categoria'}
               </th>
               {/*
@@ -371,17 +371,18 @@ export function GradeDeCustos({
                 16rem cabe a descrição mais longa do seed ("comissão do produtor
                 (10% da receita)") sem cortar.
               */}
-              <th className="w-64">Descrição</th>
+              <th className="w-40">Descrição</th>
               {/* 10rem, não 9: em 9 o nome de fornecedor do seed ("Som & Luz
                   Produções") perdia a última letra. Nome de pessoa cortado é
                   ambíguo de um jeito que nome de coluna não é. */}
-              <th className="w-40">Pessoa</th>
-              <th className="w-28">Tipo</th>
-              <th className="w-32 text-right">{ROTULO_CENARIO_CUSTO.orcado}</th>
-              <th className="w-32 text-right">{ROTULO_CENARIO_CUSTO.realizado}</th>
+              <th className="w-52">Pessoa</th>
+              <th className="w-32">Tipo</th>
+              <th className="w-24 text-right">{ROTULO_CENARIO_CUSTO.orcado}</th>
+              <th className="w-24 text-right">{ROTULO_CENARIO_CUSTO.realizado}</th>
               <th className="w-32">Vencimento</th>
               <th className="w-24">Status</th>
-              <th className="w-8" />
+              {/* Sem largura: é ESTA que absorve a sobra (ver table-layout no globals.css). */}
+              <th />
             </tr>
           </thead>
 

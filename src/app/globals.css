@@ -421,6 +421,31 @@
   .grade-densa {
     border-collapse: separate;
     border-spacing: 0;
+    /*
+       ## `fixed`, e é o que torna a grade parecida com planilha
+
+       Com `table-layout: auto` (o padrão) e a tabela em `w-full`, o navegador
+       distribui a largura sobrando entre TODAS as colunas, proporcionalmente.
+       Numa tela larga isso empurra "2.500,00" para longe de "Valor fixo" e o
+       olho tem que atravessar vão vazio entre dois dados da mesma linha — o
+       oposto de uma planilha, onde a coluna abraça o conteúdo. Foi exatamente
+       a reclamação do dono do produto: "menos ótimo que usar um Excel".
+
+       Com `fixed`, cada coluna fica com a largura declarada no `<th>`, ponto. A
+       sobra vai para a ÚNICA coluna sem largura declarada — a de ações, no fim,
+       que é onde espaço vazio não custa nada. Os dados ficam agrupados à
+       esquerda, perto uns dos outros.
+
+       Duas consequências de que é preciso lembrar ao mexer nas colunas:
+
+       1. Largura declarada é lei. Conteúdo maior que a coluna é cortado, não
+          alarga a coluna. Por isso as larguras foram medidas contra o texto
+          real do seed (o fornecedor "Estrutura Norte Locações" é o que define a
+          coluna Pessoa), e não escolhidas no olho.
+       2. Exatamente UMA coluna pode ficar sem largura. Duas dividiriam a sobra
+          entre si e o vão vazio voltaria pelo meio da tabela.
+    */
+    table-layout: fixed;
   }
 
   .grade-densa tbody tr:nth-child(even) {

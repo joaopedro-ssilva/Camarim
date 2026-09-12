@@ -223,16 +223,17 @@ export function GradeDeReceitas({
       </ul>
       ) : (
       <div className="overflow-x-auto">
-        <table className="grade-densa w-full min-w-[44rem]">
+        <table className="grade-densa w-full min-w-[38rem]">
           <thead>
             <tr>
               <th className="w-6" />
-              <th className="w-44">Categoria</th>
-              <th>Descrição</th>
-              <th className="w-24 text-center">Bilheteria</th>
-              <th className="w-32 text-right">{ROTULO_CENARIO_RECEITA.orcado}</th>
-              <th className="w-32 text-right">{ROTULO_CENARIO_RECEITA.realizado}</th>
-              <th className="w-8" />
+              <th className="w-28">Categoria</th>
+              <th className="w-48">Descrição</th>
+              <th className="w-20 text-center">Bilheteria</th>
+              <th className="w-24 text-right">{ROTULO_CENARIO_RECEITA.orcado}</th>
+              <th className="w-24 text-right">{ROTULO_CENARIO_RECEITA.realizado}</th>
+              {/* Sem largura: absorve a sobra, para os dados ficarem juntos à esquerda. */}
+              <th />
             </tr>
           </thead>
           <tbody>
