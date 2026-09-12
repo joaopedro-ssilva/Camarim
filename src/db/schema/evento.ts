@@ -1,0 +1,143 @@
+/**
+ * Evento e suas linhas de custo e receita.
+ *
+ * Ponto central: um evento nunca é uma data. É `data_inicio` e `data_fim`, e o
+ * fim atravessa a meia-noite na maioria dos casos reais. Toda agregação por mês
+ * usa `data_inicio`.
+ */
+import { sql } from 'drizzle-orm'
+import {
+  bigint,
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  numeric,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core'
+import { categoria, pessoa } from './cadastros'
+import {
+  colunaOrganizacao,
+  colunasAuditoria,
+  colunasTempo,
+  statusEventoEnum,
+  statusPagamentoEnum,
+  tipoValorEnum,
+} from './comum'
+
+export const evento = pgTable(
+  'evento',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizacaoId: colunaOrganizacao(),
+    nome: text('nome').notNull(),
+    /** Campo livre. Local não é entidade no MVP e não vira cadastro. */
+    local: text('local'),
+    /**
+     * Cor de identidade, como slug da paleta fechada de `lib/cores.ts`.
+     *
+     * null = deriva do nome (ver `corDoEvento`), então todo evento tem
+     * identidade visual desde que nasce, sem ninguém precisar escolher nada.
+     * Guardamos o SLUG e não o hex: a paleta pode ser reafinada num lugar só, e
+     * cada slug resolve para uma variável CSS que já tem versão clara e escura.
+     */
+    cor: text('cor'),
+    dataInicio: timestamp('data_inicio', { withTimezone: true }).notNull(),
+    dataFim: timestamp('data_fim', { withTimezone: true }).notNull(),
+    capacidade: integer('capacidade'),
+    status: statusEventoEnum('status').notNull().default('planejado'),
+    /** Sobre a receita bruta. numeric(5,2): '10.00' é 10%. */
+    percentualImposto: numeric('percentual_imposto', { precision: 5, scale: 2 })
+      .notNull()
+      .default('0'),
+    /** Preenchidos depois do evento. null = ainda não apurado. */
+    publicoPagante: integer('publico_pagante'),
+    publicoCortesia: integer('publico_cortesia'),
+    observacoes: text('observacoes'),
+    /** Soft delete. Evento arquivado sai de toda agregação. */
+    arquivadoEm: timestamp('arquivado_em', { withTimezone: true }),
+    ...colunasTempo(),
+    ...colunasAuditoria(),
+  },
+  (t) => [
+    index('evento_org_data_idx').on(t.organizacaoId, t.dataInicio.desc()),
+    index('evento_org_status_idx').on(t.organizacaoId, t.status),
+    check('evento_intervalo_valido', sql`${t.dataFim} > ${t.dataInicio}`),
+  ],
+)
+
+export const custoEvento = pgTable(
+  'custo_evento',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizacaoId: colunaOrganizacao(),
+    eventoId: uuid('evento_id')
+      .notNull()
+      .references(() => evento.id, { onDelete: 'cascade' }),
+    categoriaId: uuid('categoria_id')
+      .notNull()
+      .references(() => categoria.id, { onDelete: 'restrict' }),
+    /** Opcional: nem todo custo tem uma pessoa por trás. */
+    pessoaId: uuid('pessoa_id').references(() => pessoa.id, { onDelete: 'set null' }),
+    descricao: text('descricao').notNull(),
+    tipoValor: tipoValorEnum('tipo_valor').notNull().default('fixo'),
+    /** Usado quando tipo_valor = 'fixo'. */
+    valorOrcadoCentavos: bigint('valor_orcado_centavos', { mode: 'number' })
+      .notNull()
+      .default(0),
+    /** Usado quando tipo_valor = 'percentual'. Incide sobre a receita bruta. */
+    percentual: numeric('percentual', { precision: 5, scale: 2 }).notNull().default('0'),
+    /** null = ainda não realizado, que é diferente de realizado igual a zero. */
+    valorRealizadoCentavos: bigint('valor_realizado_centavos', { mode: 'number' }),
+    statusPagamento: statusPagamentoEnum('status_pagamento').notNull().default('pendente'),
+    dataVencimento: date('data_vencimento'),
+    dataPagamento: date('data_pagamento'),
+    ordem: integer('ordem').notNull().default(0),
+    ...colunasTempo(),
+    ...colunasAuditoria(),
+  },
+  (t) => [
+    index('custo_evento_evento_idx').on(t.organizacaoId, t.eventoId, t.ordem),
+    index('custo_evento_pendente_idx').on(t.organizacaoId, t.statusPagamento, t.dataVencimento),
+    index('custo_evento_categoria_idx').on(t.categoriaId),
+  ],
+)
+
+export const receitaEvento = pgTable(
+  'receita_evento',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizacaoId: colunaOrganizacao(),
+    eventoId: uuid('evento_id')
+      .notNull()
+      .references(() => evento.id, { onDelete: 'cascade' }),
+    categoriaId: uuid('categoria_id')
+      .notNull()
+      .references(() => categoria.id, { onDelete: 'restrict' }),
+    descricao: text('descricao').notNull(),
+    /** Só o que é bilheteria entra no ticket médio. */
+    ehBilheteria: boolean('eh_bilheteria').notNull().default(false),
+    valorPrevistoCentavos: bigint('valor_previsto_centavos', { mode: 'number' })
+      .notNull()
+      .default(0),
+    valorRealizadoCentavos: bigint('valor_realizado_centavos', { mode: 'number' }),
+    ordem: integer('ordem').notNull().default(0),
+    ...colunasTempo(),
+    ...colunasAuditoria(),
+  },
+  (t) => [
+    index('receita_evento_evento_idx').on(t.organizacaoId, t.eventoId, t.ordem),
+    index('receita_evento_categoria_idx').on(t.categoriaId),
+  ],
+)
+
+export type Evento = typeof evento.$inferSelect
+export type NovoEvento = typeof evento.$inferInsert
+export type CustoEvento = typeof custoEvento.$inferSelect
+export type NovoCustoEvento = typeof custoEvento.$inferInsert
+export type ReceitaEvento = typeof receitaEvento.$inferSelect
+export type NovaReceitaEvento = typeof receitaEvento.$inferInsert
