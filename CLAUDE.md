@@ -110,6 +110,7 @@ src/
   components/
     ui/                primitivos próprios sobre Radix
     layout/ grades/ inicio/ eventos/ relatorios/ cadastros/ providers/
+    grades/agrupar.ts  pasta por categoria, usada pelas grades e por contas a pagar
   lib/
     tenant.ts          getContextoOrg() — única forma de descobrir o tenant
     money.ts           aritmética em centavos
@@ -505,6 +506,26 @@ quebrado sobreviveram em todas as telas por duas rodadas. Leia o console junto: 
 
 **As dez fases da especificação estão entregues.** O que resta é dívida conhecida e
 configuração de produção, não funcionalidade — ver abaixo e em DESAFIOS.md.
+
+### As abas do evento, e o que cada uma é
+
+Custos · Vendas externas · Receitas · Contas a pagar · Cronograma · Ponto de equilíbrio.
+
+**Vendas externas e Receitas leem o MESMO dado** (`receita_evento`) e usam a MESMA
+chave de cache. A diferença é de FORMA: receitas é grade densa, boa para fechar número;
+vendas é cartão com texto longo, para registrar camarote e pacote com nome do comprador e
+anotação. Uma receita conta como venda externa quando tem `comprador` ou `observacoes` —
+critério que se define sozinho, sem flag nova e sem adivinhar pelo nome da categoria.
+
+**Antes de propor uma tabela `venda_externa`, leia DESAFIOS.md 1.30.** O custo dela não é
+a tabela: é ter de somar o dinheiro dela em seis lugares (cartões, comparativo, Início,
+CSV, ponto de equilíbrio, mensal). Esquecer um esconde dinheiro; somar em dois o duplica,
+e ninguém desconfia de um número maior.
+
+**Pasta por categoria** existe em custos e receitas (`grades/agrupar.ts`) e **não** em
+contas a pagar: aquela tela é fila de pagamento e a ordem dela é o vencimento. Agrupar ali
+substituiria a urgência pela ordem dos grupos. Lá a categoria entra como tira de fichas
+filtráveis no topo, que responde "quanto devo para Atração?" sem reordenar nada.
 
 ### Atalhos e navegação
 **I** início · **E** eventos · **C** comparativo · **M** mensal · **N** criar evento · **?** lista.

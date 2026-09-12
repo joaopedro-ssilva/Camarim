@@ -674,6 +674,91 @@ troca o veredito pelo resultado da busca.**
 
 ---
 
+### 1.30 Tabela nova custa seis integrações; coluna nova custa zero
+
+O pedido era registrar venda externa — camarote e pacote vendidos no pix ou no
+direct — em aba própria, com lançamentos individuais e espaço para anotar
+contexto. A escolha natural parecia uma tabela `venda_externa`.
+
+Custo real dessa escolha, contado antes de escrever: o dinheiro dela precisaria
+entrar na receita do evento em **seis** lugares — cartões do evento,
+comparativo, Início, exportação CSV, ponto de equilíbrio e apuração mensal.
+Esquecer um significa dinheiro que não aparece; somar em dois significa dinheiro
+que aparece duas vezes, que é pior porque ninguém desconfia de um número maior.
+
+Venda externa **é** uma receita. Duas colunas em `receita_evento`
+(`comprador`, `observacoes`) entregaram o mesmo recurso com zero linha de
+cálculo nova — a Receita do evento subiu sozinha de 237.000 para 249.800 assim
+que a seed gravou as vendas.
+
+A aba continua sendo uma aba, com lançamento individual e cartão com texto
+longo. O que mudou foi só o lugar do dado. **A diferença entre as duas abas é de
+FORMA, não de dado**, e as duas usam a MESMA chave de cache: registrar numa
+aparece na outra no mesmo quadro. Duas chaves para o mesmo recurso produziriam
+duas verdades na mesma tela.
+
+A regra que fica: antes de criar tabela para um conceito que já tem casa, conte
+em quantos lugares o número dela vai precisar ser somado. Se a resposta for mais
+que um, a tabela nova é dívida disfarçada de organização.
+
+---
+
+### 1.31 O filtro que adivinha erra, e a primeira captura mostrou
+
+A aba de vendas nasceu filtrando por CATEGORIA, com padrão na primeira que não
+fosse bilheteria. Parecia razoável. A primeira captura de tela mostrou o
+resultado: caiu em "Bar", e **"consumo de bar — R$ 50.440" apareceu listado como
+venda externa.** Não é: é receita agregada do bar da festa.
+
+O erro não era o padrão, era o critério. O que separa venda externa de receita
+agregada não é a categoria, é **ter dono**: camarote vendido no direct tem
+comprador e tem anotação, consumo de bar não tem nem um nem outro. Trocado o
+filtro para "tem `comprador` ou `observacoes`", o critério passou a se definir
+sozinho — sem mais um booleano por categoria e sem adivinhar pelo nome.
+
+É o mesmo erro de forma que eu já tinha recusado em `canal_post` (um campo que
+adivinha se o texto é @ ou telefone) e no mesmo dia cometi aqui. Adivinhar é
+tentador porque economiza um campo; o preço é errar em silêncio.
+
+Duas consequências que o critério novo trouxe e que precisaram de resposta:
+
+- Linha recém-criada nasce com os dois campos vazios, então **não passaria no
+  próprio filtro** e desapareceria no instante em que fosse criada. Um conjunto
+  local de ids a mantém visível até ganhar conteúdo. É estado de interface e não
+  precisa sobreviver a recarga: depois dela, uma linha sem comprador e sem
+  anotação de fato não é venda registrada — é linha de receita, e está na aba
+  Receitas.
+- O seletor do cabeçalho deixou de ser filtro e passou a dizer onde entra a
+  PRÓXIMA venda. Ganhou rótulo explícito ("nova em"), porque seletor ao lado de
+  uma lista é lido como filtro por padrão.
+
+---
+
+### 1.32 Três medições ruins me fizeram duvidar de código que funcionava
+
+Nesta rodada, três vezes eu concluí que algo estava quebrado por causa do
+instrumento, não do código:
+
+1. **Contar `<li>` do documento inteiro.** Testando o filtro por categoria em
+   contas a pagar, contei todos os `<li>` da página: 17 antes, 17 depois do
+   clique. Conclusão aparente: o filtro não funciona. Os 17 incluíam barra
+   lateral e abas. Contando dentro do `<ul>` certo, a lista foi de **9 para 2**.
+2. **`element.click()` em Radix Tabs.** O Trigger do Radix ativa em
+   `pointerdown`, não no `click` sintético. O script informava "clicado", a aba
+   não trocava, e a captura saía da aba errada com aparência de sucesso. A
+   solução é `Input.dispatchMouseEvent` pelo CDP, que entra como entrada de
+   usuário de verdade — e, depois do clique, **conferir qual aba ficou ativa** em
+   vez de confiar no clique.
+3. **Medir `<select>` por `textContent`** (já registrado em 1.25): devolvia a
+   soma de todas as opções.
+
+O padrão é sempre o mesmo: o instrumento mede outra coisa e a resposta errada
+vem com cara de certeza. A defesa que funcionou nas três foi **verificar o
+estado que importa depois da ação** — `aria-pressed`, `data-state="active"`,
+contagem dentro do contêiner certo — em vez de assumir que a ação surtiu efeito.
+
+---
+
 ## Parte 2 — Pela frente
 
 ### 2.1 A grade em duas interfaces — RESOLVIDA (ver 1.15)
