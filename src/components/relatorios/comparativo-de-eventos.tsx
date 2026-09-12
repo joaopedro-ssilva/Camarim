@@ -224,7 +224,7 @@ export function ComparativoDeEventos({
             <>
               {plural(visiveis.length, 'evento comparado', 'eventos comparados')}
               {' · resultado somado de '}
-              <Valor centavos={total.resultado} className="text-xs" />
+              <Valor centavos={total.resultado} lucro className="text-xs" />
             </>
           ) : null
         }
@@ -409,6 +409,7 @@ export function ComparativoDeEventos({
                       <td className="whitespace-nowrap px-3 py-2.5 text-right">
                         <Valor
                           centavos={total.resultado}
+                          lucro
                           destacado
                           semSimbolo
                           className="text-sm"
@@ -561,7 +562,7 @@ function LinhaComparada({ evento, timezone }: { evento: EventoNaLista; timezone:
         <Valor centavos={cenario.custoTotal} semSimbolo className="text-sm text-tinta2" />
       </td>
       <td className="coluna-valor whitespace-nowrap px-3 py-2.5 text-right">
-        <Valor centavos={cenario.resultado} destacado semSimbolo className="text-sm" />
+        <Valor centavos={cenario.resultado} destacado lucro semSimbolo className="text-sm" />
         {!evento.temRealizado ? <span className="block text-2xs text-tinta3">orçado</span> : null}
       </td>
       <td
@@ -603,7 +604,7 @@ function CartaoComparado({ evento, timezone }: { evento: EventoNaLista; timezone
             </span>
           </span>
           <span className="shrink-0 text-right">
-            <Valor centavos={cenario.resultado} destacado className="text-sm" />
+            <Valor centavos={cenario.resultado} destacado lucro className="text-sm" />
             {!evento.temRealizado ? (
               <span className="block text-2xs text-tinta3">orçado</span>
             ) : null}

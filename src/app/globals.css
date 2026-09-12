@@ -411,6 +411,29 @@
     color: var(--critico);
   }
 
+  /*
+     Valor POSITIVO onde ele significa lucro.
+
+     Isto revisa a regra 2 da seção 8, que dizia "cifra de dinheiro nunca é
+     verde". O motivo da regra era real: se todo número positivo brilha, o
+     vermelho da margem negativa deixa de saltar. Mas o dono do produto pediu a
+     convenção contábil, e ela é universal — verde é lucro, vermelho é prejuízo.
+
+     O que preserva o motivo original da regra é o LIMITE, e ele é estreito:
+     verde só em RESULTADO e MARGEM, que são conclusões. Receita, custo, previsto
+     e pago continuam neutros. Numa linha com sete cifras, uma fica verde — o
+     olho ainda encontra o vermelho.
+
+     Usa --pronto, o verde de "liquidado", e NÃO o acento. São coisas
+     diferentes: o acento significa AÇÃO e estado ativo (botão, item de nav, anel
+     de foco) e fica abaixo de 10% da tela por construção. Pintar dinheiro com o
+     acento faria número parecer clicável e gastaria esse orçamento. --pronto é
+     verde-azulado, distinto do verde-amarelado do acento até para quem não os vê
+     lado a lado. */
+  .valor-positivo {
+    color: var(--pronto);
+  }
+
   /* Grade de custo e receita: linha densa, separada por 1px.
      A "zebra" aqui é MUITO sutil (3% de luminância) e existe por um motivo
      medido: numa linha de nove colunas, o olho perde a horizontal no meio do

@@ -11,6 +11,8 @@ import { chaves } from '@/lib/query'
 import { plural } from '@/lib/ui'
 import { EmblemaDeEvento } from '@/components/ui/identidade'
 import { SeletorDeCor } from '@/components/ui/seletor-de-cor'
+import { FiltroSimples } from '@/components/ui/selecao'
+import { ROTULO_STATUS, type StatusEvento } from '@/modules/eventos/schema'
 import { ehCorDeIdentidade, type CorDeIdentidade } from '@/lib/cores'
 import { TIMEZONE_PADRAO, utcParaInputLocal } from '@/lib/dates'
 import { percentualDeBps } from '@/lib/money'
@@ -23,6 +25,14 @@ import {
 
 interface Rascunho {
   nome: string
+  /**
+   * Só existe no modo editar.
+   *
+   * Evento novo nasce sempre "planejado" — perguntar o status na criação seria
+   * pedir uma decisão que ainda não foi tomada. Já na edição é onde o produtor
+   * confirma a festa, marca como realizada depois da noite, ou cancela.
+   */
+  status: StatusEvento
   /** null = a cor é derivada do nome (lib/cores.ts). */
   cor: CorDeIdentidade | null
   local: string
@@ -112,6 +122,7 @@ export function FormularioDeEvento({
     if (!editando || !origem || !aberto) return
     setRascunho({
       nome: origem.nome,
+      status: origem.status,
       cor: ehCorDeIdentidade(origem.cor) ? origem.cor : null,
       local: origem.local ?? '',
       dataInicioLocal: utcParaInputLocal(origem.dataInicio, timezone),
@@ -126,6 +137,9 @@ export function FormularioDeEvento({
     if (!doServidor) return
     setRascunho({
       nome: doServidor.nome,
+      // A cópia nasce planejada, mesmo que a origem já tenha acontecido: o
+      // evento novo ainda não foi confirmado com ninguém.
+      status: 'planejado',
       // A festa duplicada herda a cor da origem: é a mesma série.
       cor: ehCorDeIdentidade(doServidor.cor) ? doServidor.cor : null,
       local: doServidor.local ?? '',
@@ -141,6 +155,9 @@ export function FormularioDeEvento({
       const corpo = {
         nome: rascunho.nome,
         cor: rascunho.cor,
+        // Só na edição: em criar e duplicar o servidor aplica o padrão, e mandar
+        // "planejado" explicitamente seria decidir por ele.
+        ...(editando && { status: rascunho.status }),
         local: rascunho.local,
         dataInicioLocal: rascunho.dataInicioLocal,
         dataFimLocal: rascunho.dataFimLocal,
@@ -323,6 +340,38 @@ export function FormularioDeEvento({
           </Campo>
         </LinhaDeCampos>
 
+        {/*
+          O status só aparece ao EDITAR, e é aqui que ele mora porque é aqui que
+          o produtor vem quando a festa muda de situação — confirmar depois do
+          contrato assinado, marcar realizada na segunda de manhã, cancelar
+          quando cai.
+
+          Cancelado e arquivado ficam fora de toda agregação (seção 7), então
+          trocar para cancelado aqui tira o evento das somas do Início e do
+          comparativo sem apagar nada. É por isso que cancelar é um status, e não
+          um botão de excluir.
+        */}
+        {editando ? (
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium text-tinta2">Situação</span>
+            <FiltroSimples
+              rotulo="Situação do evento"
+              valor={rascunho.status}
+              aoMudar={(valor) =>
+                setRascunho((atual) => ({ ...atual, status: valor as StatusEvento }))
+              }
+              opcoes={Object.entries(ROTULO_STATUS).map(([valor, rotulo]) => ({
+                valor,
+                rotulo,
+              }))}
+              className="w-full"
+            />
+            <span className="text-2xs text-tinta3">
+              Cancelado sai das somas do Início e do comparativo, sem apagar o evento
+            </span>
+          </label>
+        ) : null}
+
         <LinhaDeCampos>
           <Campo rotulo="Capacidade" erro={erro('capacidade')}>
             {(props) => (
@@ -366,6 +415,7 @@ function rascunhoInicial(): Rascunho {
 
   return {
     nome: '',
+    status: 'planejado',
     // Nasce sem cor escolhida: o emblema já mostra a derivada do nome, e o
     // usuário só mexe se quiser outra.
     cor: null,

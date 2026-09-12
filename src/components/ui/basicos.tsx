@@ -109,27 +109,40 @@ const CORES_DE_PONTO: Record<TomEtiqueta, string> = {
 }
 
 /**
- * Valor monetário. Negativo em vermelho, positivo em neutro — nunca verde
- * berrante (seção 10). Sempre com tabular figures.
+ * Valor monetário. Negativo em vermelho. Positivo neutro por padrão, e verde só
+ * quando `lucro` é pedido. Sempre com tabular figures.
  */
 export function Valor({
   centavos,
   className,
   destacado = false,
   semSimbolo = false,
+  lucro = false,
 }: {
   centavos: Centavos | null | undefined
   className?: string
   destacado?: boolean
   semSimbolo?: boolean
+  /**
+   * Este número É um lucro? Então positivo fica verde.
+   *
+   * É opt-in, e isso é o ponto. Verde automático em todo valor positivo faria
+   * uma linha de sete cifras brilhar inteira e o vermelho do prejuízo deixaria
+   * de saltar — que era o motivo da regra antiga proibir verde em dinheiro.
+   * Ligue em RESULTADO e MARGEM, que são conclusão; deixe desligado em receita,
+   * custo, previsto e pago, que são componentes da conta.
+   */
+  lucro?: boolean
 }) {
   const negativo = typeof centavos === 'number' && centavos < 0
+  const positivo = lucro && typeof centavos === 'number' && centavos > 0
   const texto = formatarBRL(centavos)
   return (
     <span
       className={cn(
         'num whitespace-nowrap',
         negativo && 'valor-negativo',
+        positivo && 'valor-positivo',
         destacado && 'font-semibold',
         centavos == null && 'text-tinta3',
         className,

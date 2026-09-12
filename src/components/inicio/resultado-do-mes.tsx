@@ -50,7 +50,7 @@ export function ResultadoDoMes({
       <p className="text-xs text-tinta3">Resultado do mês</p>
 
       <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <Valor centavos={resultado} className="cifra text-3xl" />
+        <Valor centavos={resultado} lucro className="cifra text-3xl" />
         {variacaoBps !== null ? (
           <Variacao bps={variacaoBps} mesAnterior={nomeDoMesAnterior} />
         ) : (

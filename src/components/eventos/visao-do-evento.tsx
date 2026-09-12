@@ -214,6 +214,7 @@ export function VisaoDoEvento({
             orcado={resultado.orcado.resultado}
             realizado={resultado.realizado.resultado}
             temRealizado={resultado.temRealizado}
+            lucro
             destacado
           />
           <CartaoDeMargem
@@ -273,26 +274,6 @@ export function VisaoDoEvento({
             ),
           },
           {
-            /*
-             * Vendas externas fica DEPOIS de receitas, e nao antes.
-             *
-             * As duas leem o mesmo dado; receitas e a visao de fechar numero e
-             * vendas a de registrar uma venda com historia. A ordem das abas
-             * segue a frequencia de uso: custo e receita todo evento, venda
-             * externa quando houve camarote ou pacote.
-             */
-            valor: 'vendas',
-            rotulo: 'Vendas externas',
-            conteudo: (
-              <VendasDoEvento
-                eventoId={evento.id}
-                inicial={receitasIniciais}
-                categorias={categoriasDeReceita}
-                podeEditar={podeEditar}
-              />
-            ),
-          },
-          {
             valor: 'receitas',
             rotulo: 'Receitas',
             contagem: receitas.length,
@@ -316,6 +297,27 @@ export function VisaoDoEvento({
                 receitaBrutaRealizada={resultado.realizado.receitaBruta}
                 receitaBrutaOrcada={resultado.orcado.receitaBruta}
                 timezone={timezone}
+                podeEditar={podeEditar}
+              />
+            ),
+          },
+          {
+            /*
+             * A ordem das abas segue o FLUXO de trabalho, não a estrutura do
+             * dado: primeiro o que se gasta e o que se espera receber, depois o
+             * que já entrou por fora, depois o que falta pagar.
+             *
+             * Vendas externas fica entre Contas a pagar e Cronograma porque é
+             * registro de dinheiro que já entrou — vizinho do dinheiro que sai,
+             * longe do planejamento de post, que é outro assunto.
+             */
+            valor: 'vendas',
+            rotulo: 'Vendas externas',
+            conteudo: (
+              <VendasDoEvento
+                eventoId={evento.id}
+                inicial={receitasIniciais}
+                categorias={categoriasDeReceita}
                 podeEditar={podeEditar}
               />
             ),
@@ -395,6 +397,7 @@ function CartaoDeMetrica({
   rotulo,
   orcado,
   cenario,
+  lucro = false,
   realizado,
   temRealizado,
   destacado = false,
@@ -413,6 +416,8 @@ function CartaoDeMetrica({
    * dizia nada sobre a coisa.
    */
   cenario: { readonly orcado: string; readonly realizado: string }
+  /** Verde no positivo. Só em resultado: receita e custo continuam neutros. */
+  lucro?: boolean
   destacado?: boolean
 }) {
   return (
@@ -421,11 +426,12 @@ function CartaoDeMetrica({
       <div className="mt-1.5 flex items-baseline justify-between gap-2">
         <span className="flex flex-col">
           <span className="text-2xs text-tinta3">{cenario.orcado}</span>
-          <Valor centavos={orcado} className={cn('text-md', destacado && 'font-semibold')} />
+          <Valor centavos={orcado} lucro={lucro} className={cn('text-md', destacado && 'font-semibold')} />
         </span>
         <span className="flex flex-col text-right">
           <span className="text-2xs text-tinta3">{cenario.realizado}</span>
           <Valor
+            lucro={lucro}
             centavos={temRealizado ? realizado : null}
             className={cn('text-md', destacado && 'font-semibold')}
           />

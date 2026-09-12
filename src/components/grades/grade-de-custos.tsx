@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { Etiqueta, Valor, Vazio } from '@/components/ui/basicos'
-import { IconeChevron } from '@/components/ui/icones'
+import { IconeAlerta, IconeChevron } from '@/components/ui/icones'
 import { PontoDeCategoria } from '@/components/ui/identidade'
 import { CLASSES_DA_COR, corDeIdentidade } from '@/lib/cores'
 import { Botao } from '@/components/ui/botao'
@@ -462,7 +462,7 @@ export function GradeDeCustos({
                         }
                         aria-expanded={!recolhida}
                         className={cn(
-                          'flex w-full items-center gap-2 text-left text-sm font-medium text-tinta',
+                          'group/grupo flex w-full items-center gap-2 text-left text-sm font-medium text-tinta',
                           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco',
                         )}
                       >
@@ -477,9 +477,35 @@ export function GradeDeCustos({
                         <span className="num text-2xs font-normal text-tinta3">
                           {grupo.itens.length}
                         </span>
+                        {/*
+                          Sinal, não frase.
+
+                          "2 a pagar" escrito em cada pasta somava oito pedaços
+                          de texto numa tela que já é densa, e o produtor lê a
+                          linha inteira só para descobrir se tem pendência. O
+                          losango âmbar responde isso de relance; o número exato
+                          aparece no hover e no leitor de tela, onde ele continua
+                          sendo texto de verdade.
+
+                          Âmbar porque pendente é STANDBY no vocabulário de
+                          sinalização da seção 8 — não é erro, é o que ainda não
+                          aconteceu.
+                        */}
                         {grupo.pendentes > 0 ? (
-                          <span className="text-2xs font-normal text-aviso">
-                            {grupo.pendentes} a pagar
+                          <span
+                            className="inline-flex items-center gap-1 text-aviso"
+                            title={`${grupo.pendentes} ${grupo.pendentes === 1 ? 'conta a pagar' : 'contas a pagar'} nesta categoria`}
+                          >
+                            <IconeAlerta className="size-3.5 shrink-0" />
+                            <span className="sr-only">
+                              {plural(grupo.pendentes, 'conta a pagar', 'contas a pagar')}
+                            </span>
+                            <span
+                              aria-hidden
+                              className="num hidden text-2xs font-normal group-hover/grupo:inline"
+                            >
+                              {grupo.pendentes}
+                            </span>
                           </span>
                         ) : null}
                       </button>
@@ -625,8 +651,9 @@ function LinhaDeCusto({
       <td className="px-1 text-center">
         {ordemNoGrupo ? (
           podeEditar ? (
-            <span className="flex scale-[0.8] items-center opacity-0 transition-opacity duration-[var(--dur-1)] group-hover:opacity-100 group-focus-within:opacity-100">
+            <span className="flex items-center justify-center opacity-0 transition-opacity duration-[var(--dur-1)] group-hover:opacity-100 group-focus-within:opacity-100">
               <SetasDeOrdem
+                compacta
                 indice={ordemNoGrupo.posicao}
                 total={ordemNoGrupo.total}
                 rotulo={daLinha}

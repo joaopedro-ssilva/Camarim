@@ -198,6 +198,19 @@ export function VendasDoEvento({
         </span>
       </div>
 
+      {/*
+        O aviso de que isto não é um caderno à parte.
+
+        Sem ele, a aba parece um bloco de anotações e o produtor fica na dúvida
+        se precisa lançar a venda "de novo" em Receitas — que é exatamente o
+        digitar duas vezes que o produto existe para evitar. Uma linha, em voz
+        baixa, logo abaixo do total: é informação de contexto, não alerta.
+      */}
+      <p className="border-b border-linha px-3 py-1.5 text-2xs text-tinta3 sm:px-4">
+        Toda venda registrada aqui entra automaticamente na receita do evento —
+        não precisa lançar de novo na aba Receitas.
+      </p>
+
       {vendas.length === 0 ? (
         <Vazio
           titulo="Nenhuma venda registrada"

@@ -348,7 +348,7 @@ function LinhaDeEvento({
         <Valor centavos={cenario.custoTotal} semSimbolo className="text-sm text-tinta2" />
       </td>
       <td className="coluna-valor whitespace-nowrap px-3 py-2.5 text-right">
-        <Valor centavos={cenario.resultado} destacado semSimbolo className="text-sm" />
+        <Valor centavos={cenario.resultado} destacado lucro semSimbolo className="text-sm" />
         {!evento.temRealizado ? (
           <span className="block text-2xs text-tinta3">orçado</span>
         ) : null}
@@ -420,7 +420,7 @@ function CartaoDeEvento({ evento, timezone }: { evento: EventoNaLista; timezone:
             </span>
           </span>
           <span className="shrink-0 text-right">
-            <Valor centavos={cenario.resultado} destacado className="text-sm" />
+            <Valor centavos={cenario.resultado} destacado lucro className="text-sm" />
             {!evento.temRealizado ? (
               <span className="block text-2xs text-tinta3">orçado</span>
             ) : null}

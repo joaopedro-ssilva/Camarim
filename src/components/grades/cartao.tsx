@@ -21,16 +21,37 @@ export function SetasDeOrdem({
   total,
   rotulo,
   aoMover,
+  compacta = false,
 }: {
   indice: number
   total: number
   rotulo: string
   aoMover: (direcao: -1 | 1) => void
+  /**
+   * Empilha as setas numa coluna estreita, sem moldura.
+   *
+   * Existe porque a versão normal são dois botões de 2rem lado a lado, ~59px
+   * mesmo com `scale-[0.8]`, e na grade densa ela mora numa coluna de 26px. O
+   * excedente não sumia: invadia a coluna vizinha e caía por cima do controle de
+   * mover de categoria — dois alvos clicáveis no mesmo pixel, que é pior que
+   * botão feio.
+   *
+   * O alvo de toque continua em 44px pelo pseudo-elemento de `.alvo-de-toque`,
+   * então encolher o desenho não encolhe a área clicável no celular.
+   */
+  compacta?: boolean
 }) {
-  const classe =
-    'alvo-de-toque grid size-8 place-items-center rounded-[var(--raio)] border border-linha text-tinta3 hover:border-linha-forte hover:text-tinta disabled:opacity-30'
+  const classe = compacta
+    ? 'alvo-de-toque grid size-4 place-items-center rounded-[var(--raio-pequeno)] leading-none text-tinta3 hover:text-tinta disabled:opacity-25'
+    : 'alvo-de-toque grid size-8 place-items-center rounded-[var(--raio)] border border-linha text-tinta3 hover:border-linha-forte hover:text-tinta disabled:opacity-30'
   return (
-    <span className="flex shrink-0 items-center gap-1">
+    <span
+      className={
+        compacta
+          ? 'flex shrink-0 flex-col items-center text-2xs'
+          : 'flex shrink-0 items-center gap-1'
+      }
+    >
       <button
         type="button"
         disabled={indice === 0}
