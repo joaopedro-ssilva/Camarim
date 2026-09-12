@@ -36,6 +36,13 @@
       "when": 1789235926836,
       "tag": "0004_bilheteria_na_categoria",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1789237487928,
+      "tag": "0005_venda_externa",
+      "breakpoints": true
     }
   ]
 }

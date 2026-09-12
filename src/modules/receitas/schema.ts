@@ -14,16 +14,37 @@ const centavos = z
   .min(-1_000_000_000_000, 'valor fora da faixa')
   .max(1_000_000_000_000, 'valor fora da faixa')
 
+const textoLongo = z
+  .string()
+  .trim()
+  .max(2000, 'no maximo 2000 caracteres')
+  .transform((valor) => (valor === '' ? null : valor))
+  .nullish()
+  .transform((valor) => valor ?? null)
+
+const textoCurto = z
+  .string()
+  .trim()
+  .max(120, 'no maximo 120 caracteres')
+  .transform((valor) => (valor === '' ? null : valor))
+  .nullish()
+  .transform((valor) => valor ?? null)
+
 export const criarReceita = z.object({
   eventoId: z.uuid(),
   categoriaId: z.uuid('escolha uma categoria'),
   descricao: z.string().trim().min(1, 'descreva a receita').max(160, 'no máximo 160 caracteres'),
+  comprador: textoCurto,
+  observacoes: textoLongo,
   valorPrevistoCentavos: centavos.default(0),
+  valorRealizadoCentavos: centavos.nullish().optional(),
 })
 
 export const atualizarReceita = z.object({
   categoriaId: z.uuid().optional(),
   descricao: z.string().trim().min(1, 'descreva a receita').max(160).optional(),
+  comprador: textoCurto.optional(),
+  observacoes: textoLongo.optional(),
   valorPrevistoCentavos: centavos.optional(),
   /** null limpa o realizado, devolvendo a linha ao estado "não preenchido". */
   valorRealizadoCentavos: centavos.nullish().optional(),

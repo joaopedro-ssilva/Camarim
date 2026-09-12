@@ -118,6 +118,30 @@ export const receitaEvento = pgTable(
       .notNull()
       .references(() => categoria.id, { onDelete: 'restrict' }),
     descricao: text('descricao').notNull(),
+    /*
+     * Quem comprou, e a anotação livre da venda.
+     *
+     * ## Por que VENDA EXTERNA não ganhou tabela própria
+     *
+     * O pedido era registrar venda feita por fora do sistema de ingresso — pix,
+     * direct, WhatsApp — como camarote e pacote de aniversário, com espaço para
+     * anotar contexto ("levou combo adiantado", "lista do camarote: Ana, Léo,
+     * +2").
+     *
+     * Uma venda externa **é uma receita**. Se virasse tabela separada, teria de
+     * ser somada à receita do evento em seis lugares (cartões do evento,
+     * comparativo, Início, exportação CSV, ponto de equilíbrio e apuração
+     * mensal), e esquecer um significa dinheiro que não aparece — ou, pior, que
+     * aparece duas vezes. Como duas colunas em `receita_evento`, tudo isso já
+     * funciona sem uma linha de cálculo nova.
+     *
+     * `descricao` é o QUE foi vendido e continua curta, porque é ela que aparece
+     * na grade densa. `observacoes` é texto longo e só aparece na aba de vendas:
+     * é onde cabe a lista de nomes, que era justamente o que não cabia numa
+     * descrição de uma linha.
+     */
+    comprador: text('comprador'),
+    observacoes: text('observacoes'),
     /** Só o que é bilheteria entra no ticket médio. */
     valorPrevistoCentavos: bigint('valor_previsto_centavos', { mode: 'number' })
       .notNull()

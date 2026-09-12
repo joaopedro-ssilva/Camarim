@@ -228,6 +228,25 @@ interface ModeloDeReceita {
   valor: number
 }
 
+/**
+ * Venda externa: a que foi feita por fora da plataforma de ingresso.
+ *
+ * Existe na seed porque a aba Vendas externas mostra as receitas que têm
+ * COMPRADOR ou ANOTAÇÃO — e sem nenhuma no banco a aba nasce vazia e ninguém
+ * descobre que ela existe, nem consegue julgar o desenho dela.
+ *
+ * São entradas individuais de propósito: três camarotes vendidos separadamente,
+ * e não uma linha "camarotes R$ 3.000". É essa a diferença que o dono do produto
+ * pediu — cada venda com nome e contexto.
+ */
+interface ModeloDeVenda {
+  categoria: string
+  descricao: string
+  comprador: string
+  observacoes: string
+  valor: number
+}
+
 interface Ocorrencia {
   /** Dias a partir de hoje. Negativo = passado, e passado vira "realizado". */
   dias: number
@@ -249,6 +268,8 @@ interface Festa {
   ocorrencias: Ocorrencia[]
   custos: ModeloDeCusto[]
   receitas: ModeloDeReceita[]
+  /** Vendas externas, lançadas só na ocorrência mais recente já realizada. */
+  vendas?: ModeloDeVenda[]
 }
 
 const FESTAS: Festa[] = [
@@ -302,6 +323,22 @@ const FESTAS: Festa[] = [
       { categoria: 'Bar', descricao: 'consumo de bar', bilheteria: false, valor: 9000 },
       { categoria: 'Camarote', descricao: 'camarotes', bilheteria: false, valor: 3000 },
       { categoria: 'Patrocínio', descricao: 'patrocínio de bebida', bilheteria: false, valor: 2500 },
+    ],
+    vendas: [
+      {
+        categoria: 'Camarote',
+        descricao: 'Camarote 4 pessoas',
+        comprador: 'Ana Prado',
+        observacoes: 'Lista: Ana, Léo, Bel e +1. Fechou no direct, pix adiantado.',
+        valor: 1200,
+      },
+      {
+        categoria: 'Aniversário',
+        descricao: 'Pacote aniversário 10 pessoas',
+        comprador: 'Rafa Menezes',
+        observacoes: 'Aniversário da irmã. Levou combo de bebida junto, adiantado no pix. Chega 23h.',
+        valor: 900,
+      },
     ],
   },
   {
@@ -474,6 +511,30 @@ const FESTAS: Festa[] = [
         valor: 30000,
       },
       { categoria: 'Aniversário', descricao: 'pacotes de mesa', bilheteria: false, valor: 9000 },
+    ],
+    vendas: [
+      {
+        categoria: 'Camarote',
+        descricao: 'Camarote VIP 10 pessoas',
+        comprador: 'Grupo Vinhedo',
+        observacoes:
+          'Lista fechada: 10 nomes enviados no WhatsApp. Open bar incluso. Pagaram 50% adiantado, resto na porta.',
+        valor: 6800,
+      },
+      {
+        categoria: 'Camarote',
+        descricao: 'Camarote 6 pessoas',
+        comprador: 'Duda Ferraz',
+        observacoes: 'Cliente antiga. Pediu mesa perto do palco. Pix integral.',
+        valor: 3600,
+      },
+      {
+        categoria: 'Aniversário',
+        descricao: 'Pacote aniversário 20 pessoas',
+        comprador: 'Tiago Brum',
+        observacoes: 'Bolo entra 1h. Lista de 20 nomes no direct. Cortesia para o aniversariante.',
+        valor: 2400,
+      },
     ],
   },
 ]
@@ -680,6 +741,38 @@ async function principal(): Promise<void> {
             atualizadoPor: usuarioId,
           })
           custosCriados += 1
+        }
+
+        /*
+         * As vendas externas entram SÓ na ocorrência realizada mais recente de
+         * cada série.
+         *
+         * Repetir a mesma venda em quatro edições diria que a Ana Prado comprou
+         * o mesmo camarote quatro vezes, e a aba passaria a ilustrar um erro de
+         * dado em vez do recurso. A mais recente é a que o usuário abre primeiro.
+         */
+        const ehVitrineDeVendas =
+          passado && ocorrencia.dias === Math.max(...festa.ocorrencias.filter((o) => o.pagantes !== null && !o.cancelado).map((o) => o.dias))
+
+        if (ehVitrineDeVendas) {
+          for (const [indice, venda] of (festa.vendas ?? []).entries()) {
+            const valor = reais(venda.valor)
+            await tx.insert(esquema.receitaEvento).values({
+              organizacaoId,
+              eventoId: criado.id,
+              categoriaId: categoriaId(`receita:${venda.categoria}`),
+              descricao: venda.descricao,
+              comprador: venda.comprador,
+              observacoes: venda.observacoes,
+              // Venda externa já entrou: previsto e recebido são o mesmo número.
+              valorPrevistoCentavos: valor,
+              valorRealizadoCentavos: valor,
+              ordem: festa.receitas.length + indice,
+              criadoPor: usuarioId,
+              atualizadoPor: usuarioId,
+            })
+            receitasCriadas += 1
+          }
         }
 
         // ---- receitas da ocorrência ----

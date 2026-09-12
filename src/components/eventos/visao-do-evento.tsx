@@ -14,6 +14,7 @@ import { GradeDeReceitas } from '@/components/grades/grade-de-receitas'
 import { CronogramaDoEvento } from '@/components/cronograma/cronograma-do-evento'
 import { ContasAPagar } from './contas-a-pagar'
 import { PontoDeEquilibrio } from './ponto-de-equilibrio'
+import { VendasDoEvento } from './vendas-do-evento'
 import { FormularioDeEvento } from './formulario-de-evento'
 import { buscar } from '@/lib/http'
 import { chaves } from '@/lib/query'
@@ -267,6 +268,26 @@ export function VisaoDoEvento({
                 pessoas={pessoas}
                 receitaBrutaOrcada={resultado.orcado.receitaBruta}
                 receitaBrutaRealizada={resultado.realizado.receitaBruta}
+                podeEditar={podeEditar}
+              />
+            ),
+          },
+          {
+            /*
+             * Vendas externas fica DEPOIS de receitas, e nao antes.
+             *
+             * As duas leem o mesmo dado; receitas e a visao de fechar numero e
+             * vendas a de registrar uma venda com historia. A ordem das abas
+             * segue a frequencia de uso: custo e receita todo evento, venda
+             * externa quando houve camarote ou pacote.
+             */
+            valor: 'vendas',
+            rotulo: 'Vendas externas',
+            conteudo: (
+              <VendasDoEvento
+                eventoId={evento.id}
+                inicial={receitasIniciais}
+                categorias={categoriasDeReceita}
                 podeEditar={podeEditar}
               />
             ),

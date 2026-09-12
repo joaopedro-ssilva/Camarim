@@ -32,7 +32,10 @@ export async function criar(entradaBruta: EntradaCriarReceita): Promise<ReceitaV
       eventoId: entrada.eventoId,
       categoriaId: entrada.categoriaId,
       descricao: entrada.descricao,
+      comprador: entrada.comprador,
+      observacoes: entrada.observacoes,
       valorPrevistoCentavos: entrada.valorPrevistoCentavos,
+      valorRealizadoCentavos: entrada.valorRealizadoCentavos ?? null,
       ordem,
       criadoPor: contexto.usuarioId,
     })
@@ -58,6 +61,8 @@ export async function atualizar(
     const alterou = await repositorio.atualizar(contexto.organizacaoId, tx, id, {
       ...(entrada.categoriaId !== undefined && { categoriaId: entrada.categoriaId }),
       ...(entrada.descricao !== undefined && { descricao: entrada.descricao }),
+      ...(entrada.comprador !== undefined && { comprador: entrada.comprador }),
+      ...(entrada.observacoes !== undefined && { observacoes: entrada.observacoes }),
       ...(entrada.valorPrevistoCentavos !== undefined && {
         valorPrevistoCentavos: entrada.valorPrevistoCentavos,
       }),
