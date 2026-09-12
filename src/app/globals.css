@@ -445,8 +445,18 @@
     background: transparent;
   }
 
-  .grade-densa th,
-  .grade-densa td {
+  /* Também em `:where()`, e isso é obrigatório e não estilo.
+
+     Com o cabeçalho em `:where()` (0,0,0) e esta regra no seletor direto
+     (0,1,1), o `padding: 0` daqui vencia o padding do cabeçalho e os rótulos
+     colavam na borda da célula. Zerando as duas, quem decide é a ORDEM: esta
+     vem antes e vale como base, a do cabeçalho vem depois e a sobrepõe. Os
+     utilitários do Tailwind continuam vencendo as duas.
+
+     O `padding: 0` é de propósito: nas células o espaçamento vem do campo de
+     dentro, senão haveria padding duplo e a área clicável ficaria menor que a
+     célula. */
+  :where(.grade-densa th, .grade-densa td) {
     border-bottom: 1px solid var(--linha-sutil);
     padding: 0;
   }
@@ -454,7 +464,22 @@
   /* Cabeçalho de coluna: caixa alta curta e espacejada. É o rótulo estrutural
      da seção 8 do CLAUDE.md — diz onde cada valor começa e some da leitura. Em
      caixa de frase ele competiria com o conteúdo da primeira linha. */
-  .grade-densa thead th {
+  /*
+     ## Por que `:where()`, e não o seletor direto
+
+     Estas regras estão em `@layer utilities`, a MESMA camada dos utilitários do
+     Tailwind. Camada igual significa que quem decide é a especificidade — e
+     `.grade-densa thead th` (0,1,2) atropelava `.text-right` (0,1,0). Resultado:
+     o cabeçalho de ORÇADO e REALIZADO ficava à esquerda enquanto os valores
+     ficavam à direita, e a coluna parecia desalinhada porque estava.
+
+     `:where()` zera a especificidade do seletor inteiro, então isto passa a ser
+     PADRÃO em vez de imposição: vale enquanto nenhum utilitário disser outra
+     coisa, e `text-right` numa coluna de dinheiro volta a funcionar.
+
+     Ao acrescentar propriedade aqui, lembre que ela é sobrescrevível por classe
+     — que é justamente o que se quer de um padrão de tabela. */
+  :where(.grade-densa thead th) {
     position: sticky;
     top: 0;
     z-index: 2;
@@ -465,7 +490,11 @@
     letter-spacing: 0.11em;
     text-transform: uppercase;
     text-align: left;
-    padding: 8px 10px;
+    /* Em rem, e não 8px/10px: o horizontal precisa casar exatamente com o
+       `px-2.5` das células (0.625rem), senão o cabeçalho alinha à direita num
+       ponto e o valor noutro — desalinhamento que o olho pega numa coluna de
+       números. E acompanha os 110% da raiz. */
+    padding: 0.5rem 0.625rem;
     white-space: nowrap;
     border-bottom-color: var(--linha);
   }
