@@ -15,6 +15,9 @@ import type { CategoriaVisivel } from '@/modules/categorias/types'
 import { CampoDoCartao, SetasDeOrdem } from './cartao'
 import { useEhCompacto } from './usar-largura'
 import { CelulaSelecao, CelulaTexto, CelulaValor } from './celula'
+import { useGrupos, useRecolhidas } from './agrupar'
+import { IconeChevron } from '@/components/ui/icones'
+import { PontoDeCategoria } from '@/components/ui/identidade'
 
 /**
  * Grade de receitas. Mesma mecânica da grade de custos, com duas colunas a
@@ -72,6 +75,47 @@ export function GradeDeReceitas({
    * otimista linha a linha. Com no máximo algumas dezenas de linhas por evento,
    * o custo é irrelevante; se um dia virar centena, aí vale o endpoint.
    */
+  // Agrupado é o padrão, igual à grade de custos: numa festa a pergunta é
+  // "quanto veio de bar?", não "qual foi a sétima linha".
+  const [agrupado, setAgrupado] = useState(true)
+  const grupos = useGrupos(receitas)
+  const pastas = useRecolhidas()
+
+  /**
+   * O que a tabela percorre: cabeçalho de grupo e linha de receita na MESMA
+   * lista.
+   *
+   * Podia ser um `<tbody>` por grupo, como na grade de custos, mas isso
+   * obrigaria a renderizar o JSX da linha em dois lugares (agrupado e lista) ou
+   * a extrair um componente com dez props de closure. Achatando, o JSX da linha
+   * continua existindo UMA vez e o cabeçalho é só outro tipo de item.
+   *
+   * Grupo fechado devolve só o cabeçalho: as linhas nem entram na árvore, então
+   * fechar pasta realmente alivia a tela em vez de só esconder com CSS.
+   */
+  const linhas = useMemo(() => {
+    if (!agrupado) {
+      return receitas.map((receita, indice) => ({ tipo: 'receita' as const, receita, indice }))
+    }
+    return grupos.flatMap((grupo) => {
+      const cabecalho = {
+        tipo: 'grupo' as const,
+        grupo,
+        previsto: somarLista(grupo.itens.map(({ item }) => item.valorPrevistoCentavos)),
+        recebido: somarLista(grupo.itens.map(({ item }) => item.valorRealizadoCentavos ?? 0)),
+      }
+      if (pastas.estaRecolhida(grupo.categoriaId)) return [cabecalho]
+      return [
+        cabecalho,
+        ...grupo.itens.map(({ item, indice }) => ({
+          tipo: 'receita' as const,
+          receita: item,
+          indice,
+        })),
+      ]
+    })
+  }, [agrupado, grupos, receitas, pastas])
+
   const semRecebido = receitas.filter((receita) => receita.valorRealizadoCentavos === null)
 
   function repetirEsperado() {
@@ -227,11 +271,46 @@ export function GradeDeReceitas({
 
   return (
     <div className="flex flex-col">
-      {podeEditar && semRecebido.length > 0 ? (
-        <div className="flex justify-end px-2 pt-2">
-          <Botao variante="fantasma" onClick={repetirEsperado}>
-            Repetir o esperado em {plural(semRecebido.length, 'linha', 'linhas')}
-          </Botao>
+      {/* A barra da grade: modo de leitura à esquerda, ações à direita. */}
+      {!ehCompacto ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-2 pt-2">
+          <span className="flex items-center gap-1">
+            <Botao
+              variante={agrupado ? 'secundario' : 'fantasma'}
+              tamanho="sm"
+              onClick={() => setAgrupado(true)}
+            >
+              Por categoria
+            </Botao>
+            <Botao
+              variante={agrupado ? 'fantasma' : 'secundario'}
+              tamanho="sm"
+              onClick={() => setAgrupado(false)}
+            >
+              Lista
+            </Botao>
+          </span>
+
+          <span className="flex items-center gap-1">
+            {podeEditar && semRecebido.length > 0 ? (
+              <Botao variante="fantasma" tamanho="sm" onClick={repetirEsperado}>
+                Repetir o esperado em {plural(semRecebido.length, 'linha', 'linhas')}
+              </Botao>
+            ) : null}
+            {agrupado ? (
+              <Botao
+                variante="fantasma"
+                tamanho="sm"
+                onClick={() =>
+                  pastas.recolhidas.size > 0
+                    ? pastas.abrirTodas()
+                    : pastas.fecharTodas(grupos.map((grupo) => grupo.categoriaId))
+                }
+              >
+                {pastas.recolhidas.size > 0 ? 'Abrir todas' : 'Fechar todas'}
+              </Botao>
+            ) : null}
+          </span>
         </div>
       ) : null}
 
@@ -268,7 +347,13 @@ export function GradeDeReceitas({
           <thead>
             <tr>
               <th className="w-6" />
-              <th className="w-28">Categoria</th>
+              {/* Agrupado, o nome da categoria já está na faixa do grupo. Repetir
+                  em cada linha foi a primeira coisa que o dono do produto
+                  reclamou na grade de custos; a coluna encolhe e guarda só a
+                  ação de mover de categoria. */}
+              <th className={agrupado ? 'w-16' : 'w-28'}>
+                {agrupado ? <span className="sr-only">Mover de categoria</span> : 'Categoria'}
+              </th>
               <th className="w-48">Descrição</th>
               <th className="w-24 text-right">{ROTULO_CENARIO_RECEITA.orcado}</th>
               <th className="w-24 text-right">{ROTULO_CENARIO_RECEITA.realizado}</th>
@@ -277,7 +362,48 @@ export function GradeDeReceitas({
             </tr>
           </thead>
           <tbody>
-            {receitas.map((receita, indice) => {
+            {linhas.map((linha) => {
+              if (linha.tipo === 'grupo') {
+                const grupo = linha.grupo
+                const recolhida = pastas.estaRecolhida(grupo.categoriaId)
+                return (
+                  <tr key={`grupo-${grupo.categoriaId}`}>
+                    <td colSpan={3} className={cn(grupo.faixa, 'px-2.5 py-1.5')}>
+                      <button
+                        type="button"
+                        onClick={() => pastas.alternar(grupo.categoriaId)}
+                        aria-expanded={!recolhida}
+                        className={cn(
+                          'flex w-full items-center gap-2 text-left text-sm font-medium text-tinta',
+                          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco',
+                        )}
+                      >
+                        <IconeChevron
+                          className={cn(
+                            'size-3.5 shrink-0 text-tinta3 transition-transform duration-[var(--dur-1)]',
+                            recolhida ? '-rotate-90' : 'rotate-0',
+                          )}
+                        />
+                        <PontoDeCategoria nome={grupo.nome} cor={grupo.cor} />
+                        {grupo.nome}
+                        <span className="num text-2xs font-normal text-tinta3">
+                          {grupo.itens.length}
+                        </span>
+                      </button>
+                    </td>
+                    <td className={cn(grupo.faixa, 'px-2.5 py-1.5 text-right')}>
+                      <Valor centavos={linha.previsto} semSimbolo className="text-sm text-tinta2" />
+                    </td>
+                    <td className={cn(grupo.faixa, 'px-2.5 py-1.5 text-right')}>
+                      <Valor centavos={linha.recebido} semSimbolo className="text-sm text-tinta2" />
+                    </td>
+                    <td className={grupo.faixa} />
+                  </tr>
+                )
+              }
+
+              const receita = linha.receita
+              const indice = linha.indice
               // Nome da linha para o leitor de tela; posição quando ainda não há
               // descrição, porque "linha 3" referencia melhor que vazio.
               const daLinha = receita.descricao.trim() || `linha ${indice + 1}`
@@ -302,16 +428,23 @@ export function GradeDeReceitas({
                   </span>
                 </td>
                 <td>
+                  {/* Mesma decisão da grade de custos: dentro da pasta a célula
+                      mostra a AÇÃO, não o valor, e fica invisível até o hover. O
+                      cabeçalho do grupo já diz a categoria. */}
                   <CelulaSelecao
                     linha={indice}
                     coluna="categoria-receita"
-                    rotulo={`Categoria de ${daLinha}`}
+                    rotulo={
+                      agrupado ? `Mover ${daLinha} para outra categoria` : `Categoria de ${daLinha}`
+                    }
                     desabilitada={!podeEditar}
-                    valor={receita.categoriaId}
+                    valor={agrupado ? null : receita.categoriaId}
+                    {...(agrupado ? { placeholder: 'Mover…' } : {})}
                     opcoes={opcoesDeCategoria}
                     aoGravar={(valor) =>
                       valor && editar.mutate({ id: receita.id, mudanca: { categoriaId: valor } })
                     }
+                    className={cn(agrupado && 'text-transparent group-hover:text-tinta3 focus:text-tinta3')}
                   />
                 </td>
                 <td>
@@ -376,7 +509,11 @@ export function GradeDeReceitas({
           </tbody>
           <tfoot>
             <tr className="border-t border-linha-forte bg-afundado">
-              <td colSpan={4} className="px-2.5 py-2 text-sm font-medium text-tinta2">
+              {/* 3, e não 4: a coluna Bilheteria saiu quando a marca virou
+                  propriedade da categoria, e este colSpan ficou para trás — o
+                  rodapé somava sete células numa tabela de seis e os totais
+                  escorregavam uma coluna para a direita. */}
+              <td colSpan={3} className="px-2.5 py-2 text-sm font-medium text-tinta2">
                 Total · {plural(receitas.length, 'linha', 'linhas')}
                 {totais.bilheteria > 0 ? (
                   <span className="ml-2 text-tinta3">
