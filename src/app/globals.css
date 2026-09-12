@@ -1,0 +1,617 @@
+@import 'tailwindcss';
+
+/* ===========================================================================
+   MESA DE LUZ — sistema visual do Camarim
+   ---------------------------------------------------------------------------
+   A referência não é "dashboard escuro". É a mesa de operação de uma casa
+   noturna: o lugar de onde se acompanha a noite e depois se fecha a conta.
+
+   Três decisões que sustentam tudo:
+
+   1. SUPERFÍCIE FRIA, NUNCA PRETO ABSOLUTO. O charcoal tem fundo azulado —
+      é a cor de uma sala escura com luz de monitor, não de um buraco.
+
+   2. O ÂMBAR DEIXOU DE SER A MARCA E VIROU SINAL. Ouro sobre preto lê como
+      cassino. Rebaixado a "atenção/pendente", ele passa a trabalhar. O acento
+      da marca é azul de console — e aparece como ESTRUTURA (régua do item
+      ativo, anel de foco, marcador de seleção), nunca como enfeite. Fica
+      abaixo de 10% da tela, por construção.
+
+   3. VOCABULÁRIO DE SINALIZAÇÃO DE PRODUÇÃO. Numa mesa real: âmbar é standby,
+      vermelho é ao vivo/perigo, verde é pronto. É esse o significado aqui —
+      e por isso VERDE NUNCA CODIFICA DINHEIRO. Resultado positivo é neutro,
+      negativo é vermelho (seção 10 da especificação). O verde só marca estado
+      liquidado: pago, conciliado.
+
+   Os nomes de alias (--fundo, --tinta, --acento...) são os mesmos de antes de
+   propósito: as 20 classes em uso por todo o sistema continuam válidas e todas
+   as telas herdam a paleta nova sem tocar num único componente.
+   =========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* --- superfície ------------------------------------------------------- */
+  /* Neutro quase-preto, sem viés de matiz: o verde do acento e o roxo da série
+     de dados já trazem temperatura suficiente. Fundo com viés competiria. */
+  --sup-0: #0a0a0b; /* fundo da aplicação */
+  --sup-1: #121213; /* painel */
+  --sup-2: #1a1a1c; /* elevado, hover */
+  --sup-3: #080809; /* poço: barra lateral, cabeçalho de tabela */
+
+  --fundo: var(--sup-0);
+  --fundo-elevado: var(--sup-1);
+  --fundo-realce: var(--sup-2);
+  --fundo-afundado: var(--sup-3);
+
+  /* --- linha ------------------------------------------------------------ */
+  --linha-sutil: #1c1c1e;
+  --linha: #26262a;
+  --linha-forte: #35353a;
+
+  /* --- tinta ------------------------------------------------------------ */
+  --tinta: #ededef;
+  --tinta-secundaria: #a0a0a8;
+  --tinta-terciaria: #6e6e76;
+
+  /* --- ação: o único acento -------------------------------------------- */
+  /* Verde elétrico. Dá 14:1 de contraste com tinta escura por cima, então o
+     botão primário é verde com texto quase-preto — não verde com branco, que
+     seria ilegível.
+
+     Regra de uso, e ela é o que impede o verde de virar decoração:
+     o acento marca AÇÃO e ESTADO ATIVO. Nunca marca valor monetário — dinheiro
+     positivo é neutro e negativo é vermelho (seção 10 da especificação). */
+  --acento: #c2f04a;
+  --acento-suave: rgba(194, 240, 74, 0.12);
+  --acento-borda: rgba(194, 240, 74, 0.38);
+  --sobre-acento: #0a0a0b;
+
+  /* --- série de dados ---------------------------------------------------- */
+  /* Roxo existe para UMA coisa: distinguir a série "realizado" da "orçado" na
+     barra de confronto. Duas cores diferentes ali comunicam mais rápido que
+     dois tons do mesmo cinza — e é o único lugar do sistema onde aparece. */
+  --serie-orcado: #3f3f46;
+  --serie-realizado: #8b5cf6;
+
+  /* --- sinal ------------------------------------------------------------ */
+  --atencao: #e0a33a; /* standby: pendente, vencendo */
+  --atencao-suave: rgba(224, 163, 58, 0.13);
+  --critico: #f0555c; /* ao vivo/perigo: vencido, resultado negativo */
+  --critico-suave: rgba(240, 85, 92, 0.13);
+  --pronto: #4bb58a; /* pronto: conciliado */
+  --pronto-suave: rgba(75, 181, 138, 0.13);
+
+  /* Nomes antigos, preservados para as telas ainda não redesenhadas. */
+  --aviso: var(--atencao);
+  --negativo: var(--critico);
+  --negativo-suave: var(--critico-suave);
+
+
+  /* --- cores de identidade (evento, categoria) --------------------------- */
+  /* Paleta FECHADA, em lib/cores.ts. Aparecem só em emblema, ponto e régua —
+     nunca como fundo largo, nunca em botão. O acento verde continua sendo a
+     única cor que significa AÇÃO; estas significam QUEM, não o que fazer.
+
+     Nenhuma delas fica no verde-amarelado do acento, de propósito: duas cores
+     parecidas com significados diferentes é pior que cor nenhuma. */
+  --id-ardosia: #94a3b8;
+  --id-ardosia-suave: rgba(148, 163, 184, 0.14);
+  --id-ardosia-borda: rgba(148, 163, 184, 0.32);
+  --id-azul: #60a5fa;
+  --id-azul-suave: rgba(96, 165, 250, 0.14);
+  --id-azul-borda: rgba(96, 165, 250, 0.32);
+  --id-indigo: #818cf8;
+  --id-indigo-suave: rgba(129, 140, 248, 0.14);
+  --id-indigo-borda: rgba(129, 140, 248, 0.32);
+  --id-violeta: #c084fc;
+  --id-violeta-suave: rgba(192, 132, 252, 0.14);
+  --id-violeta-borda: rgba(192, 132, 252, 0.32);
+  --id-rosa: #f472b6;
+  --id-rosa-suave: rgba(244, 114, 182, 0.14);
+  --id-rosa-borda: rgba(244, 114, 182, 0.32);
+  --id-coral: #fb7185;
+  --id-coral-suave: rgba(251, 113, 133, 0.14);
+  --id-coral-borda: rgba(251, 113, 133, 0.32);
+  --id-ambar: #fbbf24;
+  --id-ambar-suave: rgba(251, 191, 36, 0.14);
+  --id-ambar-borda: rgba(251, 191, 36, 0.32);
+  --id-turquesa: #2dd4bf;
+  --id-turquesa-suave: rgba(45, 212, 191, 0.14);
+  --id-turquesa-borda: rgba(45, 212, 191, 0.32);
+
+  --foco: #c2f04a;
+
+  /* --- forma ------------------------------------------------------------ */
+  /* Raio pequeno de propósito: o briefing rejeita o visual de card
+     arredondado, e raio grande em ferramenta densa come pixel útil. */
+  --raio: 6px;
+  --raio-pequeno: 4px;
+  --raio-grande: 10px;
+
+  /* --- elevação ---------------------------------------------------------- */
+  /* No escuro, elevação é degrau de superfície + borda. A sombra é reforço,
+     não o mecanismo — por isso é discreta e só existe no que flutua. */
+  --elev-1: 0 4px 16px -6px rgb(0 0 0 / 0.55), 0 1px 2px rgb(0 0 0 / 0.4);
+  --elev-2: 0 18px 48px -20px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.45);
+  --elev-3: 0 12px 32px -12px rgb(0 0 0 / 0.6);
+
+  /* --- movimento --------------------------------------------------------- */
+  /* Só transform e opacity. Nada de transicionar height ou box-shadow em
+     lista: é o caminho mais curto para engasgo em tabela densa. */
+  --dur-1: 80ms; /* hover */
+  --dur-2: 140ms; /* popover, marcador de nav */
+  --dur-3: 220ms; /* diálogo */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-saida: cubic-bezier(0.4, 0, 1, 1);
+}
+
+[data-tema='claro'] {
+  color-scheme: light;
+
+  --sup-0: #fafafa;
+  --sup-1: #ffffff;
+  --sup-2: #f1f2f4;
+  --sup-3: #f4f5f7;
+
+  --linha-sutil: #eceef1;
+  --linha: #e0e3e8;
+  --linha-forte: #c7ccd4;
+
+  --tinta: #15181d;
+  --tinta-secundaria: #545b67;
+  --tinta-terciaria: #808895;
+
+  --acento: #55700f;
+  --acento-suave: rgba(85, 112, 15, 0.11);
+  --acento-borda: rgba(85, 112, 15, 0.35);
+  --sobre-acento: #ffffff;
+
+  --serie-orcado: #c7ccd4;
+  --serie-realizado: #6d3fd4;
+
+  --atencao: #97650b;
+  --atencao-suave: rgba(151, 101, 11, 0.1);
+  --critico: #c32b34;
+  --critico-suave: rgba(195, 43, 52, 0.09);
+  --pronto: #1c7a56;
+  --pronto-suave: rgba(28, 122, 86, 0.1);
+
+
+  /* Identidade no tema claro: mais escuras, para contrastar com fundo branco.
+     Mesmos slugs, outros valores — é por isso que o banco guarda slug, não hex. */
+  --id-ardosia: #475569;
+  --id-ardosia-suave: rgba(71, 85, 105, 0.1);
+  --id-ardosia-borda: rgba(71, 85, 105, 0.28);
+  --id-azul: #1d4ed8;
+  --id-azul-suave: rgba(29, 78, 216, 0.09);
+  --id-azul-borda: rgba(29, 78, 216, 0.26);
+  --id-indigo: #4338ca;
+  --id-indigo-suave: rgba(67, 56, 202, 0.09);
+  --id-indigo-borda: rgba(67, 56, 202, 0.26);
+  --id-violeta: #7e22ce;
+  --id-violeta-suave: rgba(126, 34, 206, 0.09);
+  --id-violeta-borda: rgba(126, 34, 206, 0.26);
+  --id-rosa: #be185d;
+  --id-rosa-suave: rgba(190, 24, 93, 0.09);
+  --id-rosa-borda: rgba(190, 24, 93, 0.26);
+  --id-coral: #be123c;
+  --id-coral-suave: rgba(190, 18, 60, 0.09);
+  --id-coral-borda: rgba(190, 18, 60, 0.26);
+  --id-ambar: #b45309;
+  --id-ambar-suave: rgba(180, 83, 9, 0.09);
+  --id-ambar-borda: rgba(180, 83, 9, 0.26);
+  --id-turquesa: #0f766e;
+  --id-turquesa-suave: rgba(15, 118, 110, 0.09);
+  --id-turquesa-borda: rgba(15, 118, 110, 0.26);
+
+  --foco: #55700f;
+
+  --elev-1: 0 4px 14px -6px rgb(16 18 22 / 0.14), 0 1px 2px rgb(16 18 22 / 0.08);
+  --elev-2: 0 18px 44px -18px rgb(16 18 22 / 0.2), 0 2px 6px rgb(16 18 22 / 0.1);
+  --elev-3: 0 12px 28px -12px rgb(16 18 22 / 0.16);
+}
+
+@theme inline {
+  /* cor — os aliases em uso por todo o sistema */
+  --color-fundo: var(--fundo);
+  --color-elevado: var(--fundo-elevado);
+  --color-afundado: var(--fundo-afundado);
+  --color-realce: var(--fundo-realce);
+
+  --color-linha-sutil: var(--linha-sutil);
+  --color-linha: var(--linha);
+  --color-linha-forte: var(--linha-forte);
+
+  --color-tinta: var(--tinta);
+  --color-tinta2: var(--tinta-secundaria);
+  --color-tinta3: var(--tinta-terciaria);
+
+  --color-acento: var(--acento);
+  --color-acento-suave: var(--acento-suave);
+  --color-acento-borda: var(--acento-borda);
+  --color-sobre-acento: var(--sobre-acento);
+
+  --color-atencao: var(--atencao);
+  --color-atencao-suave: var(--atencao-suave);
+  --color-critico: var(--critico);
+  --color-critico-suave: var(--critico-suave);
+  --color-pronto: var(--pronto);
+  --color-serie-orcado: var(--serie-orcado);
+  --color-serie-realizado: var(--serie-realizado);
+  --color-pronto-suave: var(--pronto-suave);
+
+  --color-aviso: var(--aviso);
+  --color-negativo: var(--negativo);
+  --color-negativo-suave: var(--negativo-suave);
+  --color-foco: var(--foco);
+
+  /* raio */
+  --radius-base: var(--raio);
+  --radius-pequeno: var(--raio-pequeno);
+  --radius-grande: var(--raio-grande);
+
+  /* --- largura da rota ---------------------------------------------------
+     Era `max-w-rota` repetido em seis telas. Virou token por dois motivos:
+     o número mora num lugar só, e em rem ele ACOMPANHA o multiplicador da raiz
+     (110%). Em px, o conteúdo cresceria 10% dentro de uma calha parada e caberia
+     menos coisa — o oposto do pedido. 93.75rem = 1500px no padrão, 1650 a 110%. */
+  --container-rota: 93.75rem;
+
+  /* elevação */
+  --shadow-elev1: var(--elev-1);
+  --shadow-elev2: var(--elev-2);
+  --shadow-elev3: var(--elev-3);
+
+  /* --- escala tipográfica ------------------------------------------------
+     Redefinir a escala do Tailwind é o que mata os 195 valores arbitrários:
+     `text-sm` passa a significar 14px em todo o sistema, em vez de cada
+     componente escrever text-[13px] de novo (eram 65 ocorrências).
+
+     A escala subiu um degrau depois do primeiro teste em tela de verdade: a
+     anterior (base 13px) era legível de perto, mas num monitor grande a 100%
+     de zoom a interface inteira parecia recuada. Densidade não é o mesmo que
+     letra pequena. */
+  --text-2xs: 0.75rem; /* 12 — chip, tecla, rótulo estrutural */
+  --text-2xs--line-height: 1.0625rem;
+  --text-xs: 0.8125rem; /* 13 — meta, apoio */
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.875rem; /* 14 — corpo da interface (base) */
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem; /* 15 — corpo confortável */
+  --text-base--line-height: 1.375rem;
+  --text-md: 1rem; /* 16 — número de apoio */
+  --text-md--line-height: 1.5rem;
+  --text-lg: 1.1875rem; /* 19 — título de página */
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.375rem; /* 22 — número secundário */
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem; /* 28 */
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 2.5rem; /* 40 — a cifra dominante */
+  --text-3xl--line-height: 2.625rem;
+
+  /* tipografia */
+  --font-sans:
+    var(--fonte-ui), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+
+  /* movimento */
+  --ease-padrao: var(--ease);
+  --ease-fora: var(--ease-saida);
+}
+
+@layer base {
+  * {
+    border-color: var(--linha);
+  }
+
+  html {
+    background: var(--fundo);
+    /*
+     * A interface inteira 10% maior — o equivalente a abrir o sistema com zoom
+     * de 110%, sem precisar que o usuário faça isso em toda máquina.
+     *
+     * Fica AQUI, e não nos tokens de tamanho, porque toda a escala do projeto é
+     * rem: os `--text-*`, o espaçamento do Tailwind (`--spacing`, do qual saem
+     * `p-3`, `gap-2`, `size-4`) e as alturas de linha. Um multiplicador na raiz
+     * move os três de uma vez e mantém as proporções exatas. Reafinar token por
+     * token moveria só a tipografia e a tela ficaria apertada.
+     *
+     * Porcentagem, e não `17.6px`: 110% é relativo ao padrão DO NAVEGADOR, então
+     * quem aumentou a fonte por necessidade continua com o aumento — multiplicado,
+     * não substituído. Px fixo apagaria essa preferência.
+     *
+     * O que NÃO se move junto, de propósito:
+     * - Os breakpoints. `rem` em media query resolve contra o tamanho INICIAL da
+     *   fonte (16px), ignorando este override — regra do CSS, não acidente. Por
+     *   isso `md` continua em 768px e o `useEhCompacto()` (que compara px em JS)
+     *   continua sincronizado com o CSS. Fosse diferente, haveria uma faixa de
+     *   viewport onde o CSS diria celular e o JS diria desktop.
+     * - Raio, espessura de borda e o alvo de toque de 44px: são constantes
+     *   físicas ou da linguagem visual, não texto. Raio de 6,6px não existe.
+     */
+    font-size: 110%;
+    /* Evita o pulo de layout quando uma lista longa some por causa de filtro. */
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    background: var(--fundo);
+    color: var(--tinta);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Foco visível de verdade: requisito de acessibilidade da seção 9. */
+  :focus-visible {
+    outline: 2px solid var(--foco);
+    outline-offset: 1px;
+    border-radius: 2px;
+  }
+
+  ::selection {
+    background: var(--acento-suave);
+    color: var(--tinta);
+  }
+
+  /* Não somos landing page: título é peso e tamanho, não caixa alta. */
+  h1,
+  h2,
+  h3 {
+    font-weight: 600;
+    letter-spacing: -0.011em;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+    color: inherit;
+  }
+
+  /* O seletor nativo de data fica invisível no tema escuro sem isto. */
+  :root:not([data-tema='claro']) input[type='date']::-webkit-calendar-picker-indicator,
+  :root:not([data-tema='claro']) input[type='datetime-local']::-webkit-calendar-picker-indicator {
+    filter: invert(0.8);
+    cursor: pointer;
+  }
+
+  /* Barra de rolagem discreta: numa ferramenta densa ela aparece o tempo
+     todo, e a padrão do sistema rouba atenção da coluna de números. */
+  :root:not([data-tema='claro']) * {
+    scrollbar-color: var(--linha-forte) transparent;
+    scrollbar-width: thin;
+  }
+}
+
+@layer utilities {
+  /* Toda coluna de número usa isto. Sem tabular-nums a coluna dança. */
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1, 'lnum' 1;
+    letter-spacing: -0.01em;
+  }
+
+  /* A cifra dominante da tela. Archivo com largura estendida e peso alto lê
+     como leitura de instrumento, não como número de banner. */
+  .cifra {
+    font-variant-numeric: tabular-nums;
+    font-stretch: 112%;
+    font-weight: 600;
+    letter-spacing: -0.022em;
+  }
+
+  /* Valor negativo salta sem gritar. */
+  .valor-negativo {
+    color: var(--critico);
+  }
+
+  /* Grade de custo e receita: linha densa, separada por 1px.
+     A "zebra" aqui é MUITO sutil (3% de luminância) e existe por um motivo
+     medido: numa linha de nove colunas, o olho perde a horizontal no meio do
+     caminho e lê o valor da linha de baixo. Listra forte resolveria isso e
+     criaria outro problema — textura competindo com o número, que é o que a
+     tela existe para mostrar. 3% é o suficiente para o olho seguir a linha e
+     pouco para virar padrão visual. */
+  .grade-densa {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .grade-densa tbody tr:nth-child(even) {
+    background: color-mix(in oklab, var(--tinta) 3%, transparent);
+  }
+
+  /* As colunas de dinheiro ganham um leve poço. É o que separa "dado que se
+     lê" de "dado que se compara": o olho encontra a coluna de valor sem
+     precisar contar cabeçalhos. Mais forte que a zebra de propósito — a
+     coluna é a informação, a linha é só o caminho até ela. */
+  .grade-densa .coluna-valor {
+    background: color-mix(in oklab, var(--tinta) 4%, transparent);
+  }
+
+  .grade-densa tbody tr:hover {
+    background: var(--fundo-realce);
+  }
+
+  /* O hover vence a zebra e o poço: uma linha destacada tem que ser
+     inequívoca, senão a linha par destacada parece a linha ímpar normal. */
+  .grade-densa tbody tr:hover .coluna-valor {
+    background: transparent;
+  }
+
+  .grade-densa th,
+  .grade-densa td {
+    border-bottom: 1px solid var(--linha-sutil);
+    padding: 0;
+  }
+
+  /* Cabeçalho de coluna: caixa alta curta e espacejada. É o rótulo estrutural
+     da seção 8 do CLAUDE.md — diz onde cada valor começa e some da leitura. Em
+     caixa de frase ele competiria com o conteúdo da primeira linha. */
+  .grade-densa thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--fundo-afundado);
+    color: var(--tinta-terciaria);
+    font-weight: 500;
+    font-size: var(--text-2xs);
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    text-align: left;
+    padding: 8px 10px;
+    white-space: nowrap;
+    border-bottom-color: var(--linha);
+  }
+
+  /* Tabela de LEITURA (eventos, agenda, comparativo) — não editável.
+     Mesma ideia da grade densa, com listra um pouco mais presente: aqui as
+     linhas são mais altas e mais espaçadas, então 3% sumiria. Ainda assim
+     discreta: o objetivo é guiar a horizontal, não desenhar um padrão. */
+  .linhas-alternadas tbody tr:nth-child(even) {
+    background: color-mix(in oklab, var(--tinta) 3.5%, transparent);
+  }
+
+  /* Coluna de dinheiro com poço, para o olho achar o valor sem contar colunas. */
+  .coluna-valor {
+    background: color-mix(in oklab, var(--tinta) 4%, transparent);
+  }
+
+  /* Régua do item ativo na navegação. Desliza porque o usuário causou a
+     mudança — movimento que responde a ação é bem-vindo; movimento
+     automático de entrada não é. */
+  .marcador-ativo {
+    transition:
+      transform var(--dur-2) var(--ease),
+      opacity var(--dur-2) var(--ease);
+  }
+
+  /* Mostrar que a linha acabou de ser salva. É o único movimento automático
+     da interface, e dura menos que a atenção do usuário. */
+  .destacar-alteracao {
+    animation: pulso-realce 900ms ease-out;
+  }
+
+  @keyframes pulso-realce {
+    from {
+      background-color: var(--acento-suave);
+    }
+    to {
+      background-color: transparent;
+    }
+  }
+
+  /* Entrada de camada flutuante (menu, popover, diálogo, aviso).
+     Só opacity e transform: nunca dispara layout. */
+  @keyframes surgir {
+    from {
+      opacity: 0;
+      transform: translateY(-2px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes esvair {
+    to {
+      opacity: 0;
+      transform: translateY(-2px) scale(0.985);
+    }
+  }
+
+  .camada-entra {
+    animation: surgir var(--dur-2) var(--ease);
+  }
+
+  .camada-sai {
+    animation: esvair var(--dur-1) var(--ease-saida);
+  }
+
+  /* Preenchimento das barras de orçado x realizado. Anima transform (escala),
+     nunca width: roda no compositor, sem recalcular layout.
+     Sem : com movimento reduzido, a regra global colapsa a
+     duração e o estado FINAL continua correto. Se a animação simplesmente não
+     fosse aplicada, a barra ficaria cheia — o oposto do dado. */
+  @keyframes preencher {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(var(--largura-final, 1));
+    }
+  }
+
+  /* Crescimento das barras do gráfico de meses. Escala no eixo Y a partir da
+     linha de base, então o zero nunca se move. */
+  @keyframes crescer {
+    from {
+      transform: scaleY(0);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
+
+  .sem-rolagem {
+    overflow: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@layer utilities {
+  /**
+   * Amplia a área de toque SEM mexer no desenho.
+   *
+   * Numa ferramenta densa, o botão de excluir de uma linha de lista mede
+   * 21x20px — acertar isso com o polegar é sorte, e errar apaga a linha errada.
+   * Aumentar o botão resolveria o toque e destruiria a densidade, que é o que
+   * torna a grade útil no desktop.
+   *
+   * A saída é um pseudo-elemento invisível que estende a região clicável para
+   * 44px (o mínimo recomendado pela WCAG 2.5.5) sem ocupar espaço no layout. O
+   * botão continua com o tamanho que tem; só o alvo cresce.
+   *
+   * `position: relative` vem junto porque o pseudo-elemento é absoluto — sem
+   * isso ele se ancoraria no primeiro ancestral posicionado, que pode ser a
+   * linha inteira.
+   */
+  .alvo-de-toque {
+    position: relative;
+  }
+
+  .alvo-de-toque::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    min-width: 44px;
+    min-height: 44px;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* No desktop o ponteiro é preciso e o alvo estendido só atrapalharia,
+     capturando cliques destinados à célula vizinha. */
+  @media (hover: hover) and (pointer: fine) {
+    .alvo-de-toque::after {
+      content: none;
+    }
+  }
+}
