@@ -1,0 +1,177 @@
+/**
+ * Único lugar do módulo que fala Drizzle. `organizacaoId` primeiro, sempre.
+ */
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import type { Executor } from '@/db/escopo'
+import { categoria, receitaEvento } from '@/db/schema'
+import type { ReceitaVisivel } from '../types'
+
+const colunas = {
+  id: receitaEvento.id,
+  eventoId: receitaEvento.eventoId,
+  categoriaId: receitaEvento.categoriaId,
+  categoriaNome: categoria.nome,
+  categoriaCor: categoria.cor,
+  descricao: receitaEvento.descricao,
+  ehBilheteria: receitaEvento.ehBilheteria,
+  valorPrevistoCentavos: receitaEvento.valorPrevistoCentavos,
+  valorRealizadoCentavos: receitaEvento.valorRealizadoCentavos,
+  ordem: receitaEvento.ordem,
+}
+
+export async function listarDoEvento(
+  organizacaoId: string,
+  executor: Executor,
+  eventoId: string,
+): Promise<ReceitaVisivel[]> {
+  return executor
+    .select(colunas)
+    .from(receitaEvento)
+    .innerJoin(categoria, eq(categoria.id, receitaEvento.categoriaId))
+    .where(
+      and(eq(receitaEvento.organizacaoId, organizacaoId), eq(receitaEvento.eventoId, eventoId)),
+    )
+    .orderBy(asc(receitaEvento.ordem), asc(receitaEvento.id))
+}
+
+export async function porId(
+  organizacaoId: string,
+  executor: Executor,
+  id: string,
+): Promise<ReceitaVisivel | null> {
+  const linhas = await executor
+    .select(colunas)
+    .from(receitaEvento)
+    .innerJoin(categoria, eq(categoria.id, receitaEvento.categoriaId))
+    .where(and(eq(receitaEvento.organizacaoId, organizacaoId), eq(receitaEvento.id, id)))
+    .limit(1)
+  return linhas[0] ?? null
+}
+
+export async function proximaOrdem(
+  organizacaoId: string,
+  executor: Executor,
+  eventoId: string,
+): Promise<number> {
+  const linhas = await executor
+    .select({ maior: sql<number>`coalesce(max(${receitaEvento.ordem}), -1)::int` })
+    .from(receitaEvento)
+    .where(
+      and(eq(receitaEvento.organizacaoId, organizacaoId), eq(receitaEvento.eventoId, eventoId)),
+    )
+  return (linhas[0]?.maior ?? -1) + 1
+}
+
+export interface DadosReceita {
+  eventoId: string
+  categoriaId: string
+  descricao: string
+  ehBilheteria: boolean
+  valorPrevistoCentavos: number
+}
+
+export async function inserir(
+  organizacaoId: string,
+  executor: Executor,
+  dados: DadosReceita & { ordem: number; criadoPor: string },
+): Promise<string> {
+  const linhas = await executor
+    .insert(receitaEvento)
+    .values({
+      organizacaoId,
+      eventoId: dados.eventoId,
+      categoriaId: dados.categoriaId,
+      descricao: dados.descricao,
+      ehBilheteria: dados.ehBilheteria,
+      valorPrevistoCentavos: dados.valorPrevistoCentavos,
+      ordem: dados.ordem,
+      criadoPor: dados.criadoPor,
+      atualizadoPor: dados.criadoPor,
+    })
+    .returning({ id: receitaEvento.id })
+  const criada = linhas[0]
+  if (!criada) throw new Error('insert de receita não devolveu id')
+  return criada.id
+}
+
+export interface AlteracoesReceita {
+  categoriaId?: string
+  descricao?: string
+  ehBilheteria?: boolean
+  valorPrevistoCentavos?: number
+  valorRealizadoCentavos?: number | null
+  ordem?: number
+}
+
+export async function atualizar(
+  organizacaoId: string,
+  executor: Executor,
+  id: string,
+  dados: AlteracoesReceita & { atualizadoPor: string },
+): Promise<boolean> {
+  const { atualizadoPor, ...campos } = dados
+  const alteracoes: Record<string, unknown> = { atualizadoPor }
+  for (const [chave, valor] of Object.entries(campos)) {
+    if (valor !== undefined) alteracoes[chave] = valor
+  }
+
+  const linhas = await executor
+    .update(receitaEvento)
+    .set(alteracoes)
+    .where(and(eq(receitaEvento.organizacaoId, organizacaoId), eq(receitaEvento.id, id)))
+    .returning({ id: receitaEvento.id })
+  return linhas.length > 0
+}
+
+export async function excluir(
+  organizacaoId: string,
+  executor: Executor,
+  id: string,
+): Promise<boolean> {
+  const linhas = await executor
+    .delete(receitaEvento)
+    .where(and(eq(receitaEvento.organizacaoId, organizacaoId), eq(receitaEvento.id, id)))
+    .returning({ id: receitaEvento.id })
+  return linhas.length > 0
+}
+
+export async function gravarOrdem(
+  organizacaoId: string,
+  executor: Executor,
+  eventoId: string,
+  ids: string[],
+  atualizadoPor: string,
+): Promise<void> {
+  for (const [posicao, id] of ids.entries()) {
+    await executor
+      .update(receitaEvento)
+      .set({ ordem: posicao, atualizadoPor })
+      .where(
+        and(
+          eq(receitaEvento.organizacaoId, organizacaoId),
+          eq(receitaEvento.eventoId, eventoId),
+          eq(receitaEvento.id, id),
+        ),
+      )
+  }
+}
+
+export async function contarIdsDoEvento(
+  organizacaoId: string,
+  executor: Executor,
+  eventoId: string,
+  ids: string[],
+): Promise<number> {
+  if (ids.length === 0) return 0
+  const linhas = await executor
+    .select({ total: sql<number>`count(*)::int` })
+    .from(receitaEvento)
+    .where(
+      and(
+        eq(receitaEvento.organizacaoId, organizacaoId),
+        eq(receitaEvento.eventoId, eventoId),
+        inArray(receitaEvento.id, ids),
+      ),
+    )
+  return linhas[0]?.total ?? 0
+}
