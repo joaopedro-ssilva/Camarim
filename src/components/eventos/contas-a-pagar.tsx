@@ -1,7 +1,10 @@
 'use client'
 
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Etiqueta, Valor, Vazio } from '@/components/ui/basicos'
+import { ReguaDeCor } from '@/components/ui/identidade'
+import { agruparPorCategoria } from '@/components/grades/agrupar'
+import { CLASSES_DA_COR, corDeIdentidade } from '@/lib/cores'
 import { Botao } from '@/components/ui/botao'
 import { useCustosDoEvento } from '@/components/grades/usar-custos'
 import { distanciaEmDias, formatarData, hojeISO } from '@/lib/dates'
@@ -74,6 +77,49 @@ export function ContasAPagar({
     }
   }, [custos, valorEmAberto, hoje])
 
+  /**
+   * Quanto se deve a cada categoria, e o filtro por ela.
+   *
+   * ## Por que aqui NÃO tem pasta, ao contrário da grade de custos
+   *
+   * Esta tela é uma fila de pagamento, e a ordem dela é o VENCIMENTO: o que
+   * vence primeiro aparece primeiro, vencido em vermelho. Agrupar por categoria
+   * substituiria essa ordem pela alfabética dos grupos e enterraria a urgência,
+   * que é o motivo da tela existir. Pastas servem para ler orçamento; aqui o
+   * usuário não está lendo, está decidindo o que pagar hoje.
+   *
+   * Então a categoria entra por outro caminho, e responde a outra pergunta —
+   * "quanto eu devo para Atração?", que é a pergunta de quem vai negociar:
+   *
+   *  - uma tira de resumo no topo, uma ficha por categoria com o valor em
+   *    aberto, na cor da categoria;
+   *  - clicar na ficha FILTRA a lista, sem reordenar nada;
+   *  - cada linha ganha uma régua fina na cor, para o olho varrer por categoria
+   *    mesmo com o filtro desligado.
+   *
+   * O total do cabeçalho continua sendo o total de TUDO em aberto, e não o do
+   * filtro: número que muda de significado quando se clica num filtro é número
+   * que engana.
+   */
+  const [soDaCategoria, setSoDaCategoria] = useState<string | null>(null)
+
+  const porCategoria = useMemo(
+    () =>
+      agruparPorCategoria(pendentes).map((grupo) => ({
+        ...grupo,
+        emAberto: somarLista(grupo.itens.map(({ item }) => valorEmAberto(item))),
+      })),
+    [pendentes, valorEmAberto],
+  )
+
+  const visiveis = useMemo(
+    () =>
+      soDaCategoria === null
+        ? pendentes
+        : pendentes.filter((custo) => custo.categoriaId === soDaCategoria),
+    [pendentes, soDaCategoria],
+  )
+
   if (custos.length === 0) {
     return (
       <Vazio
@@ -106,6 +152,33 @@ export function ContasAPagar({
         </span>
       </div>
 
+      {/*
+        A tira de categorias. Só aparece com duas ou mais: com uma, a ficha
+        repetiria o total do cabeçalho e o filtro não filtraria nada.
+      */}
+      {porCategoria.length > 1 ? (
+        <div className="flex flex-wrap gap-1.5 border-b border-linha px-3 py-2 sm:px-4">
+          <Ficha
+            ativa={soDaCategoria === null}
+            aoClicar={() => setSoDaCategoria(null)}
+            rotulo="Todas"
+            centavos={total}
+          />
+          {porCategoria.map((grupo) => (
+            <Ficha
+              key={grupo.categoriaId}
+              ativa={soDaCategoria === grupo.categoriaId}
+              aoClicar={() =>
+                setSoDaCategoria(soDaCategoria === grupo.categoriaId ? null : grupo.categoriaId)
+              }
+              rotulo={grupo.nome}
+              centavos={grupo.emAberto}
+              cor={CLASSES_DA_COR[corDeIdentidade(grupo.cor, grupo.nome)]}
+            />
+          ))}
+        </div>
+      ) : null}
+
       {pendentes.length === 0 ? (
         <Vazio
           titulo="Nada em aberto"
@@ -113,7 +186,7 @@ export function ContasAPagar({
         />
       ) : (
         <ul className="divide-y divide-[var(--linha)]">
-          {pendentes.map((custo) => (
+          {visiveis.map((custo) => (
             <LinhaEmAberto
               key={custo.id}
               custo={custo}
@@ -179,6 +252,13 @@ function LinhaEmAberto({
 
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 hover:bg-realce/50 sm:px-4">
+      {/* Régua na cor da categoria: deixa varrer a lista por categoria sem
+          precisar reordenar nem ligar o filtro. */}
+      <ReguaDeCor
+        nome={custo.categoriaNome}
+        cor={custo.categoriaCor}
+        className="h-8 self-stretch"
+      />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2">
           <span className="font-medium text-tinta">{custo.descricao}</span>
@@ -311,4 +391,47 @@ function calcularValorEmAberto(
     return aplicarBps(base, custo.percentualBps)
   }
   return custo.valorRealizadoCentavos ?? custo.valorOrcadoCentavos
+}
+
+/**
+ * Ficha de categoria: o nome e o quanto se deve nela, clicável como filtro.
+ *
+ * É um botão de verdade, e não um chip decorativo com `onClick`: precisa de
+ * foco por teclado, de `aria-pressed` e de alvo de toque. Filtro que só
+ * funciona no mouse deixa a tela pela metade para quem navega por teclado.
+ *
+ * A cor de identidade tinge o fundo em 14% de alfa; a ficha ATIVA ganha anel no
+ * acento, porque "filtro ligado" é estado de ação — e aí o verde é a cor certa,
+ * ao contrário da classificação, que usa identidade (seção 8).
+ */
+function Ficha({
+  rotulo,
+  centavos,
+  ativa,
+  aoClicar,
+  cor,
+}: {
+  rotulo: string
+  centavos: number
+  ativa: boolean
+  aoClicar: () => void
+  cor?: { faixa: string; texto: string }
+}) {
+  return (
+    <button
+      type="button"
+      onClick={aoClicar}
+      aria-pressed={ativa}
+      className={cn(
+        'alvo-de-toque flex items-baseline gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1',
+        'text-2xs transition-colors duration-[var(--dur-1)]',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco',
+        cor ? cor.faixa : 'bg-realce',
+        ativa ? 'ring-1 ring-inset ring-[var(--acento-borda)]' : 'hover:brightness-125',
+      )}
+    >
+      <span className={cn('font-medium', cor ? cor.texto : 'text-tinta2')}>{rotulo}</span>
+      <Valor centavos={centavos} semSimbolo className="num text-2xs text-tinta2" />
+    </button>
+  )
 }
