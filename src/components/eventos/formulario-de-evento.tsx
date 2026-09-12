@@ -6,12 +6,14 @@ import { Botao } from '@/components/ui/botao'
 import { Campo, Entrada, EntradaValor, LinhaDeCampos } from '@/components/ui/campo'
 import { Modal } from '@/components/ui/modal'
 import { useAvisos } from '@/components/ui/avisos'
-import { buscar, criar, mensagemDoErro, ErroDeRequisicao } from '@/lib/http'
+import { atualizar, buscar, criar, mensagemDoErro, ErroDeRequisicao } from '@/lib/http'
 import { chaves } from '@/lib/query'
 import { plural } from '@/lib/ui'
 import { EmblemaDeEvento } from '@/components/ui/identidade'
 import { SeletorDeCor } from '@/components/ui/seletor-de-cor'
 import { ehCorDeIdentidade, type CorDeIdentidade } from '@/lib/cores'
+import { TIMEZONE_PADRAO, utcParaInputLocal } from '@/lib/dates'
+import { percentualDeBps } from '@/lib/money'
 import { deslocarDataHoraLocal } from '@/modules/eventos/domain/evento'
 import type { EventoNaLista } from '@/modules/eventos/types'
 import {
@@ -43,7 +45,7 @@ interface RascunhoDoServidor {
 }
 
 /**
- * Formulário de evento — criar e duplicar são a mesma tela.
+ * Formulário de evento — criar, duplicar e editar são a mesma tela.
  *
  * Duplicar é a funcionalidade mais importante do produto e precisa levar menos
  * de um minuto do clique ao evento pronto (seção 8). Por isso:
@@ -57,16 +59,32 @@ export function FormularioDeEvento({
   aoFechar,
   aoSalvar,
   origem,
+  modo = origem ? 'duplicar' : 'criar',
+  timezone = TIMEZONE_PADRAO,
 }: {
   aberto: boolean
   aoFechar: () => void
   aoSalvar: (evento: { id: string }) => void
-  /** Presente = duplicação. Ausente = evento novo do zero. */
+  /** O evento de partida. Obrigatório em 'duplicar' e em 'editar'. */
   origem?: EventoNaLista
+  /**
+   * O que a tela está fazendo.
+   *
+   * É explícito, e não inferido de `origem`, porque duplicar e editar recebem
+   * a MESMA origem e fazem coisas opostas — um cria registro novo, o outro
+   * altera o existente. Inferir pela presença de `origem` deixaria os dois
+   * indistinguíveis, e o erro silencioso seria "editei quando queria duplicar".
+   *
+   * O padrão mantém as chamadas antigas funcionando sem alteração.
+   */
+  modo?: 'criar' | 'duplicar' | 'editar'
+  /** Necessário só em 'editar', para converter o instante salvo em hora local. */
+  timezone?: string
 }) {
   const clienteDeQuery = useQueryClient()
   const avisos = useAvisos()
-  const duplicando = Boolean(origem)
+  const duplicando = modo === 'duplicar'
+  const editando = modo === 'editar'
 
   const [rascunho, setRascunho] = useState<Rascunho>(() => rascunhoInicial())
   const [erros, setErros] = useState<Record<string, string[]>>({})
@@ -78,6 +96,31 @@ export function FormularioDeEvento({
     enabled: duplicando,
     staleTime: 0,
   })
+
+  /*
+   * Editar preenche a partir do evento que já está em memória — nenhuma busca.
+   *
+   * Os valores vêm de `origem`, que a tela do evento já tem carregado. O
+   * endpoint de duplicação NÃO serve aqui: ele devolve a data da semana
+   * seguinte, que é o certo para duplicar e errado para editar.
+   *
+   * A conversão do instante para o campo de data passa por `utcParaInputLocal`
+   * e nunca por `new Date()` — regra inviolável nº 7. O banco guarda UTC; o
+   * campo mostra a hora da casa.
+   */
+  useEffect(() => {
+    if (!editando || !origem || !aberto) return
+    setRascunho({
+      nome: origem.nome,
+      cor: ehCorDeIdentidade(origem.cor) ? origem.cor : null,
+      local: origem.local ?? '',
+      dataInicioLocal: utcParaInputLocal(origem.dataInicio, timezone),
+      dataFimLocal: utcParaInputLocal(origem.dataFim, timezone),
+      capacidade: origem.capacidade === null ? '' : String(origem.capacidade),
+      percentualImposto: percentualDeBps(origem.percentualImpostoBps),
+    })
+    setErros({})
+  }, [editando, origem, aberto, timezone])
 
   useEffect(() => {
     if (!doServidor) return
@@ -105,7 +148,20 @@ export function FormularioDeEvento({
         percentualImposto: rascunho.percentualImposto || '0',
       }
 
-      if (origem) {
+      if (editando && origem) {
+        /*
+         * PATCH da linha, não POST: editar não cria registro novo e não copia
+         * custo nenhum. O contrato aceita campo a campo (atualizarEvento), o
+         * que mantém esta tela compatível com a edição de célula da grade.
+         */
+        const evento = await atualizar<EventoDetalhadoSerializado>(
+          `/api/eventos/${origem.id}`,
+          corpo,
+        )
+        return { evento: reidratarEventoDetalhado(evento), copiados: 0 }
+      }
+
+      if (duplicando && origem) {
         const resposta = await criar<{
           evento: EventoDetalhadoSerializado
           custosCopiados: number
@@ -122,6 +178,9 @@ export function FormularioDeEvento({
     },
     onSuccess: ({ evento, copiados }) => {
       clienteDeQuery.invalidateQueries({ queryKey: chaves.eventos() })
+      if (editando) {
+        avisos.avisar({ tipo: 'neutro', titulo: 'evento atualizado' })
+      }
       if (copiados > 0) {
         avisos.avisar({
           tipo: 'neutro',
@@ -136,7 +195,12 @@ export function FormularioDeEvento({
         setErros(erro.campos)
         return
       }
-      avisos.falhou(duplicando ? 'não consegui duplicar' : 'não consegui criar', mensagemDoErro(erro))
+      const oQueFalhou = editando
+        ? 'não consegui salvar'
+        : duplicando
+          ? 'não consegui duplicar'
+          : 'não consegui criar'
+      avisos.falhou(oQueFalhou, mensagemDoErro(erro))
     },
   })
 
@@ -163,7 +227,7 @@ export function FormularioDeEvento({
       aoFechar={(estado) => {
         if (!estado) aoFechar()
       }}
-      titulo={duplicando ? 'Duplicar evento' : 'Criar evento'}
+      titulo={editando ? 'Editar evento' : duplicando ? 'Duplicar evento' : 'Criar evento'}
       descricao={
         duplicando && doServidor
           ? `leva junto ${plural(doServidor.totalDeCustos, 'custo', 'custos')} e ${plural(
@@ -183,7 +247,7 @@ export function FormularioDeEvento({
             carregando={salvar.isPending}
             onClick={() => salvar.mutate()}
           >
-            {duplicando ? 'Duplicar evento' : 'Salvar evento'}
+            {editando ? 'Salvar alterações' : duplicando ? 'Duplicar evento' : 'Salvar evento'}
           </Botao>
         </>
       }

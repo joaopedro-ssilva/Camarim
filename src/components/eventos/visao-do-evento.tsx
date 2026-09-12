@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useMemo, useState, type ReactNode } from 'react'
 import { CabecalhoDePagina } from '@/components/layout/cabecalho'
 import { Botao } from '@/components/ui/botao'
@@ -13,6 +14,7 @@ import { GradeDeReceitas } from '@/components/grades/grade-de-receitas'
 import { CronogramaDoEvento } from '@/components/cronograma/cronograma-do-evento'
 import { ContasAPagar } from './contas-a-pagar'
 import { PontoDeEquilibrio } from './ponto-de-equilibrio'
+import { FormularioDeEvento } from './formulario-de-evento'
 import { buscar } from '@/lib/http'
 import { chaves } from '@/lib/query'
 import { formatarIntervaloEvento } from '@/lib/dates'
@@ -73,6 +75,8 @@ export function VisaoDoEvento({
   canais: CanalVisivel[]
 }) {
   const [abaAtiva, setAbaAtiva] = useState('custos')
+  const [editando, setEditando] = useState(false)
+  const router = useRouter()
 
   // As mesmas chaves que as grades usam: o TanStack Query desduplica, então
   // não há busca extra — só uma segunda inscrição no mesmo cache.
@@ -142,16 +146,29 @@ export function VisaoDoEvento({
           </span>
         }
         acoes={
-          /*
-           * Link comum, não botão com fetch: o navegador baixa o arquivo
-           * sozinho e a sessão vai no cookie. Um fetch teria de montar Blob e
-           * URL.createObjectURL para reproduzir exatamente isto.
-           */
-          <Botao variante="secundario" comoFilho>
-            <a href={`/api/eventos/${evento.id}/exportar`} download>
-              Exportar CSV
-            </a>
-          </Botao>
+          <>
+            {/*
+              Editar mora AQUI, e não na linha da lista, porque é aqui que se
+              percebe que algo está errado: o nome, a data ou a cor aparecem no
+              cabeçalho, e a correção fica a um clique do erro. Na lista o clique
+              natural da linha é abrir o evento, não abrir um formulário.
+            */}
+            {podeEditar ? (
+              <Botao variante="secundario" onClick={() => setEditando(true)}>
+                Editar
+              </Botao>
+            ) : null}
+            {/*
+             * Link comum, não botão com fetch: o navegador baixa o arquivo
+             * sozinho e a sessão vai no cookie. Um fetch teria de montar Blob e
+             * URL.createObjectURL para reproduzir exatamente isto.
+             */}
+            <Botao variante="secundario" comoFilho>
+              <a href={`/api/eventos/${evento.id}/exportar`} download>
+                Exportar CSV
+              </a>
+            </Botao>
+          </>
         }
         apoio={
           <span className="num">
@@ -312,6 +329,37 @@ export function VisaoDoEvento({
           },
         ]}
       />
+
+      {/*
+        O formulário só monta quando abre.
+
+        Montar sempre custaria a árvore inteira do modal em toda visita à tela do
+        evento, que é exatamente o peso que a dívida de abas (DESAFIOS.md 1.17)
+        existe para evitar.
+      */}
+      {editando ? (
+        <FormularioDeEvento
+          aberto
+          modo="editar"
+          origem={evento}
+          timezone={timezone}
+          aoFechar={() => setEditando(false)}
+          aoSalvar={() => {
+            setEditando(false)
+            /*
+             * `router.refresh()` e não `revalidatePath`: o cabeçalho desta tela
+             * (nome, data, cor, imposto) vem do Server Component como prop, não
+             * do cache do TanStack Query, então invalidar query não o atualiza.
+             *
+             * Isto NÃO contraria a regra nº 8. O que ela proíbe é revalidar
+             * depois de editar uma CÉLULA — ali a grade é o cache e revalidar
+             * jogaria fora a atualização otimista. Aqui a entidade inteira mudou
+             * e a fonte é o servidor.
+             */
+            router.refresh()
+          }}
+        />
+      ) : null}
     </div>
   )
 }
