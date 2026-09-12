@@ -1,0 +1,106 @@
+/**
+ * E-mail transacional. Sem RESEND_API_KEY o e-mail vai para o console — dá para
+ * desenvolver o fluxo inteiro de verificação e convite sem conta na Resend.
+ *
+ * Os três e-mails do MVP: verificação de conta, recuperação de senha e convite
+ * de membro. Nada de marketing, nada de newsletter.
+ */
+import { Resend } from 'resend'
+
+const chave = process.env.RESEND_API_KEY
+const remetente = process.env.EMAIL_REMETENTE ?? 'Camarim <onboarding@resend.dev>'
+
+const resend = chave ? new Resend(chave) : null
+
+interface Email {
+  para: string
+  assunto: string
+  html: string
+  texto: string
+}
+
+async function enviar({ para, assunto, html, texto }: Email): Promise<void> {
+  if (!resend) {
+    console.info(
+      `\n--- e-mail não enviado (RESEND_API_KEY vazia) ---\npara: ${para}\nassunto: ${assunto}\n\n${texto}\n---\n`,
+    )
+    return
+  }
+  const { error } = await resend.emails.send({
+    from: remetente,
+    to: para,
+    subject: assunto,
+    html,
+    text: texto,
+  })
+  if (error) {
+    // Não derruba o fluxo de cadastro por falha de e-mail; o Sentry registra.
+    console.error('falha ao enviar e-mail', { para, assunto, error })
+    throw new Error(`falha ao enviar e-mail: ${error.message}`)
+  }
+}
+
+/**
+ * Layout único para os três e-mails. HTML de e-mail é território hostil:
+ * tabela, estilo inline e nada de flexbox.
+ */
+function layout(titulo: string, corpo: string, acao?: { texto: string; url: string }): string {
+  const botao = acao
+    ? `<tr><td style="padding:24px 0 8px">
+         <a href="${acao.url}" style="display:inline-block;background:#e7e5e4;color:#0c0a09;text-decoration:none;padding:12px 20px;border-radius:6px;font-weight:600;font-size:15px">${acao.texto}</a>
+       </td></tr>
+       <tr><td style="color:#78716c;font-size:13px;line-height:1.6">ou copie este endereço:<br><span style="word-break:break-all">${acao.url}</span></td></tr>`
+    : ''
+  return `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#fafaf9;font-family:-apple-system,Segoe UI,Roboto,sans-serif">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
+      <table role="presentation" width="100%" style="max-width:480px" cellpadding="0" cellspacing="0">
+        <tr><td style="font-size:20px;font-weight:600;color:#0c0a09;padding-bottom:12px">${titulo}</td></tr>
+        <tr><td style="font-size:15px;line-height:1.6;color:#44403c">${corpo}</td></tr>
+        ${botao}
+        <tr><td style="padding-top:28px;font-size:12px;color:#a8a29e">se você não esperava este e-mail, pode ignorar.</td></tr>
+      </table>
+    </td></tr></table></body></html>`
+}
+
+export async function enviarVerificacaoDeConta(para: string, url: string): Promise<void> {
+  await enviar({
+    para,
+    assunto: 'confirme seu e-mail',
+    html: layout('confirme seu e-mail', 'falta um clique para sua conta ficar pronta.', {
+      texto: 'Confirmar e-mail',
+      url,
+    }),
+    texto: `confirme seu e-mail: ${url}`,
+  })
+}
+
+export async function enviarRecuperacaoDeSenha(para: string, url: string): Promise<void> {
+  await enviar({
+    para,
+    assunto: 'redefinir sua senha',
+    html: layout(
+      'redefinir sua senha',
+      'o link vale por uma hora. depois disso é só pedir outro.',
+      { texto: 'Criar nova senha', url },
+    ),
+    texto: `redefina sua senha: ${url}`,
+  })
+}
+
+export async function enviarConviteDeMembro(
+  para: string,
+  organizacao: string,
+  quemConvidou: string,
+  url: string,
+): Promise<void> {
+  await enviar({
+    para,
+    assunto: `${quemConvidou} convidou você para ${organizacao}`,
+    html: layout(
+      `convite para ${organizacao}`,
+      `${quemConvidou} quer você na equipe de <strong>${organizacao}</strong>.`,
+      { texto: 'Aceitar convite', url },
+    ),
+    texto: `${quemConvidou} convidou você para ${organizacao}: ${url}`,
+  })
+}

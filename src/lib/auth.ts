@@ -1,0 +1,184 @@
+/**
+ * Better Auth com plugin `organization`.
+ *
+ * Decisões que não devem ser mexidas no meio do desenvolvimento (seção 3 da
+ * especificação — a versão está fixada sem `^` no package.json):
+ *
+ *  - `generateId: 'uuid'`: faz o Better Auth emitir UUID em vez do id opaco
+ *    padrão. É o que permite `organizacao_id uuid` em todas as tabelas de dados
+ *    e FK de verdade para `organization.id`.
+ *  - rate limit com storage em banco: na Vercel, memória é por instância.
+ *  - `nextCookies()` por último na lista de plugins; é requisito do plugin.
+ *  - papéis nativos owner/admin/member gravados como estão. A tradução para
+ *    dono/gestor/visualizador acontece só na exibição (lib/papeis.ts).
+ */
+import { asc, eq } from 'drizzle-orm'
+import { betterAuth } from 'better-auth'
+import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { nextCookies } from 'better-auth/next-js'
+import { organization as pluginOrganizacao } from 'better-auth/plugins'
+import { db } from '@/db'
+import {
+  account,
+  invitation,
+  member,
+  organization,
+  rateLimit,
+  session,
+  user,
+  verification,
+} from '@/db/schema'
+import {
+  enviarConviteDeMembro,
+  enviarRecuperacaoDeSenha,
+  enviarVerificacaoDeConta,
+} from './email'
+import { VERSAO_DOS_TERMOS } from './termos'
+
+const urlBase = process.env.BETTER_AUTH_URL ?? 'http://localhost:3000'
+
+function exigir(nome: string): string {
+  const valor = process.env[nome]
+  if (!valor) throw new Error(`${nome} não definida. Veja .env.example.`)
+  return valor
+}
+
+export const auth = betterAuth({
+  appName: 'Camarim',
+  baseURL: urlBase,
+  secret: exigir('BETTER_AUTH_SECRET'),
+
+  database: drizzleAdapter(db, {
+    provider: 'pg',
+    schema: { user, session, account, verification, organization, member, invitation, rateLimit },
+  }),
+
+  advanced: {
+    database: {
+      generateId: 'uuid',
+    },
+  },
+
+  emailAndPassword: {
+    enabled: true,
+    requireEmailVerification: true,
+    minPasswordLength: 8,
+    sendResetPassword: async ({ user: usuario, url }) => {
+      await enviarRecuperacaoDeSenha(usuario.email, url)
+    },
+  },
+
+  emailVerification: {
+    sendOnSignUp: true,
+    autoSignInAfterVerification: true,
+    expiresIn: 60 * 60 * 24,
+    sendVerificationEmail: async ({ user: usuario, url }) => {
+      await enviarVerificacaoDeConta(usuario.email, url)
+    },
+  },
+
+  user: {
+    additionalFields: {
+      // LGPD: aceite dos termos, com versão e data. Gravado no cadastro pelo
+      // servidor — `input: false` impede o cliente de forjar a data.
+      termosVersao: { type: 'string', required: false, input: false },
+      termosAceitosEm: { type: 'date', required: false, input: false },
+    },
+  },
+
+  databaseHooks: {
+    user: {
+      create: {
+        // LGPD: a data e a versão do aceite são carimbadas pelo SERVIDOR. O
+        // formulário só pode dizer que aceitou; ele não escolhe quando nem o quê.
+        before: async (usuario) => ({
+          data: {
+            ...usuario,
+            termosVersao: VERSAO_DOS_TERMOS,
+            termosAceitosEm: new Date(),
+          },
+        }),
+      },
+    },
+
+    session: {
+      create: {
+        /**
+         * Carimba a organização ativa na sessão, no login.
+         *
+         * A aplicação descobre o tenant por `lib/tenant.ts`, que lê a tabela
+         * `member` a cada request — e continua assim, porque é o caminho que o
+         * RLS acompanha. Mas os endpoints do plugin de organização (convidar,
+         * remover membro) leem `session.activeOrganizationId`, e sem ele
+         * respondem `ORGANIZATION_NOT_FOUND` mesmo com o usuário sendo dono.
+         *
+         * A alternativa seria o cliente mandar o `organizationId` na chamada.
+         * Ela funciona — o plugin confere a permissão do chamador — mas coloca
+         * o id do tenant na mão do navegador, que é exatamente o que a regra
+         * inviolável nº 4 evita. Carimbar no servidor mantém a regra intacta.
+         *
+         * Quem tem mais de uma organização entra na primeira de que é membro;
+         * trocar de organização é fase futura, e hoje não há tela para isso.
+         */
+        before: async (sessao) => {
+          const vinculos = await db
+            .select({ organizacaoId: member.organizationId })
+            .from(member)
+            .where(eq(member.userId, sessao.userId))
+            .orderBy(asc(member.createdAt))
+            .limit(1)
+
+          const primeiro = vinculos[0]
+          return {
+            data: { ...sessao, activeOrganizationId: primeiro?.organizacaoId ?? null },
+          }
+        },
+      },
+    },
+  },
+
+  session: {
+    expiresIn: 60 * 60 * 24 * 30,
+    updateAge: 60 * 60 * 24,
+    // Cache curto em cookie assinado: tira uma ida ao banco de cada navegação
+    // sem atrasar demais a revogação de sessão.
+    cookieCache: { enabled: true, maxAge: 5 * 60 },
+  },
+
+  rateLimit: {
+    enabled: true,
+    storage: 'database',
+    window: 60,
+    max: 60,
+    customRules: {
+      '/sign-in/email': { window: 60, max: 5 },
+      '/sign-up/email': { window: 300, max: 3 },
+      '/forget-password': { window: 300, max: 3 },
+      '/reset-password': { window: 300, max: 5 },
+      '/send-verification-email': { window: 300, max: 3 },
+    },
+  },
+
+  plugins: [
+    pluginOrganizacao({
+      allowUserToCreateOrganization: true,
+      organizationLimit: 5,
+      creatorRole: 'owner',
+      membershipLimit: 25,
+      invitationExpiresIn: 60 * 60 * 24 * 7,
+      sendInvitationEmail: async (dados) => {
+        const url = `${urlBase}/convite/${dados.id}`
+        await enviarConviteDeMembro(
+          dados.email,
+          dados.organization.name,
+          dados.inviter.user.name || dados.inviter.user.email,
+          url,
+        )
+      },
+    }),
+    // nextCookies precisa ser o último.
+    nextCookies(),
+  ],
+})
+
+export type Sessao = typeof auth.$Infer.Session
