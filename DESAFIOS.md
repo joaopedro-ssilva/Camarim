@@ -1,0 +1,716 @@
+# Desafios técnicos e operacionais
+
+Registro honesto do que este projeto tem de difícil. Metade já foi enfrentado e resolvido —
+com o custo anotado, para ninguém desfazer sem saber o preço. A outra metade está pela frente
+e merece ser lida antes de virar surpresa na semana 6.
+
+---
+
+## Parte 1 — Já enfrentados
+
+### 1.1 RLS não vale para superusuário, e o Postgres do Docker é superusuário
+
+**O que aconteceu.** As policies de RLS foram criadas, `ENABLE` e `FORCE ROW LEVEL SECURITY`
+aplicados nas dez tabelas de dados. O teste seguinte mostrou a organização B lendo linha da A,
+inserindo com `organizacao_id` forjado e vendo tudo sem contexto nenhum. As policies existiam
+e não faziam nada.
+
+**Por quê.** `POSTGRES_USER` do container `postgres:16` é superusuário, e superusuário ignora
+RLS incondicionalmente — `FORCE` só resolve o caso do **dono** da tabela, não o do superusuário.
+No Neon o problema é parecido mas mais sutil: o papel padrão não é superusuário, mas **é dono
+das tabelas**, então sem `FORCE` as policies também seriam ignoradas.
+
+**Como está resolvido.** Duas URLs de banco:
+
+- `DATABASE_URL_ADMIN` — dono das tabelas, faz DDL, usada só por `db:migrate` e `drizzle-kit`.
+- `DATABASE_URL` — papel de aplicação criado por `scripts/migrar.ts` com
+  `NOSUPERUSER NOBYPASSRLS`, sem posse de tabela, com `GRANT` de CRUD e
+  `ALTER DEFAULT PRIVILEGES` para as tabelas futuras.
+
+Quando as duas apontam para o mesmo usuário (o caso do Neon), a criação de papel é pulada e o
+`FORCE ROW LEVEL SECURITY` cobre o cenário.
+
+**O risco que fica.** Alguém colar a URL de admin na Vercel como `DATABASE_URL` e desligar o
+isolamento sem nenhum sinal visível. Não há como o código detectar isso sozinho.
+**Recomendação operacional:** no Neon, crie o papel de aplicação e guarde a URL de admin fora
+do painel da Vercel.
+
+### 1.2 Better Auth gera id opaco; a especificação pede `uuid`
+
+**O conflito.** A seção 6 manda `organizacao_id uuid FK` referenciando `organization.id`, mas
+também manda não modificar o schema gerado pelo Better Auth — que por padrão emite id de texto
+opaco.
+
+**Resolução.** `better-auth@1.7.4` aceita `advanced.database.generateId: 'uuid'`. É
+configuração, não alteração de schema: as tabelas mantêm exatamente os mesmos campos, os ids
+passam a ser UUID de verdade e a FK `uuid` funciona. Verificado em execução: o usuário do seed
+nasceu com `id` UUID e o login funciona.
+
+**Cuidado.** A versão está fixada sem `^` no `package.json`, de propósito. Mudar a linha do
+Better Auth exige revalidar isto — e o schema é validado pela própria biblioteca na inicialização
+(foi ela que acusou a falta de `invitation.created_at`, corrigida na migration `0001`).
+
+### 1.3 `Σ round(x)` não é `round(Σ x)` — e o relatório discorda de si mesmo
+
+**O problema.** Custo percentual incide sobre a receita bruta. A primeira versão agregava no
+SQL (somava os percentuais e aplicava uma vez) para a lista de eventos, e calculava linha a
+linha na tela do evento. As duas respostas diferem em alguns centavos, porque arredondamento
+não é distributivo.
+
+Centavos de diferença entre a lista e o detalhe são suficientes para o usuário parar de confiar
+no produto inteiro. Num sistema financeiro isso não é detalhe de precisão, é perda do cliente.
+
+**Resolução.** Nenhum cálculo acontece em SQL. O repository devolve as **linhas cruas** e
+`modules/relatorios/domain/calculos.ts` é a única fórmula do sistema, rodando igual no servidor
+e no navegador.
+
+**O custo.** A listagem carrega as linhas de custo e receita dos eventos filtrados. Para o
+público-alvo (a partir de dez eventos por ano, até um por semana) isso é da ordem de milhares
+de linhas, não milhões, e a listagem quase sempre vem filtrada por período. **Se um cliente
+passar de ~5.000 eventos**, esta decisão precisa ser revista — provavelmente com uma tabela de
+resumo por evento, mantida por trigger, e não com fórmula duplicada em SQL.
+
+### 1.4 Realizado de custo percentual: número calculado, não digitado
+
+A seção 7 diz que o custo percentual incide sobre a receita bruta, "prevista no cálculo do
+orçado, realizada no cálculo do realizado". Consequência direta: a coluna
+`valor_realizado_centavos` de uma linha percentual **não entra na conta** — o realizado dela é
+o que a receita realizada produziu.
+
+A grade reflete isso: para linha percentual, a célula de realizado é somente leitura e mostra o
+valor calculado. Campo editável que o cálculo ignora seria uma promessa falsa.
+
+**Ponto para o dono do produto decidir:** se na vida real acontecer de o DJ receber um valor
+combinado diferente do percentual exato, hoje o jeito é trocar a linha para `fixo` e digitar. É
+uma decisão de produto, não uma limitação técnica.
+
+### 1.5 `Date` vira string ao atravessar a rede
+
+O dado inicial desce do Server Component com `Date` de verdade (a serialização do React trata
+isso). O mesmo dado, buscado depois pela API para revalidação, chega como string ISO. Sem
+tratamento, a tela mostra a data certa no primeiro carregamento e quebra na primeira
+revalidação — bug que só aparece depois de 60 segundos de tela aberta.
+
+Resolvido explicitamente: `lib/wire.ts` define `Serializado<T>` e cada módulo com data expõe
+uma função de reidratação (`modules/eventos/wire.ts`). O `queryFn` reidrata antes de guardar no
+cache, para o componente nunca ver os dois formatos.
+
+### 1.6 Transação do node-postgres não aceita comando paralelo
+
+`Promise.all` dentro de `comOrg()` intercala comandos na mesma conexão e corrompe a transação.
+Já corrigido em `evento.service.duplicar` (as duas cópias rodam em sequência). `Promise.all`
+entre **services** continua correto — cada um pega a própria conexão do pool. A página do
+evento faz exatamente isso para carregar as cinco fontes de dado de uma vez.
+
+### 1.7 Pool de conexão e hot reload
+
+Cada salvamento em desenvolvimento recria o módulo e abriria um pool novo, até o Postgres
+recusar conexão. O pool fica em `globalThis` fora de produção (`src/db/index.ts`).
+
+Em produção, o `max` do pool é baixo de propósito: em serverless cada instância tem o seu, e o
+limite real é o do pooler do Neon. **Conexão ao Neon sempre pelo pooler**, e
+`export const runtime = 'nodejs'` em toda rota que toca o banco — o driver `pg` não roda no Edge.
+
+### 1.8 Rate limit em memória é teatro em serverless
+
+O Better Auth traz rate limit desligado, e ligado em memória por padrão. Na Vercel, cada
+instância tem a própria memória: cinco instâncias significam cinco vezes o limite. Está
+configurado com `storage: 'database'` e tabela `rate_limit`, com regras mais duras em
+`/sign-in/email`, `/sign-up/email` e `/forget-password`.
+
+### 1.9 ESLint de fronteiras: a versão da configuração mudou
+
+`eslint-plugin-boundaries@7` renomeou `element-types` para `dependencies`, `rules` para
+`policies` e trocou a sintaxe dos seletores. Pior: uma configuração aparentemente válida pode
+**não classificar** um tipo de arquivo e deixá-lo fora de todas as regras, em silêncio — foi o
+que aconteceu com `schema.ts` e `types.ts` na primeira tentativa (elementos casam **pasta**, não
+arquivo).
+
+As regras foram testadas nos dois sentidos: violação deliberada precisa falhar, import legítimo
+precisa passar. **Repita esse teste sempre que mexer no `eslint.config.mjs`.** Regra de
+fronteira que ninguém testa é comentário caro.
+
+### 1.10 Onde a regra 2 foi refinada, e por quê
+
+A regra diz: um módulo nunca importa o repository de outro; chama o service do outro.
+
+Duas contagens não cabem nisso sem criar ciclo:
+- `categorias/repository` conta uso em `custo_evento` e `receita_evento` (a categoria pode ser
+  excluída ou só desativada?);
+- `pessoas/repository` conta uso em `custo_evento` (a pessoa pode ser apagada ou tem que ser
+  anonimizada?).
+
+Fazer via service criaria ciclo de import: `custos.service` valida categoria chamando
+`categorias.service`, que por sua vez precisaria de `custos.service` para a contagem.
+
+**Decisão:** o repository pode **ler** tabela de outro domínio para contagem e validação de
+integridade referencial; **escrever, nunca**. A regra como está escrita continua valendo
+(nenhum repository de outro módulo é importado) e o lint continua verde. Está documentado no
+cabeçalho dos dois arquivos.
+
+Se você preferir a leitura estrita da regra, a alternativa é uma view ou uma função de banco —
+mas isso move a lógica para o SQL, contrariando a decisão 1.3. **Vale uma confirmação do dono
+do projeto.**
+
+---
+
+### 1.11 Três bugs que a revisão por captura de tela não pegava
+
+Ao abrir o console do navegador pela primeira vez — em vez de só olhar a captura — apareceram
+três defeitos que estavam em **todas as telas, inclusive as que eu tinha dado por prontas**.
+
+**a) Laço infinito de renderização no provedor de atalhos.** `ProvedorDeAtalhos` expunha
+`{ registrar, registrados }` num contexto só. Cada `useAtalho` registra num efeito que depende
+do contexto; quando um atalho entrava, `registrados` mudava, o valor do contexto mudava, e
+**todos** os efeitos de registro re-rodavam — removendo e registrando de novo, o que mudava a
+lista outra vez. "Maximum update depth exceeded" em laço, queimando CPU em segundo plano em
+toda página. Corrigido separando em dois contextos: a função de registrar, que é estável para
+sempre, e a lista, consumida só pelo painel de `?`.
+
+**b) O script inline de tema saía com JavaScript inválido.** `app/layout.tsx` é Server
+Component e importava `CHAVE_TEMA` de um módulo marcado `'use client'`. O Next entrega ao
+servidor um *stub* que lança ao ser convertido em texto, e a constante era interpolada numa
+template string — resultado: `Uncaught SyntaxError: missing ) after argument list` antes da
+primeira pintura, e o tema salvo pelo usuário simplesmente ignorado. Constante compartilhada
+entre servidor e cliente agora mora em `lib/tema.ts`. **Regra:** módulo de cliente exporta
+componente e hook, nunca valor que o servidor precisa ler.
+
+**c) `comoFilho` do `Botao` nunca funcionou.** O Radix `Slot` recebia três filhos — o girador,
+o conteúdo e a legenda da tecla — mesmo com dois deles `null`, e quebrava com "Expected a
+single React element child". Não apareceu antes porque todo uso de `comoFilho` estava em
+caminho condicional que eu nunca tinha renderizado (tela vazia, item de apuração pendente).
+Corrigido com `Slottable`, que marca qual filho o Slot deve assumir.
+
+**A lição é sobre método, não sobre React.** Revisar por captura de tela prova que o layout
+desenhou; não prova que a página não está em laço nem que um script falhou. O roteiro de
+revisão visual passou a incluir a leitura do console (`Runtime.consoleAPICalled`,
+`Log.entryAdded` e `Runtime.exceptionThrown` via CDP) em cada tela, e não só a foto.
+
+---
+
+### 1.12 Sessão sem organização ativa: o convite que não saía
+
+O convite de membro respondia `ORGANIZATION_NOT_FOUND` mesmo com o usuário sendo dono da
+organização. A causa: a aplicação descobre o tenant em `lib/tenant.ts`, lendo a tabela `member`
+a cada request — e nunca gravava `session.activeOrganizationId`, que é de onde os endpoints do
+plugin de organização leem.
+
+Havia duas saídas. A fácil era o cliente mandar o `organizationId` na chamada; funciona, porque
+o plugin confere a permissão de quem chama. Mas coloca o id do tenant na mão do navegador, que é
+exatamente o que a **regra inviolável nº 4** existe para evitar — e uma exceção dessas vira
+precedente. A escolhida foi carimbar a organização na sessão, no servidor, por
+`databaseHooks.session.create.before`.
+
+Efeito colateral honesto: **quem pertence a duas organizações entra sempre na primeira.** Trocar
+de organização não tem tela, e o carimbo é feito no login. Está na lista de dívidas.
+
+### 1.13 Ler o convite pelo cliente dizia a coisa errada
+
+A primeira versão da tela de aceite lia o convite por `authClient.organization.getInvitation`.
+Esse endpoint recusa quando a sessão é de **outro e-mail** — e a tela, que só sabia distinguir
+"deu certo" de "deu erro", mostrava *"este convite expirou ou não existe"* para quem estava
+apenas logado na conta errada. O usuário concluiria que o link queimou e pediria outro, que
+falharia igual.
+
+A leitura passou para o servidor (`organizacao.conviteAberto`), que tem o banco e não depende de
+quem está logado. Agora a tela distingue quatro estados — não existe, venceu, já foi usado, é
+para outro e-mail — e o último mostra os dois endereços e um botão de trocar de conta.
+
+**Foi encontrado por captura de tela, não por teste.** Um teste de integração do fluxo de
+convite continua não existindo.
+
+### 1.14 A grade era navegável por teclado e muda para leitor de tela
+
+A auditoria de acessibilidade encontrou **setenta campos sem rótulo** na tela do evento: cada
+célula das grades de custo e receita é um `<input>` solto, e o cabeçalho da coluna não chega ao
+leitor de tela quando o foco entra nele. Quem navega por teclado ouvia "caixa de edição" dezenas
+de vezes seguidas sem saber em que coluna estava.
+
+A seção 9 pede "navegação por teclado completa nas grades". As teclas sempre funcionaram — Tab,
+Enter, Esc. O que faltava era saber onde se está. Cada célula agora recebe `aria-label` no
+formato "Orçado de cachê headliner": coluna mais identificação da linha, com a posição como
+reserva enquanto a descrição está vazia.
+
+A lição repete a de 1.11: **o que não é medido não é verificado.** O roteiro de revisão agora
+inclui uma auditoria por CDP que confere nome acessível de todo controle, rótulo de todo campo,
+`alt` de toda imagem e a existência de um `h1` e um `main` por página.
+
+---
+
+### 1.15 A grade em cards: menos código do que a estimativa temia
+
+A grade em duas interfaces era "a maior subestimativa do projeto" (2.1) — dois a três dias
+orçados. Saiu em uma fração disso, e o motivo é uma decisão de arquitetura que já estava tomada:
+**as células (`Celula*`) e o hook de mutação eram independentes do layout de tabela.**
+
+O cartão do celular não reimplementa edição, validação, atualização otimista nem foco. Ele
+renderiza exatamente as mesmas `CelulaSelecao`, `CelulaTexto`, `CelulaValor`, `CelulaData` num
+arranjo empilhado — rótulo à esquerda, campo à direita — e chama o mesmo `editar.mutate`. Editar
+no cartão salva pelo mesmo caminho que editar na tabela, porque é literalmente o mesmo caminho.
+
+O que a estimativa de "duas a três diárias" não previu é que o trabalho difícil (célula editável
+com Tab/Enter/Esc, otimismo, reversão) já tinha sido pago uma vez e servia aos dois layouts. A
+lição para o futuro: **o custo de uma segunda interface é proporcional a quanto a primeira
+misturou dado com apresentação.** Aqui não misturou, então a segunda foi barata.
+
+O que ficou de fora do cartão, de propósito: o arrastar para reordenar (trocado por setas ↑↓,
+que funcionam em toque) e a densidade da tabela (um cartão é mais alto que uma linha — é o preço
+de caber em 390px, e é o certo).
+
+### 1.16 Sentry prometido em comentário, nunca chamado
+
+O comentário de `lib/api.ts` dizia que erro desconhecido "vai para o Sentry". **Não ia.** Não
+havia nenhum `captureException` no código, e mesmo que os arquivos de instrumentação
+existissem, o `onRequestError` do Next nunca veria esses erros: o `try/catch` do `responder()`
+os captura antes de bubblar para o framework. O comentário descrevia uma intenção, não o que o
+código fazia.
+
+A correção tem duas partes. Os arquivos de instrumentação (`instrumentation.ts`,
+`instrumentation-client.ts`, `sentry.server.config.ts`, `sentry.edge.config.ts`) foram criados,
+todos gated por DSN — sem `SENTRY_DSN` nada inicializa, o build local e o CI seguem sem depender
+de conta. E a captura no ramo 500 do `responder()` virou explícita (`registrarNoSentry`), porque
+é o único jeito de um erro já capturado chegar ao Sentry.
+
+**Ligar é uma variável de ambiente, não um deploy de código.** Está entre as pendências de
+operação, não de desenvolvimento.
+
+---
+
+### 1.17 O delay ao trocar de aba, e a regressão que os cards trouxeram
+
+O dono do produto relatou lentidão intermitente ao trocar de aba na tela do evento. Medindo com
+CDP em vez de adivinhar, a troca em si era rápida (3–18 ms), mas o **peso da árvore** não: a tela
+tinha **56 comboboxes Radix, 104 inputs e 1643 nós de DOM montados ao mesmo tempo**.
+
+Duas causas somadas, uma delas minha:
+
+1. **`forceMount` em todas as abas.** O componente `Abas` montava os cinco painéis de uma vez.
+   Custos, receitas, contas a pagar, o calendário do cronograma e o simulador — tudo vivo,
+   mesmo com quatro deles escondidos. Cada revalidação de 60 s reconciliava a árvore inteira.
+
+2. **Os cards do celular dobraram os selects (regressão da rodada anterior).** A grade de custos
+   passou a renderizar tabela E cartões, cada um com seus selects, e escondia um por CSS. O
+   escondido continuava montado: 48 selects onde bastavam 24.
+
+Corrigi as duas na raiz:
+
+- **`Abas` virou montagem preguiçosa com memória**: um painel só monta na primeira vez que é
+  aberto, e fica montado depois. Voltar a uma aba visitada preserva rolagem e edição pela metade,
+  como antes; o que some é o custo de montar o que ninguém abriu. Não fere a seção 9 — a primeira
+  visita renderiza dados já carregados, sem busca, então sem spinner.
+- **As grades passaram a renderizar SÓ um layout** (tabela OU cards), via `useEhCompacto()`, em
+  vez de manter os dois montados e esconder um por CSS. SSR-seguro: devolve desktop no primeiro
+  render e corrige no celular após montar, um reflow só.
+
+Resultado medido: **1643 → 574 nós (−65%), 56 → 24 selects (−57%), 104 → 31 inputs (−70%)**. A
+troca de aba continua rápida, mas agora um refetch de custos reconcilia só a árvore de custos, e
+não as cinco abas.
+
+Duas lições. A primeira, de novo: **medir antes de mexer** — a troca "lenta" não era a troca, era
+a árvore. A segunda é sobre o custo escondido de esconder por CSS: `display:none` não paga
+layout, mas paga reconciliação de React e mantém componentes vivos. Quando o subtree escondido é
+pesado (dezenas de Radix), renderizar condicionalmente ganha de esconder.
+
+---
+
+### 1.18 Pré-aquecimento escalonado parecia elegante e adiava o próprio clique
+
+A primeira correção do delay entre abas (1.17) trocou "monta tudo de uma vez" por "monta uma
+aba por vez, em `requestIdleCallback`, e se o clique chegar antes disso terminar, monta a aba
+clicada como `useTransition`". Parecia a solução certa: nunca disputa quadro com o usuário,
+nunca bloqueia scroll.
+
+**O dono do produto continuou sentindo delay no clique.** A causa: `useTransition` marca a
+atualização como de baixa prioridade, e o React tem liberdade de **adiar a aparição do
+resultado** até um momento mais conveniente — que é exatamente o comportamento desejado quando
+a transição compete com outra coisa importante na tela, e é exatamente o comportamento ERRADO
+quando a transição *é* a coisa que o usuário está esperando ver. Clicar numa aba e o conteúdo
+demorar a aparecer, mesmo que o clique em si tenha "respondido", ainda é sentido como lentidão.
+
+A correção: **montar todas as abas de uma vez, num único efeito, sem escalonar e sem
+transição**, logo após o primeiro paint. Sem `requestIdleCallback` — o alvo não é "quando o
+navegador tiver folga", é "antes que o usuário consiga clicar". Medido: 1000ms depois de
+navegar, as 5 abas já estavam montadas; um clique de teste no pior caso possível (150ms após
+navegar, quase certamente antes do efeito rodar) caiu no fallback síncrono e resolveu em 22ms.
+
+Isto só foi seguro montar de uma vez porque 1.17 já tinha cortado a árvore da tela do evento
+para ~570 nós — a "montagem em lote" de agora é a MESMA ideia do `forceMount` original que
+1.17 tinha abandonado por pesado, só que sobre uma árvore 65% mais leve. As duas correções são
+a mesma técnica aplicada em momentos diferentes do mesmo problema: o \`forceMount\` nunca foi
+errado em si, era caro demais para a árvore de antes.
+
+**Lição:** `useTransition` resolve "não travar a interface enquanto algo pesado atualiza em
+segundo plano". Não resolve "o usuário está olhando para o botão esperando o resultado
+aparecer" — para isso o trabalho precisa estar pronto ANTES do clique, não ficar mais suave
+depois dele.
+
+---
+
+### 1.19 Os "segundos" eram o modo dev — e o Turbopack não era a resposta
+
+O dono do produto relatou delay de alguns segundos para abrir telas e trocar de aba, e pediu
+diagnóstico a fundo. As medições anteriores (1.17, 1.18) tinham olhado só a troca de aba
+interna, em milissegundos — por isso não explicavam segundos. Estávamos medindo coisas
+diferentes.
+
+TTFB de cada rota com curl, frio e quente, em três configurações:
+
+| | dev webpack | dev Turbopack | produção |
+|---|---|---|---|
+| frio | 1,0–2,5 s | 0,8–2,3 s | **12–64 ms** |
+| quente | 150–300 ms | 235–435 ms | **12–32 ms** |
+
+Três conclusões:
+
+1. **A aplicação é rápida.** 15–30 ms por rota em produção, com autenticação e banco. Não
+   havia nada para otimizar no código — e otimizar teria sido trabalho jogado fora sobre um
+   problema que não existe para o usuário.
+2. **Os segundos são o `next dev`**: compilação sob demanda na primeira visita a cada rota,
+   recompilação em cascata quando outra rota compila (compilar `/api/eventos` fez `/eventos`,
+   já quente, voltar a 0,87 s), e React de desenvolvimento. Nenhum disso chega ao usuário.
+3. **Turbopack não resolveu — e eu quase recomendei sem medir.** A hipótese era plausível: é o
+   bundler recomendado, compila incremental. A medição mostrou frio igual e quente pior neste
+   projeto. Teria sido uma troca de configuração vendida como correção, sem efeito sentido.
+
+Um detalhe de medição que quase invalidou tudo: o login contra a porta 3001 devolveu 403
+(Better Auth só confia na origem 3000), e a primeira leva de "8–46 ms em produção" era o
+redirect para `/entrar`, não a página. O `200` explícito na saída do curl é o que separa
+uma medição de um número bonito.
+
+A regra que fica, agora no CLAUDE.md: **julgue fluidez em `npm run start`, nunca em
+`npm run dev`.** E a lição de método se repete pela quarta vez neste arquivo — a hipótese
+plausível é medida antes de virar recomendação.
+
+---
+
+### 1.20 Subir a escala para 110% não quebrou nada — revelou o que já estava quebrado
+
+O pedido era simples: a interface 10% maior, como abrir o sistema a 110% de zoom. A execução
+foi uma linha — `html { font-size: 110% }` — porque toda a escala do projeto é rem: os
+`--text-*`, o `--spacing` do Tailwind e as alturas de linha se movem juntos e as proporções
+ficam intactas.
+
+O que custou tempo foi o efeito colateral, e ele é a parte interessante: **nenhuma tela quebrou
+por causa da escala; três tinham defeito latente que só aparecia com menos folga horizontal.**
+
+1. **Comparativo.** Nove colunas dentro de um `overflow-hidden` (que existe por causa do raio
+   do painel) e nenhum `overflow-x`. A nona coluna era CORTADA, não rolada — sumia sem deixar
+   pista de que existia. Já era assim em qualquer janela estreita; 110% só trouxe o defeito
+   para 1440px, onde deu para ver.
+
+2. **`w-full` numa célula de grade editável faz o oposto do que promete.** Tentei dar a sobra
+   para a descrição com `w-full`, que é a convenção da seção 8. Em tabela de LEITURA funciona;
+   aqui destruiu o layout. `w-full` é `width: 100%`, e em layout automático essa coluna exige
+   toda a largura disponível enquanto as outras colapsam para o próprio min-content — e como
+   as células contêm campos que já são `w-full`, o min-content delas é quase zero. Resultado:
+   Pessoa e Tipo viraram "Bia Marq|" e "Valo|" **mesmo com `w-40` e `w-28` declarados**. A
+   correção foi largura explícita em todas as colunas e um `min-width` igual à soma delas.
+
+3. **`min-w-[60rem]` na grade de custos virou mentira.** O valor não cobria mais a soma das
+   colunas, então a tabela se espremia dentro da caixa em vez de rolar. Um mínimo que não é o
+   mínimo real não protege nada. Agora ele é condicional ao modo (agrupado 71rem, lista 76rem,
+   porque a coluna de categoria muda de largura).
+
+Duas lições de método, ambas já escritas neste arquivo e ambas reaprendidas aqui:
+
+- **Captura de tela não distingue "cortado" de "rolável".** As duas desenham igual. O que
+  respondeu foi medir `scrollWidth` contra `clientWidth` do ancestral que rola, na página de
+  verdade (`scratchpad/medir-rolagem.mjs`).
+- **Eu li a miniatura em vez de ampliar.** O primeiro sinal da marca parecia aceitável em
+  1440px; ampliado 10× era um sino de notificação. O segundo era uma cápsula de remédio. Um
+  ícone de 24px se julga em zoom, não no meio de uma tela cheia.
+
+Um detalhe que vale registrar porque poderia ter dado errado em silêncio: **os breakpoints não
+se moveram.** `rem` em media query resolve contra o tamanho inicial da fonte (16px) e ignora o
+override da raiz — regra do CSS, não sorte. Se resolvesse contra 17,6px, `md` iria para 844px
+enquanto o `useEhCompacto()` continuaria comparando 767px em JS, e haveria uma faixa de
+viewport com o CSS dizendo celular e o JS dizendo desktop.
+
+---
+
+### 1.21 Rodar `build` com o `dev` vivo corrompe o cache e o sintoma mente
+
+O dono do produto relatou que o `npm run build` não passava. Aqui passava — 48 rotas, limpo.
+A diferença era o `npm run dev` rodando ao mesmo tempo: os dois escrevem na mesma `.next`.
+
+Provei sem querer. Rodei o build com o dev vivo e, minutos depois, a tela do evento passou a
+responder `Cannot find module './vendor-chunks/@better-auth.js'`. O sintoma aponta para
+autenticação, para dependência faltando, para qualquer coisa menos o que era: o dev
+sobrevivendo com pedaços do próprio cache sobrescritos pelo build. Parar o dev, apagar `.next`
+e subir de novo resolve. Nenhuma mudança de código evita — é disputa de arquivo, e no Windows
+ela também aparece como `EPERM` em `.next\trace`.
+
+Anotado na seção 2 do CLAUDE.md porque o custo de diagnosticar isso do zero é alto e a causa
+não está em lugar nenhum do código.
+
+---
+
+### 1.22 Prettier não é o formatador deste projeto, e rodá-lo reformata meio repositório
+
+Rodei `npx prettier --write` num arquivo para arrumar a indentação depois de uma edição. Ele
+reformatou o arquivo inteiro para aspas duplas e ponto e vírgula — o oposto da convenção daqui.
+
+Não há `.prettierrc` no repositório e não há script de formatação no `package.json`: sem
+config, o prettier usa os próprios padrões. Restaurar foi possível porque a convenção é
+descobrível (`--single-quote --no-semi --print-width 100`), e ela confere com os arquivos
+intocados.
+
+Cheguei a criar o `.prettierrc` para fechar a armadilha, e desfiz: **`--check` acusa 61
+arquivos divergentes.** O estilo é mantido à mão e só a maioria coincide com o prettier.
+Declarar a config faria parecer que o repositório é formatado por ele e convidaria um
+`--write` geral — um diff enorme, zero ganho funcional, e ruído permanente em toda revisão.
+
+Fica a regra: **não rode prettier neste repositório.** Acompanhe o estilo do arquivo em volta,
+que é o que o CLAUDE.md já pede para comentário, nome e idioma.
+
+---
+
+## Parte 2 — Pela frente
+
+### 2.1 A grade em duas interfaces — RESOLVIDA (ver 1.15)
+
+A seção 9 pede grade densa no desktop **e** lista de cards no celular: "São duas interfaces
+para o mesmo dado; orçar tempo para isso." Hoje existe só a de desktop, com rolagem horizontal.
+
+Cards no celular não são a mesma tabela empilhada. Precisam decidir o que mostrar, o que
+esconder atrás de um toque, como editar valor sem teclado de desktop, e como marcar pago com o
+polegar. **Orce de dois a três dias, não meio.** É provavelmente o item mais subestimado do
+cronograma inteiro.
+
+### 2.2 Reordenar por arrastar não funciona em toque — RESOLVIDO com setas ↑↓ (ver 1.15)
+
+A reordenação usa HTML5 drag and drop, que **não existe em touch**. No celular, hoje, não dá
+para reordenar. Opções: setas de mover para cima/baixo (mais simples, acessível por teclado de
+graça, e provavelmente suficiente), ou pointer events à mão. Biblioteca de drag and drop não
+está vetada pela especificação, mas resolve pouco perto do peso que adiciona.
+
+### 2.3 Ponto de equilíbrio: feito, com duas decisões de produto embutidas
+
+O simulador está pronto e recalcula no cliente a cada tecla, usando a mesma função pura do
+servidor. Duas escolhas que valem revisão do dono do produto:
+
+- A conta usa o **custo fixo orçado**, não o realizado. Faz sentido para planejar o evento que
+  ainda vai acontecer, que é o uso principal; num evento já realizado, o número responde
+  "quantos pagantes teriam sido necessários pelo orçamento", não pelo gasto real.
+- O ticket médio inicial vem do último evento apurado. Sem histórico, cai na bilheteria prevista
+  dividida pela capacidade. Sem nem isso, assume R$ 50 — chute declarado, que o usuário
+  sobrescreve na primeira tecla.
+
+Um detalhe que a matemática expõe e que surpreende: no seed, o evento futuro precisa de apenas
+**9 pagantes** para zerar, porque bar, camarote e patrocínio previstos (R$ 15.004) quase cobrem
+sozinhos o custo fixo (R$ 15.400). O simulador está certo; é o orçamento que é confortável. Vale
+lembrar disso ao interpretar números baixos na tela.
+
+### 2.4 Exportação CSV e o Excel brasileiro
+
+Geração no servidor, download direto, nada de PDF. Dois detalhes que sempre mordem:
+
+- O Excel em português espera **ponto e vírgula** como separador, não vírgula.
+- Sem **BOM UTF-8**, todo acento vira caractere quebrado ao abrir com duplo clique.
+
+Decida também se o valor sai como `1234.56` (para reimportar) ou `1.234,56` (para ler). São
+públicos diferentes; a portabilidade da LGPD pede o primeiro.
+
+### 2.5 Cronograma: calendário à mão, sem biblioteca
+
+A especificação veta FullCalendar e similares. Uma grade de sete colunas a partir do domingo é
+tranquila — `lib/dates.ts` já tem `inicioDaSemana`, `somarDias` e `diaDaSemana` testados.
+
+O que dá trabalho de verdade é o resto: chip de post no dia, formulário ao clicar, e o
+deslocamento proporcional das datas dos posts ao duplicar o evento. A validação de "post dentro
+da janela da campanha" está no schema como regra a implementar no service — no banco exigiria
+trigger, o que não compensa no MVP.
+
+### 2.6 Convite de membros: os dois lados do fluxo
+
+O envio está configurado (`sendInvitationEmail` em `lib/auth.ts`, com a URL `/convite/<id>`).
+Falta a página que aceita, e ela tem três estados que precisam de texto próprio: convite
+válido, convite expirado, e convite para um e-mail diferente do usuário logado. O terceiro é o
+que mais aparece na prática e o que mais gera suporte.
+
+### 2.7 Fuso: o Brasil não tem horário de verão *hoje*
+
+`lib/dates.ts` foi escrito para offset variável, e os testes cobrem um fuso com horário de
+verão (Lisboa) exatamente para provar isso. O custo foi zero e a alternativa seria uma
+bomba-relógio se a lei mudar — o que já mudou uma vez.
+
+Ponto de atenção: `perfil_organizacao.timezone` existe e é lido, mas ainda não há tela para
+editar. Uma produtora em Manaus (UTC-4) vai apurar o mês errado até isso existir.
+
+### 2.8 LGPD: o código está pronto, o texto não
+
+Implementado: aceite com data e versão carimbados pelo **servidor** no cadastro; exclusão de
+pessoa que apaga de verdade quando não há vínculo e **anonimiza de forma irreversível** quando
+há; só os cinco campos permitidos (nome, telefone, e-mail, Instagram, Pix).
+
+**Bloqueio real:** as páginas `/termos` e `/privacidade` estão publicadas com um aviso explícito
+de "texto pendente". Nenhum usuário real pode entrar antes do texto definitivo. Isto é a
+pendência nº 3 da seção 13 e não é detalhe jurídico — o sistema guarda dado pessoal de
+terceiros que nunca aceitaram nada.
+
+### 2.9 Backup e recuperação não existem
+
+O plano gratuito do Neon tem retenção curta de histórico. Um produto financeiro precisa
+responder "o que fazer se o cliente apagar o ano inteiro por engano". Hoje a resposta é
+nenhuma. Um `pg_dump` diário para armazenamento externo, com restauração **testada de
+verdade** ao menos uma vez, é barato e deveria entrar antes do primeiro cliente pagante.
+
+### 2.10 Onboarding do primeiro cliente é manual, e isso é uma decisão
+
+Cobrança de assinatura está fora do escopo: os primeiros clientes pagam por Pix e são ativados
+à mão. Não há tela de admin para isso. Antes do terceiro cliente, escreva pelo menos um
+procedimento passo a passo — "ativei na mão" sem registro vira dívida operacional rápido.
+
+### 2.11 Migração dos dados que o cliente já tem
+
+Ninguém troca de sistema deixando o histórico para trás, e o valor do produto (comparar evento
+com evento) só aparece com histórico. O cliente vai chegar com planilhas.
+
+Não há importador, e provavelmente não deve haver no MVP — planilha de produtora de evento não
+tem formato. Mas **alguém vai digitar**, e o roteiro é: cadastrar categorias e pessoas, criar o
+evento mais antigo à mão, e daí em diante duplicar. Vale medir quanto tempo isso leva com um
+cliente real antes de prometer prazo para o próximo.
+
+### 2.12 Sentry ainda não está ligado de fato
+
+`next.config.ts` só embrulha o build quando há `SENTRY_DSN`, então o build local e o CI não
+dependem da conta. Faltam `instrumentation.ts` e `instrumentation-client.ts`. Sem isso, erro em
+produção só aparece quando o cliente liga — e num produto usado às quatro da manhã, ele não
+liga: ele volta para a planilha.
+
+### 2.13 Um desenvolvedor, oito semanas
+
+O maior risco nunca foi técnico. **As dez fases estão entregues.** A fase 10 era a suspeita de
+estourar — exportação, convite, polimento e acessibilidade não têm nada em comum além do nome —
+e foi de fato a que produziu mais descobertas: 1.12, 1.13 e 1.14 saíram todas dela.
+
+O risco agora mudou de lugar: não é mais "dá tempo de construir", é **"o que quebra com cliente
+de verdade"**. Backup (2.9), Sentry (2.12) e migração dos dados que o cliente já tem (2.11)
+passaram a ser os itens caros, e nenhum deles é código de funcionalidade.
+
+A ordem de corte da especificação era cronograma, apuração mensal, comparativo. O comparativo
+saiu do fim da fila porque custou pouco: ele não tem cálculo próprio nem consulta própria — é
+apresentação de dados que a lista de eventos já carregava. **Duplicar evento não é cortável** —
+e já está pronto e testado de ponta a ponta.
+
+### 2.14 Comparativo entre eventos: o que ficou decidido por mim, e precisa de confirmação
+
+A tela está pronta e usa só funções puras já existentes — nenhum cálculo novo entrou no
+sistema. Mas quatro decisões foram tomadas por falta de instrução na especificação, e **todas
+mudam o número que o usuário lê**:
+
+**a) Qual cenário cada linha mostra.** Um evento confirmado ainda não tem realizado. Adotei a
+mesma convenção do Início e da lista: vale o realizado onde houve apuração, o orçado no resto,
+com um "orçado" discreto ao lado do número. A consequência é que o **total mistura orçamento e
+realizado**. A alternativa é um seletor explícito orçado / realizado, que dobra a leitura da
+tela mas nunca soma peras com maçãs. *Dúvida para o dono do produto: o comparativo é para
+decidir qual festa repetir — nesse caso talvez só realizado devesse entrar.*
+
+**b) O total é soma, não média.** A margem do rodapé sai de `Σ resultado / Σ receita líquida`
+e o ticket de `Σ bilheteria / Σ pagantes`. Média das margens daria outro número e o rodapé
+discordaria das linhas acima. Isso exigiu expor `receitaBilheteriaRealizadaCentavos` em
+`EventoNaLista` — o campo já era calculado dentro do service para o ticket, só não saía. Sem
+ele, a única forma de obter a bilheteria seria `ticket × pagantes`, que reintroduz exatamente
+o erro de arredondamento de 1.3.
+
+**c) Período padrão de seis meses.** Escolha arbitrária. Casa que faz festa semanal tem ~26
+eventos em seis meses, o que já passa do limite de barras do gráfico. *Pode ser que o padrão
+certo seja três meses, ou "os últimos N eventos" em vez de janela de tempo.*
+
+**d) Rótulo do eixo é data, não nome.** Toda edição se chama "Sexta Baile · edição N", então
+abreviar o nome produzia quatro rótulos escritos "Sexta". Dia/mês distingue e cabe. Funciona
+para este cliente; para uma produtora com nomes variados, o nome seria mais informativo.
+
+**Gargalo real:** acima de ~14 eventos o gráfico deixa de comparar e vira textura — hoje ele
+corta nos 14 primeiros da ordenação e avisa na legenda. Com festa semanal isso acontece em
+quatro meses de uso. Uma casa com dois anos de histórico vai querer agrupar por mês ou por
+nome de festa, não ver 100 barras. **A fase 8 (apuração mensal) provavelmente resolve metade
+disso;** a outra metade é "comparar séries", que não está na especificação.
+
+### 2.15 O comparativo não está na navegação do celular
+
+A barra inferior tem três destinos (Início, Eventos, Cadastros) porque é onde o polegar
+alcança, e um quarto item apertaria os outros. Hoje o comparativo no celular só é alcançável
+pelo botão "Comparar" no cabeçalho de Eventos. Aceitável para uma tela de análise, que é de
+mesa — mas é uma aposta sobre o comportamento do usuário, não um fato observado.
+
+### 2.16 O que a propagação do desenho deixou aberto
+
+O redesenho chegou a todas as telas, mas três coisas passaram sem decisão do dono do produto:
+
+**a) Campo de dinheiro não mostra separador de milhar enquanto é editável.** `textoDeCentavos`
+devolve `15004,00` e não `15.004,00`, de propósito: agrupar milhar enquanto se digita briga com
+o cursor e com a seleção. A consequência é que o mesmo número aparece agrupado quando é leitura
+e sem agrupar quando é campo — visível lado a lado no simulador de ponto de equilíbrio. *Dá para
+formatar ao perder o foco e desagrupar ao ganhar; é meia hora de trabalho e um risco pequeno de
+regressão no parser. Não fiz porque ninguém reclamou ainda.*
+
+**b) A grade de custos e receitas segue sem versão em cards.** Continua sendo a maior dívida
+(2.1). O redesenho melhorou o cabeçalho e a densidade, mas no celular ainda há rolagem
+horizontal — a única tela do sistema onde isso acontece.
+
+**c) Caixa de frase virou regra de domínio, não de componente.** `ROTULO_STATUS`,
+`ROTULO_TIPO_VALOR`, `ROTULO_STATUS_PAGAMENTO`, `ROTULO_TIPO` e `ROTULO_PAPEL` agora guardam o
+texto já capitalizado. É o lugar certo — o rótulo é do domínio, não da tela — mas significa que
+**um teste de domínio pode quebrar por decisão de design**, e um quebrou (`rotularTipos`
+esperava `'DJ · fornecedor'`). Se algum dia esses rótulos precisarem de mais de uma forma
+(título vs. meio de frase), a saída é guardar a chave e traduzir na borda, não duas constantes.
+
+### 2.17 Fases 8, 9 e 10: o que ficou decidido sem o dono do produto
+
+**a) Custo recorrente entra pelo valor CHEIO no mês em que a vigência encosta.** Um aluguel
+contratado dia 20 de março conta inteiro em março. O rateio por dia foi considerado e
+descartado: o boleto não vem proporcional, e um relatório mostrando 11/31 do aluguel
+discordaria do extrato. *Se algum cliente contratar serviço faturado por dia, isto precisa
+mudar — e a mudança é de uma linha em `vigenteNoMes`, que é pura e tem teste.*
+
+**b) Excluir custo recorrente apaga o custo de TODOS os meses, inclusive os fechados.** A tela
+avisa no menu e oferece a alternativa (preencher o fim da vigência), mas não impede. Diferente
+de categoria, que vira inativa: custo recorrente não classifica histórico, é recalculado a cada
+apuração. *Vale confirmar se mês já conferido deveria ficar imutável.*
+
+**c) A campanha nasce sugerindo duas semanas antes da festa até o dia dela.** Chute informado,
+não dado: é o ritmo mais comum de casa noturna. O campo continua editável.
+
+**d) O CSV sai legível, não reimportável.** `1.234,56` com vírgula decimal e ponto de milhar,
+datas em `dd/mm/aaaa`, separador `;` e BOM — tudo para o Excel pt-BR abrir no duplo clique com
+as células somando. Quem exporta daqui vai conferir com o extrato, não alimentar outro sistema.
+**A exportação de portabilidade da LGPD, quando existir, é outra saída** e deve usar
+`1234.56` e ISO, como o DESAFIOS 2.4 previu.
+
+**e) Post fora da janela da campanha é recusado, não aceito em silêncio.** Salvar um post que
+some da grade faria o usuário concluir que o sistema perdeu o dado. A mensagem manda ajustar a
+janela primeiro.
+
+### 2.18 O que a fase 10 NÃO cobriu, apesar de estar no nome dela
+
+- **Não há teste de integração do fluxo de convite.** Ele foi verificado à mão, ponta a ponta,
+  incluindo os quatro estados da tela de aceite. É o fluxo com mais partes móveis do sistema
+  (token, e-mail, sessão, vínculo) e o único sem rede de proteção automatizada.
+- **Trocar de organização não tem tela.** Quem pertence a duas entra sempre na primeira.
+- **A auditoria de acessibilidade é própria e básica**: nome acessível, rótulo de campo, `alt`,
+  `h1`, `main`. Ela não mede contraste, ordem de foco nem `aria-live`. Passar nela não é passar
+  no WCAG — é ter eliminado a classe de erro mais comum.
+- **Alvo de toque resolvido só em parte.** A auditoria a 390px achou 27 controles com menos de
+  32px de altura em Categorias — o botão de excluir media **21x20px**, que no polegar é sorte, e
+  errar apaga a linha errada. Aumentar o botão mataria a densidade que torna a grade útil no
+  desktop, então a saída foi `.alvo-de-toque`: um pseudo-elemento que estende a região clicável
+  para 44px sem ocupar espaço, desligado em `pointer: fine`. Campos de edição inline foram de 30
+  para 38px no celular. **Medido dos dois lados** — no celular o toque 14px fora do centro pega;
+  no desktop, não pega e a densidade fica intacta. O que ficou de fora: os alvos pequenos dentro
+  das grades de custo/receita, que serão refeitos junto com a versão em cards.
+- **O cronograma continua sem versão de celular própria**: a grade de sete colunas encolhe mas
+  fica apertada. As grades de custo/receita já têm cartões (1.15); o cronograma não — é uma grade
+  de calendário, não de linhas, e o cartão empilhado não serve. Fica como a última dívida de
+  responsividade.
+
+---
+
+## Pendências de decisão (seção 13 da especificação)
+
+| Pendência | Situação | Bloqueia |
+|---|---|---|
+| Nome definitivo e identidade visual | `Camarim` isolado em texto de interface, `package.json` e `<title>`; trocar segue sendo find and replace. A tipografia (Archivo) e a paleta já são decisão tomada — ver CLAUDE.md 8 | nada agora |
+| Domínio, remetente verificado na Resend, contas Vercel e Neon | não configurados; sem `RESEND_API_KEY` o e-mail cai no console e o fluxo funciona | deploy |
+| Texto de política de privacidade e termos de uso | páginas publicadas com aviso de pendência | **primeiro usuário real** |
+| Preço e planos | fora do escopo técnico | primeiros clientes pagantes |
