@@ -1,0 +1,120 @@
+import { comOrg, semEscopo } from '@/db/escopo'
+import { TIMEZONE_PADRAO } from '@/lib/dates'
+import { contextoComPermissao, getContextoOrg } from '@/lib/tenant'
+import * as servicoDeCanais from '@/modules/canais/service/canal.service'
+import * as servicoDeCategorias from '@/modules/categorias/service/categoria.service'
+import * as repositorio from '../repository/organizacao.repo'
+import type { EquipeVisivel } from '../types'
+
+/**
+ * Cadastros padrão da seção 9 da especificação.
+ *
+ * Estão aqui e não num arquivo de seed porque valem para toda organização nova,
+ * não só para o ambiente de desenvolvimento. Organização que nasce vazia obriga
+ * o usuário a cadastrar oito categorias antes de lançar o primeiro custo — e
+ * ele vai desistir antes.
+ */
+export const CATEGORIAS_DE_CUSTO = [
+  'Atração',
+  'Equipe',
+  'Estrutura',
+  'Segurança',
+  'Bebida',
+  'Marketing',
+  'Locação',
+  'Taxas',
+] as const
+
+export const CATEGORIAS_DE_RECEITA = [
+  'Bilheteria',
+  'Bar',
+  'Camarote',
+  'Aniversário',
+  'Patrocínio',
+] as const
+
+export const CANAIS_PADRAO = ['Instagram', 'Stories', 'TikTok', 'WhatsApp'] as const
+
+export async function obterPerfil(): Promise<{ nomeFantasia: string | null; timezone: string }> {
+  const contexto = await getContextoOrg()
+  const perfil = await comOrg(contexto.organizacaoId, (tx) =>
+    repositorio.obterPerfil(contexto.organizacaoId, tx),
+  )
+  return perfil ?? { nomeFantasia: null, timezone: TIMEZONE_PADRAO }
+}
+
+export async function atualizarPerfil(dados: {
+  nomeFantasia?: string | null
+  timezone?: string
+}): Promise<void> {
+  const contexto = await contextoComPermissao('gerenciar_cadastros')
+  await comOrg(contexto.organizacaoId, async (tx) => {
+    await repositorio.garantirPerfil(contexto.organizacaoId, tx, TIMEZONE_PADRAO)
+    await repositorio.atualizarPerfil(contexto.organizacaoId, tx, dados)
+  })
+}
+
+/**
+ * Prepara a organização recém-criada. Idempotente: chamar de novo não duplica
+ * nada, então um clique duplo ou um retry de rede não fazem estrago.
+ */
+export async function prepararOrganizacao(): Promise<{
+  categoriasCriadas: number
+  canaisCriados: number
+}> {
+  const contexto = await contextoComPermissao('gerenciar_cadastros')
+
+  await comOrg(contexto.organizacaoId, (tx) =>
+    repositorio.garantirPerfil(contexto.organizacaoId, tx, TIMEZONE_PADRAO),
+  )
+
+  const categoriasCriadas = await servicoDeCategorias.garantirPadroes([
+    ...CATEGORIAS_DE_CUSTO.map((nome) => ({ nome, natureza: 'custo' as const })),
+    ...CATEGORIAS_DE_RECEITA.map((nome) => ({ nome, natureza: 'receita' as const })),
+  ])
+
+  const canaisCriados = await servicoDeCanais.garantirPadroes([...CANAIS_PADRAO])
+
+  return { categoriasCriadas, canaisCriados }
+}
+
+/**
+ * Equipe da organização: quem já está dentro e quem foi convidado.
+ *
+ * Convite e envio de e-mail ficam com o Better Auth (`authClient.organization
+ * .inviteMember`), que já gera o token, grava a linha e chama
+ * `sendInvitationEmail`. Reimplementar isso aqui seria duplicar o que o plugin
+ * faz — e duplicar geração de token é exatamente o tipo de coisa que se faz
+ * errado uma vez e se descobre tarde.
+ *
+ * O que este service faz é a LEITURA, que o plugin não expõe com o nome e o
+ * formato que a tela precisa.
+ */
+export async function equipe(): Promise<EquipeVisivel> {
+  const contexto = await getContextoOrg()
+  return comOrg(contexto.organizacaoId, async (tx) => ({
+    membros: await repositorio.listarMembros(contexto.organizacaoId, tx),
+    convites: await repositorio.listarConvites(contexto.organizacaoId, tx),
+  }))
+}
+
+/**
+ * O convite que um link abriu, para a tela de aceite.
+ *
+ * Usa `semEscopo` porque quem chega aqui pode não pertencer a organização
+ * nenhuma ainda — é o caso de uso que o escopo por tenant não cobre, e o mesmo
+ * motivo pelo qual as tabelas de autenticação ficam fora do RLS.
+ *
+ * Ler no servidor, e não pelo `authClient.organization.getInvitation`, resolve
+ * um problema concreto: aquele endpoint recusa quando a sessão é de OUTRO
+ * e-mail, e a tela acabava dizendo "convite expirou" para quem só estava
+ * logado na conta errada. Com a leitura aqui, a tela sabe a diferença entre
+ * "não existe", "expirou" e "é para outro e-mail", e diz qual é.
+ */
+export async function conviteAberto(
+  id: string,
+): Promise<(repositorio.ConviteAberto & { expirado: boolean }) | null> {
+  const convite = await semEscopo((banco) => repositorio.convitePorId(banco, id))
+  if (!convite) return null
+  return { ...convite, expirado: convite.expiraEm.getTime() < Date.now() }
+}
