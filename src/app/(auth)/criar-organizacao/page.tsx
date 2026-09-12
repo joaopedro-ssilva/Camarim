@@ -1,0 +1,94 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import { useState, type FormEvent } from 'react'
+import { Botao } from '@/components/ui/botao'
+import { Campo, Entrada } from '@/components/ui/campo'
+import { authClient } from '@/lib/auth-client'
+
+/**
+ * Primeiro acesso: criar a organização.
+ *
+ * Junto com ela nascem as categorias e canais padrão em português (seção 9),
+ * pela rota /api/organizacao/padroes. Organização vazia é tela vazia, e tela
+ * vazia no primeiro minuto é a melhor forma de perder o cliente.
+ */
+export default function PaginaDeCriacaoDeOrganizacao() {
+  const router = useRouter()
+  const [nome, setNome] = useState('')
+  const [erro, setErro] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
+
+  function gerarSlug(valor: string): string {
+    return (
+      valor
+        .normalize('NFD')
+        .replace(/[̀-ͯ]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 40) || `org-${Date.now()}`
+    )
+  }
+
+  async function enviar(evento: FormEvent) {
+    evento.preventDefault()
+    setErro(null)
+    setEnviando(true)
+
+    const criada = await authClient.organization.create({
+      name: nome,
+      // Slug com sufixo aleatório curto: duas produtoras podem se chamar igual,
+      // e colisão de slug na criação da conta é uma péssima primeira impressão.
+      slug: `${gerarSlug(nome)}-${Math.random().toString(36).slice(2, 6)}`,
+    })
+
+    if (criada.error) {
+      setErro('não consegui criar a organização; tente de novo')
+      setEnviando(false)
+      return
+    }
+
+    await authClient.organization.setActive({ organizationId: criada.data.id })
+    // Categorias e canais padrão. Falhar aqui não impede o uso: a tela de
+    // cadastros permite criar tudo à mão.
+    await fetch('/api/organizacao/padroes', { method: 'POST' }).catch(() => undefined)
+
+    router.refresh()
+    router.push('/dashboard')
+  }
+
+  return (
+    <form onSubmit={enviar} className="flex flex-col gap-4 border border-linha bg-elevado p-5">
+      <div>
+        <h1 className="text-base font-semibold text-tinta">Sua organização</h1>
+        <p className="mt-1 text-sm leading-relaxed text-tinta3">
+          o nome da produtora ou da casa. é o que aparece no topo do sistema e nos convites.
+        </p>
+      </div>
+
+      <Campo rotulo="Nome" obrigatorio>
+        {(props) => (
+          <Entrada
+            {...props}
+            required
+            autoFocus
+            placeholder="Produtora Meia-Noite"
+            value={nome}
+            onChange={(evento) => setNome(evento.target.value)}
+          />
+        )}
+      </Campo>
+
+      {erro ? (
+        <p role="alert" className="text-sm text-negativo">
+          {erro}
+        </p>
+      ) : null}
+
+      <Botao type="submit" variante="primario" carregando={enviando} className="justify-center">
+        Criar organização
+      </Botao>
+    </form>
+  )
+}

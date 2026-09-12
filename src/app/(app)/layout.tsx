@@ -1,0 +1,25 @@
+import { redirect } from 'next/navigation'
+import type { ReactNode } from 'react'
+import { Casca } from '@/components/layout/casca'
+import { ehErroApp } from '@/lib/erros'
+import { getContextoOrg } from '@/lib/tenant'
+
+/**
+ * Porta de entrada da aplicação. Server Component: a sessão é lida uma vez, no
+ * servidor, e o contexto desce para a casca já resolvido.
+ *
+ * Dois desvios diferentes, e a diferença importa: quem não tem sessão vai para
+ * o login; quem tem sessão mas ainda não tem organização vai criar a dele.
+ * Mandar os dois para o login faria o segundo entrar em laço infinito.
+ */
+export default async function LayoutDaAplicacao({ children }: { children: ReactNode }) {
+  try {
+    const contexto = await getContextoOrg()
+    return <Casca contexto={contexto}>{children}</Casca>
+  } catch (erro) {
+    if (ehErroApp(erro) && erro.codigo === 'sem_organizacao') {
+      redirect('/criar-organizacao')
+    }
+    redirect('/entrar')
+  }
+}
