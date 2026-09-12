@@ -35,8 +35,8 @@ npm run verificar        # typecheck + lint + testes + isolamento de tenant  <- 
 
 npm run docker:up        # sobe o Postgres local (porta 5433)
 npm run db:migrate       # migrations + RLS + constraints + papel de aplicação
-npm run db:seed          # organização de exemplo com 4 eventos preenchidos
-npm run db:reset         # DERRUBA o schema public (só banco local)
+npm run db:seed          # organização de exemplo: 5 festas, 14 eventos, 127 custos
+npm run db:reset         # DERRUBA o schema public (só banco local) e o schema drizzle
 npm run db:generate      # gera migration a partir do schema Drizzle
 
 npm run test             # testes unitários (funções puras)
@@ -279,6 +279,21 @@ porque responde a outra pergunta. Acento = o que fazer. Sinal = como está. **Id
 Peças: `EmblemaDeEvento`, `PontoDeCategoria`, `ReguaDeCor` (`ui/identidade.tsx`) e
 `SeletorDeCor` (`ui/seletor-de-cor.tsx`).
 
+`CLASSES_DA_COR` tem quatro variantes, e cada uma existe para um lugar:
+`ponto` (lista densa), `emblema` (iniciais), `regua` (borda de linha) e o par
+`faixa` + `texto` (etiqueta e cabeçalho de grupo). **`texto` nunca vai
+sozinho sobre o fundo da aplicação** — várias das oito cores não têm contraste
+suficiente como texto pequeno no quase-preto; ele existe para ir junto do fundo
+de `faixa`.
+
+**Onde a identidade classifica, e não identifica:** o tipo de pessoa (DJ,
+promoter, fornecedor, equipe) usa cor FIXA por tipo, em `COR_DO_TIPO`
+(`pessoas/schema.ts`) — não derivada por hash. Com cinco valores categóricos, a
+memória visual funciona melhor com mapa estável do que com hash: DJ é sempre
+violeta. O pedido original era chip VERDE; foi recusado porque verde é o acento e
+acento significa AÇÃO — vinte chips verdes gastariam o orçamento de 10% de acento
+da tela e fariam classificação parecer clicável.
+
 **Onde se troca a cor:** no próprio formulário, colada ao campo que a origina. No evento, o
 `SeletorDeCor` recebe `conteudo={<EmblemaDeEvento .../>}` e vira o bloco com as iniciais ao lado
 do campo Nome — o gatilho mostra o MESMO desenho que vai aparecer na lista, mudando enquanto se
@@ -299,6 +314,32 @@ Duas camadas, ambas discretas por medida:
   a coluna é a informação, a linha é só o caminho até ela.
 
 O hover vence as duas; uma linha destacada tem que ser inequívoca.
+
+### Densidade: a grade abraça o conteúdo
+
+`.grade-densa` usa **`table-layout: fixed`**, e isso não é detalhe de
+implementação — é o que separa a grade de uma tabela de site. Com layout
+automático e `w-full`, o navegador distribui a sobra entre TODAS as colunas, e
+numa tela larga o valor fica longe do tipo: o olho atravessa vão vazio entre dois
+dados da mesma linha. Com `fixed`, cada coluna fica com a largura declarada e a
+sobra vai para a **única** coluna sem largura — a de ações, no fim.
+
+Três regras ao mexer em coluna de grade:
+
+1. **Largura declarada é lei.** Conteúdo maior é CORTADO, não alarga a coluna.
+2. **Exatamente uma coluna sem largura.** Duas dividiriam a sobra entre si e o
+   vão vazio voltaria pelo meio da tabela.
+3. **Meça, não estime.** `scratchpad/medir-colunas.mjs` mede com canvas o texto
+   real de cada célula e diz quantos pixels faltam. Estimar a olho errou três
+   colunas seguidas aqui (DESAFIOS.md 1.25), e a medição tem duas armadilhas:
+   `<select>` tem `textContent` com todas as opções concatenadas (vale só a
+   selecionada, mais a seta), e campo de data guarda ISO mas pinta no formato
+   local e reserva o ícone do calendário.
+
+`w-full` numa CÉLULA é outra armadilha, e oposta: é `width: 100%`, então
+aquela coluna exige tudo e as outras colapsam para o min-content — que numa grade
+de campos editáveis é quase zero. A convenção `w-full` da tabela de leitura não
+vale para grade editável.
 
 ### Pastas por categoria na grade de custos
 

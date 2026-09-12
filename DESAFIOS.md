@@ -465,6 +465,149 @@ que é o que o CLAUDE.md já pede para comentário, nome e idioma.
 
 ---
 
+### 1.23 Eu corrompi dados por nada, e chamei o sintoma de "encoding do terminal"
+
+Testando a edição de evento, mandei um PATCH por curl com o corpo no argumento
+`-d`, contendo `·` e `edição`. O Bash do Windows mutilou o UTF-8, o servidor
+recebeu bytes inválidos, decodificou como U+FFFD e **gravou**. A resposta da API
+já vinha com `Sexta Baile � edi��o 15` e eu descartei como problema de
+codificação do console.
+
+Não era. O banco provou:
+
+```
+edição 14 (intocada)   5365...c2b7...c3a7c3a3...   correto
+edição 15 (meu PATCH)  5365...efbfbd...efbfbd...   U+FFFD
+```
+
+`efbfbd` é o caractere de substituição, e ele é **irreversível**: a informação do
+byte original foi jogada fora na decodificação, então não existe conserto
+automático — só reescrever o texto certo. O dono do produto viu o nome quebrado
+na tela antes de eu perceber.
+
+Três regras que ficam:
+
+1. **Não mande texto não-ASCII por argumento de linha de comando neste
+   ambiente.** Payload com acento vai em arquivo, com `--data-binary @arquivo`;
+   SQL vai com `psql -f arquivo`. Foi assim que o conserto rodou.
+2. **Mojibake numa resposta de API não é problema de terminal até que se prove
+   que é.** O teste é byte, não impressão: `encode(convert_to(coluna, 'UTF8'),
+   'hex')`. É a terceira vez neste arquivo que eu culpo a camada de exibição por
+   um defeito real — antes foi captura de tela contra laço de render (1.11) e
+   contra conteúdo cortado (1.20).
+3. **Mensagem de commit não passa por aspas duplas.** `printf "..."` fez o Bash
+   executar o que estava entre acentos graves, e duas palavras desapareceram da
+   mensagem já commitada. Agora vai por heredoc com delimitador entre aspas
+   simples, ou por `-F arquivo`.
+
+---
+
+### 1.24 O `db:reset` estava quebrado de duas formas independentes, e ninguém sabia
+
+Ao trocar a seed, precisei resetar o banco pela primeira vez em muito tempo.
+Falhou duas vezes, por motivos sem relação entre si.
+
+**Primeiro: papel errado.** O script importava o `pool` de `src/db/index`, que
+conecta com `DATABASE_URL` — o papel de APLICAÇÃO, que por desenho não é dono
+das tabelas nem do schema (seção 5). Erro: `must be owner of schema public`. O
+`db:migrate` já fazia certo, com `DATABASE_URL_ADMIN`; o reset nunca foi
+corrigido junto. Ficou latente desde a separação dos dois papéis, porque só
+aparece quando alguém de fato reseta.
+
+**Segundo, e mais traiçoeiro: o diário de migrations não fica em `public`.** O
+Drizzle guarda o controle no schema `drizzle`, então `drop schema public cascade`
+o deixava intacto. O `db:migrate` seguinte lia o diário, concluía que todas as
+migrations já estavam aplicadas, **pulava a criação das tabelas** e só quebrava
+adiante em `constraints.sql` com `relation "public.pessoa" does not exist`.
+
+Esse segundo é o tipo de erro que custa uma tarde: a mensagem acusa
+`constraints.sql`, que está correto, enquanto a causa está três passos antes e
+num schema que ninguém pensou em olhar. Reset que não limpa o diário é pior que
+reset nenhum — deixa o banco num estado que nenhum comando reproduz.
+
+---
+
+### 1.25 `table-layout: fixed` resolveu a densidade e transferiu o erro para mim
+
+O dono do produto disse que as grades ficaram "menos ótimas que usar um Excel",
+com as informações longe umas das outras na horizontal. O diagnóstico era
+estrutural: tabela `w-full` com layout automático faz o navegador distribuir a
+sobra entre TODAS as colunas, então numa tela larga o valor fica longe do tipo e
+o olho atravessa vão vazio entre dois dados da mesma linha.
+
+`table-layout: fixed` inverte: cada coluna fica com a largura declarada e a sobra
+vai para a única coluna sem largura — a de ações, no fim, onde espaço vazio não
+custa nada.
+
+**O preço é que largura declarada passa a ser lei: conteúdo maior é cortado, não
+alarga a coluna.** E aí eu errei as larguras no olho duas vezes seguidas
+(`30/08/202`, `Estrutura Norte Locaçõ`, `% da receit`) antes de admitir que
+palpite não serve e escrever `scratchpad/medir-colunas.mjs`, que mede com canvas
+o texto real de cada célula e responde **quantos pixels faltam**.
+
+A medição tinha duas armadilhas próprias, as duas descobertas por número absurdo:
+
+- **`<select>` tem `textContent` com todas as opções concatenadas.** A primeira
+  versão informou que a coluna Pessoa precisava de 1160px — era a soma de doze
+  nomes. Vale só a opção selecionada, mais a seta.
+- **Campo de data mente no `value`.** Ele guarda ISO mas o navegador PINTA no
+  formato local e ainda reserva o ícone do calendário. Medir o valor subestima e
+  a coluna corta.
+
+Com número em vez de palpite apareceu o desperdício real: **Descrição tinha 115px
+sobrando** e Pessoa faltavam 38. Nenhuma das duas coisas era visível a olho.
+
+---
+
+### 1.26 A seed antiga escondia bug, e não por acaso
+
+A seed tinha quatro linhas: a mesma festa em quatro edições. Mesmo nome, mesmo
+local, mesma capacidade, mesmo orçamento, todas com resultado positivo. Trocada
+por cinco séries e 14 eventos, **três defeitos apareceram no mesmo dia** — e
+nenhum deles era novo:
+
+1. **"A pagar" somava evento cancelado.** O total do cabeçalho de Eventos reduzia
+   a lista visível inteira, sem aplicar `entraNasAgregacoes`. Com um cancelado de
+   porte grande, a tela anunciava dívida que não existe. Só aparecia com um
+   evento cancelado no banco, que a seed antiga não tinha.
+2. **Os dois bugs do `db:reset`** (1.24), que só se manifestam para quem reseta —
+   e ninguém reseta enquanto a seed serve.
+
+A lição não é "faça seed maior". É que **seed sem caso de borda é seed que
+esconde bug**, e caso de borda aqui tem nome: margem negativa, evento cancelado,
+os quatro status, nome curto ao lado de nome longo, e realizado que difere do
+previsto. Seed onde realizado igual a previsto faz a tela parecer certa e esconde
+justamente o que o produto mede.
+
+Detalhe que vale manter: nada de `Math.random` na seed. Toda variação sai de um
+`jitter()` determinístico, pelo mesmo motivo que a cor de identidade usa hash e
+não sorteio — com aleatório o dashboard muda a cada execução, nenhuma captura de
+tela serve de referência e um erro de cálculo não se reproduz duas vezes.
+
+---
+
+### 1.27 O favicon funcionava; o que não funcionava era o cache
+
+O dono do produto não via o ícone na aba. O `<link rel="icon">` estava no HTML, o
+arquivo respondia 200 com o tipo certo, e renderizado no Chrome o desenho estava
+correto. Ou seja: nada para corrigir no build.
+
+Era cache de favicon, que é por origem, sobrevive a recarga normal e em
+`localhost` guarda o globo cinza de antes de existir ícone. A resposta útil não é
+"limpe o cache" — é reduzir a chance de o navegador ignorar o arquivo: um
+`app/icon.png` de 32px, que é o que o navegador de fato pinta na aba.
+
+Duas descobertas no caminho:
+
+- **Quando `icon.png` e `icon.svg` coexistem, o Next emite só o PNG.** O SVG
+  virava arquivo morto dentro de `app/`, o que é convite a achar que está ativo.
+  Foi para `docs/favicon-fonte.svg`, com `docs/favicon.md` explicando.
+- **Ícone de 16px não é o mesmo desenho do sinal da marca.** O sinal de
+  `layout/marca.tsx` tem traço fino e seis lâmpadas; nesse tamanho vira borrão
+  cinza. O favicon é sólido e vazado, com quatro lâmpadas grandes.
+
+---
+
 ## Parte 2 — Pela frente
 
 ### 2.1 A grade em duas interfaces — RESOLVIDA (ver 1.15)
