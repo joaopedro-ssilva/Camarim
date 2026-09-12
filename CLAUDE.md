@@ -330,7 +330,11 @@ Três regras ao mexer em coluna de grade:
 1. **Largura declarada é lei.** Conteúdo maior é CORTADO, não alarga a coluna.
 2. **Exatamente uma coluna sem largura.** Duas dividiriam a sobra entre si e o
    vão vazio voltaria pelo meio da tabela.
-3. **Meça, não estime.** `scratchpad/medir-colunas.mjs` mede com canvas o texto
+3. **Rótulo de controle compete com dado.** Botão dentro da grade empurra o `min-width` da
+   tabela, e texto longo demais tira a ação da área visível — foi o que aconteceu com
+   "Marcar como pago", que virou "Pagar" (DESAFIOS.md 1.35). Antes de escolher a palavra,
+   meça quanto ela custa em coluna.
+4. **Meça, não estime.** `scratchpad/medir-colunas.mjs` mede com canvas o texto
    real de cada célula e diz quantos pixels faltam. Estimar a olho errou três
    colunas seguidas aqui (DESAFIOS.md 1.25), e a medição tem duas armadilhas:
    `<select>` tem `textContent` com todas as opções concatenadas (vale só a
@@ -531,7 +535,7 @@ filtráveis no topo, que responde "quanto devo para Atração?" sem reordenar na
 **I** início · **E** eventos · **C** comparativo · **M** mensal · **N** criar evento · **?** lista.
 
 ### Módulos, e o que cada um resolve
-`categorias`, `canais`, `pessoas` (cadastros globais) · `eventos` · `custos` · `receitas` ·
+`categorias`, `canais`, `pessoas`, `locais` (cadastros globais) · `eventos` · `custos` · `receitas` ·
 `recorrentes` (custo fixo mensal, fase 8) · `cronograma` (campanha e posts, fase 9) ·
 `relatorios` (cálculos puros + exportação CSV; **não tem repository**, lê pelos services dos
 outros) · `organizacao` (perfil e equipe).
@@ -609,6 +613,10 @@ Antes de aplicar migration destrutiva em produção, teste num branch do Neon.
 ## 11. O que não fazer
 
 - Não criar tabela separada para DJ, funcionário, promoter e fornecedor. É `pessoa` com `tipos`.
+- **Local É cadastro** (`modules/locais`), desde a migration 0006. O campo de texto livre em
+  `evento` não existe mais: `evento.local_id` referencia o cadastro, e o nome vem por join
+  (`localNome`). A capacidade do local SUGERE a do evento quando ela está vazia, e nunca
+  sobrescreve — são números diferentes: lotação física contra lotação operada.
 - Não representar dinheiro em ponto flutuante, em lugar nenhum.
 - Não usar `new Date()` para lógica de fuso.
 - Não transformar estado de interface em rota.

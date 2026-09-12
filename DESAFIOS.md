@@ -759,6 +759,96 @@ contagem dentro do contêiner certo — em vez de assumir que a ação surtiu ef
 
 ---
 
+### 1.33 `db:generate` exige TTY quando a mudança parece renomeação
+
+Ao transformar `evento.local` (texto) em `evento.local_id` (FK para a tabela
+nova `local`), o `drizzle-kit` parou com:
+
+```
+Error: Interactive prompts require a TTY terminal
+```
+
+Ele vê uma tabela nova chamada `local` e uma coluna sumindo chamada `local` e
+pergunta se é renomeação. Aqui não há terminal para responder, e não há como
+pré-responder pela linha de comando.
+
+A saída foi **dividir em dois passos sem ambiguidade**, e o resultado ficou
+melhor que a intenção original:
+
+- **0006** cria a tabela, adiciona `local_id` e — à mão — MIGRA O DADO: um
+  `local` por nome distinto por organização, com `trim`, ligando cada evento ao
+  seu. Nada é derrubado aqui.
+- **0007** derruba a coluna de texto, agora que o dado já está do outro lado.
+
+O passo de dado tinha de ser escrito à mão de qualquer jeito (regra da seção 10,
+aprendida em 1.28). O que a divisão deu de graça foi uma migration reversível na
+prática: entre a 0006 e a 0007 o banco tem as duas fontes, e dá para conferir
+antes de perder a antiga. Conferido: 4 locais, 14 eventos ligados, zero órfãos.
+
+Um detalhe do UPDATE que não é decorativo: ele casa `local.organizacao_id =
+evento.organizacao_id`. Sem isso, duas produtoras com uma casa de mesmo nome
+cruzariam dado entre tenants — numa migration, que roda como dono das tabelas e
+portanto **fora do RLS**.
+
+---
+
+### 1.34 O teste de isolamento pegou o repository novo, como devia
+
+Ao criar `locais/repository`, o `npm run verificar` falhou em:
+
+```
+cobertura > todo repository do projeto está coberto por este teste
+```
+
+Não foi obstáculo, foi a guarda funcionando exatamente como projetada (seção 5):
+módulo novo entra com repository descoberto e o CI continuaria verde — que é
+como vazamento entre tenants chega em produção.
+
+A cobertura nova testa leitura E escrita cruzadas: `listar` não traz o local
+alheio, `porId` devolve null, e `atualizar`/`excluir` devolvem `false` em vez de
+estourar — que é o comportamento correto do filtro por `organizacao_id` quando o
+id é de outra organização.
+
+---
+
+### 1.35 O rótulo que não cabe na tela não serve, mesmo sendo o pedido
+
+O pedido foi trocar a etiqueta "Pendente" clicável por um botão escrito "Marcar
+como pago". Implementei literalmente, e a captura mostrou o botão **cortado**.
+
+Não era a coluna: era a tabela inteira passando da largura da janela. Com
+`table-layout: fixed` (1.25), a frase exigia 9rem de coluna, o `min-width` subia
+junto, e a 1500px o botão ficava fora da área visível — precisando de rolagem
+horizontal para alcançar a ação mais usada da tela.
+
+Troquei por "Pagar". Cumpre a mesma intenção do pedido (ação explícita com verbo,
+em vez de chip enigmático que só se descobre clicando) e devolve 5rem ao resto da
+grade: a rolagem caiu de 142px para 16px. A frase inteira ficou no `title`.
+
+A regra: **em grade de largura fixa, rótulo de controle compete com dado.** Antes
+de escolher a palavra, olhe quanto ela custa em coluna — e meça, porque a conta
+não é o texto, é o texto mais padding mais o `min-width` que ele empurra.
+
+---
+
+### 1.36 Rota nova em `next dev` finge bug na primeira visita
+
+O seletor de local apareceu como "Sem local definido" num evento que claramente
+tem local. Parecia falha do preenchimento.
+
+Não era: `/api/locais` era rota recém-criada, e a primeira requisição a ela
+COMPILA sob demanda. A captura aconteceu nesse intervalo, com a lista de opções
+ainda vazia. Repetido com a rota quente, o seletor mostra "Galpão 7" com as cinco
+opções.
+
+É a seção 7 outra vez, agora numa forma nova: já estava documentado que os
+"segundos de lentidão" são compilação do `next dev`, mas não que isso **produz
+estado de tela falso** em teste automatizado. Toda captura de rota ou componente
+recém-criado precisa de uma passada de aquecimento antes de valer como
+evidência.
+
+---
+
 ## Parte 2 — Pela frente
 
 ### 2.1 A grade em duas interfaces — RESOLVIDA (ver 1.15)
