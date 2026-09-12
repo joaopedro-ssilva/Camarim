@@ -132,7 +132,8 @@ Route Handler / Server Component
 ### Uma refinação consciente da regra 2
 
 `categorias/repository` conta linhas em `custo_evento` e `receita_evento` para saber se a
-categoria pode ser excluída; `pessoas/repository` faz o mesmo em `custo_evento`. É **leitura de
+categoria pode ser excluída; `pessoas/repository` faz o mesmo em `custo_evento`; e
+`locais/repository` conta em `evento`, pelo mesmo motivo. É **leitura de
 contagem para integridade referencial**, nunca escrita, e nenhum repository de outro módulo é
 importado — a regra 2, como escrita, continua valendo e o lint continua verde. A alternativa
 (service chamando service) abriria ciclo de import entre custos e categorias. Detalhado em
@@ -250,16 +251,23 @@ tokens estão em `src/app/globals.css`, cada um com o comentário que explica a 
 1. **O acento verde (`--acento`) marca AÇÃO e ESTADO ATIVO.** Botão primário, item de
    navegação ativo, anel de foco, ponto de status `confirmado`, direção da variação. Fica abaixo
    de 10% da tela por construção.
-2. **Cifra de dinheiro nunca é verde.** Valor positivo é neutro, negativo é vermelho. Esta é a
-   única parte da regra de cor da seção 10 que sobreviveu inteira, e ela existe por um motivo:
-   se todo lucro brilha, a margem negativa deixa de saltar — e a margem negativa é a informação
-   mais importante da tela.
+2. **Verde em dinheiro SÓ onde ele é lucro:** resultado e margem, que são conclusão. Receita,
+   custo, previsto e pago continuam neutros; negativo continua vermelho.
+
+   A regra original proibia verde em qualquer cifra, e o motivo era bom: se todo positivo
+   brilha, a margem negativa deixa de saltar — e ela é a informação mais importante da tela. O
+   dono do produto pediu a convenção contábil (verde lucro, vermelho prejuízo) e ela entrou
+   **com esse limite**, que é o que preserva o motivo: numa linha de sete cifras, uma fica
+   verde.
+
+   Na prática: `<Valor lucro />` é **opt-in**, nunca automático, e pinta com `--pronto` —
+   nunca com o acento, que significa AÇÃO e faria número parecer clicável.
    *Variação percentual não é cifra:* `↑39% acima de agosto` é comparação e usa o acento.
 3. **Roxo (`--serie-realizado`) existe para uma coisa só:** distinguir a série "realizado" da
    "orçado" na barra de confronto. Não use em mais nada.
 
 Sinais de produção: `--atencao` âmbar (pendente), `--critico` vermelho (vencido, resultado
-negativo), `--pronto` verde-escuro (conciliado — nunca dinheiro).
+negativo), `--pronto` verde-azulado (liquidado: pago, conciliado — e lucro, pela regra 2).
 
 ### A quarta camada: cor de IDENTIDADE
 
@@ -274,7 +282,10 @@ porque responde a outra pergunta. Acento = o que fazer. Sinal = como está. **Id
 - **Sem escolha, a cor é DERIVADA do nome** — e o hash ignora dígitos de propósito, para que
   "Sexta Baile · edição 14" e "· edição 15" compartilhem a cor da SÉRIE. Qual edição é, a coluna
   de data responde.
-- **Só em lugar pequeno**: emblema com iniciais, ponto, régua fina. Nunca fundo largo, nunca
+- **Em lugar pequeno, com UMA exceção**: emblema com iniciais, ponto, régua fina — e a
+  `faixa`, que tinge a linha inteira do cabeçalho de um grupo (custos e receitas) e as fichas
+  de contas a pagar. A exceção existe porque cabeçalho de pasta com a mesma silhueta de uma
+  linha de dado lia como dado. Sempre no tom suave de 14% de alfa, nunca a cor cheia, nunca
   botão. É o que impede a identidade de virar ruído e de roubar o significado do acento.
 
 Peças: `EmblemaDeEvento`, `PontoDeCategoria`, `ReguaDeCor` (`ui/identidade.tsx`) e
@@ -460,7 +471,8 @@ compartilham as mesmas peças.
 
 O vocabulário comum, para uma tela nova nascer certa:
 
-- Contêiner da rota: `mx-auto w-full max-w-[1500px]`. Calha lateral `px-4 sm:px-6`.
+- Contêiner da rota: `mx-auto w-full max-w-rota` (token `--container-rota`, 93.75rem, que
+  acompanha os 110% da raiz). Calha lateral `px-4 sm:px-6`.
 - Tabela de leitura: cabeçalho em caixa alta curta (`text-2xs uppercase tracking-[0.11em]`),
   colunas de metadado em `w-px whitespace-nowrap`, só a coluna do nome em `w-full`, e lista
   empilhada abaixo de `md` — rolagem lateral esconde justamente a coluna de valor.
@@ -499,7 +511,7 @@ quebrado sobreviveram em todas as telas por duas rodadas. Leia o console junto: 
 | 0 | Projeto, Tailwind, Radix, Drizzle, Better Auth, RLS, ESLint de fronteiras, libs de money/dates/tenant | **pronto** |
 | 1 | Cadastros globais: pessoas, categorias, canais | **pronto** |
 | 2 | Evento: CRUD, lista, arquivar | **pronto** |
-| 3 | Custos do evento, grade editável desktop | **pronto** (cards mobile pendentes) |
+| 3 | Custos do evento, grade editável desktop | **pronto** (cards de celular incluídos) |
 | 4 | Receitas, cálculos de domínio com testes, cards de resultado | **pronto** |
 | 5 | Contas a pagar e ponto de equilíbrio | **pronto** |
 | 6 | Duplicar evento | **pronto** (antecipado — é a feature não-cortável) |
@@ -510,6 +522,26 @@ quebrado sobreviveram em todas as telas por duas rodadas. Leia o console junto: 
 
 **As dez fases da especificação estão entregues.** O que resta é dívida conhecida e
 configuração de produção, não funcionalidade — ver abaixo e em DESAFIOS.md.
+
+### Depois das dez fases
+
+Pedidos do dono do produto, já entregues, que **não estão na especificação** — quem a ler
+sozinha não vai encontrá-los:
+
+| O quê | Onde mora |
+|---|---|
+| Cor de identidade de evento e categoria | `lib/cores.ts`, migration 0002 |
+| Contato por canal (@ e telefone) | migration 0003 |
+| Bilheteria como propriedade da CATEGORIA | migration 0004 |
+| Vendas externas (comprador + anotação em `receita_evento`) | migration 0005 |
+| **Locais como cadastro**, com endereço e capacidade | `modules/locais`, migrations 0006 e 0007 |
+| Editar evento (nome, cor, data, situação) | `formulario-de-evento.tsx`, modo `editar` |
+| Marcar como pago/recebido, em lote e linha a linha | grades de custos e receitas |
+| Interface a 110%, pastas por categoria, faixa de cor | seção 8 |
+
+**Fora de escopo por decisão, não por esquecimento:** pagamento PARCIAL (exige coluna
+`valor_pago_centavos`, um terceiro status e redefinir "em aberto" — é feature, não ajuste) e
+modal para adicionar custo (o dono do produto adiou).
 
 ### As abas do evento, e o que cada uma é
 

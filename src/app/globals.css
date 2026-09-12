@@ -13,15 +13,23 @@
 
    2. O ÂMBAR DEIXOU DE SER A MARCA E VIROU SINAL. Ouro sobre preto lê como
       cassino. Rebaixado a "atenção/pendente", ele passa a trabalhar. O acento
-      da marca é azul de console — e aparece como ESTRUTURA (régua do item
-      ativo, anel de foco, marcador de seleção), nunca como enfeite. Fica
-      abaixo de 10% da tela, por construção.
+      da marca é um VERDE ELÉTRICO (--acento, #c2f04a) — e aparece como
+      ESTRUTURA (régua do item ativo, anel de foco, marcador de seleção), nunca
+      como enfeite. Fica abaixo de 10% da tela, por construção.
+
+      (Este parágrafo dizia "azul de console" por muito tempo, herdado de um
+      protótipo descartado. A cor nunca foi azul. Comentário que descreve o que
+      o código já não faz é pior que comentário nenhum.)
 
    3. VOCABULÁRIO DE SINALIZAÇÃO DE PRODUÇÃO. Numa mesa real: âmbar é standby,
-      vermelho é ao vivo/perigo, verde é pronto. É esse o significado aqui —
-      e por isso VERDE NUNCA CODIFICA DINHEIRO. Resultado positivo é neutro,
-      negativo é vermelho (seção 10 da especificação). O verde só marca estado
-      liquidado: pago, conciliado.
+      vermelho é ao vivo/perigo, verde é pronto. É esse o significado aqui.
+
+      DINHEIRO EM VERDE: só onde o número É LUCRO — resultado e margem, que são
+      conclusão. Receita, custo, previsto e pago continuam neutros, e negativo
+      continua vermelho. A regra original proibia verde em qualquer cifra, e o
+      motivo era bom (se todo positivo brilha, o prejuízo deixa de saltar); o
+      dono do produto pediu a convenção contábil e ela entrou COM esse limite,
+      que preserva o motivo. Usa --pronto, nunca o acento: ver .valor-positivo.
 
    Os nomes de alias (--fundo, --tinta, --acento...) são os mesmos de antes de
    propósito: as 20 classes em uso por todo o sistema continuam válidas e todas

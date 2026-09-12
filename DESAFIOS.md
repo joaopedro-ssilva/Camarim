@@ -851,6 +851,38 @@ evidência.
 
 ## Parte 2 — Pela frente
 
+### 2.19 O que está aberto agora, e por que cada um ficou de fora
+
+Estado no fim da rodada de pedidos do dono do produto. Nenhum destes é esquecimento; os três
+primeiros têm motivo técnico, o quarto é decisão dele.
+
+**a) Pagamento PARCIAL não é representável.** `statusPagamento` é binário (pendente/pago) e
+`valorRealizadoCentavos` significa "quanto o custo FOI", não "quanto foi pago". Um modal de
+parcial escreveria num campo com outro significado e o "em aberto" da fila de pagamento passaria
+a mentir. Fazer direito pede: coluna `valor_pago_centavos`, um terceiro status, e redefinir
+"em aberto" como total menos pago — o que muda o número do Início e o da tela de contas a pagar.
+**É feature, não ajuste**, e precisa de decisão de produto antes de código.
+
+**b) Modal para adicionar custo: adiado pelo dono do produto.** A recomendação registrada é
+modal COM `Enter` salvando e abrindo outro em branco — modal é melhor para o primeiro custo
+(ensina as propriedades) e pior para o décimo (quebra o ritmo de planilha). Como a maioria dos
+eventos nasce de duplicação, adicionar custo é ocasional, o que pesa a favor do modal.
+
+**c) Descrição longa é truncada na grade de custos.** Medido: falta ~65px para
+"impulsionamento e panfletagem" caber em `w-40`. Foi decisão consciente — alargar a coluna
+empurra o `min-width` e traz de volta a rolagem horizontal que a densidade (1.25) resolveu.
+Truncar texto livre em grade densa é comportamento de planilha, e a célula é editável: focar
+revela o texto. **Não confunda com o caso do botão (1.35)**: dado truncado ainda se alcança,
+controle fora da tela não.
+
+**d) O que já estava aberto e continua:** teste de integração do fluxo de convite (2.18), tela
+de trocar de organização (2.18), cronograma sem versão de celular (2.18), Sentry sem DSN (2.12),
+e as pendências operacionais do dono do produto — domínio, remetente verificado no Resend,
+Vercel, Neon, texto de termos e privacidade, backup (2.9) e migração dos dados que o cliente já
+tem (2.11).
+
+---
+
 ### 2.1 A grade em duas interfaces — RESOLVIDA (ver 1.15)
 
 A seção 9 pede grade densa no desktop **e** lista de cards no celular: "São duas interfaces
@@ -1029,9 +1061,11 @@ e sem agrupar quando é campo — visível lado a lado no simulador de ponto de 
 formatar ao perder o foco e desagrupar ao ganhar; é meia hora de trabalho e um risco pequeno de
 regressão no parser. Não fiz porque ninguém reclamou ainda.*
 
-**b) A grade de custos e receitas segue sem versão em cards.** Continua sendo a maior dívida
-(2.1). O redesenho melhorou o cabeçalho e a densidade, mas no celular ainda há rolagem
-horizontal — a única tela do sistema onde isso acontece.
+**b) ~~A grade segue sem versão em cards~~ — RESOLVIDO, ver 1.15 e 2.1.** Custos e receitas têm
+cartão empilhado abaixo de `md`, reusando as mesmas células e o mesmo hook da tabela. No
+desktop a grade rola de lado quando a janela é estreita, e isso é por desenho: com
+`table-layout: fixed` (1.25) a coluna tem largura declarada e o excedente vira rolagem em vez
+de esmagar coluna. O que ainda não tem versão de celular é o **cronograma** (ver 2.18).
 
 **c) Caixa de frase virou regra de domínio, não de componente.** `ROTULO_STATUS`,
 `ROTULO_TIPO_VALOR`, `ROTULO_STATUS_PAGAMENTO`, `ROTULO_TIPO` e `ROTULO_PAPEL` agora guardam o
