@@ -1,0 +1,493 @@
+'use client'
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMemo, useState } from 'react'
+import { Valor, Vazio } from '@/components/ui/basicos'
+import { Botao } from '@/components/ui/botao'
+import { useAvisos } from '@/components/ui/avisos'
+import { atualizar, buscar, criar, mensagemDoErro, remover, substituir } from '@/lib/http'
+import { somarLista } from '@/lib/money'
+import { chaves } from '@/lib/query'
+import { cn, plural } from '@/lib/ui'
+import type { EntradaAtualizarReceita } from '@/modules/receitas/schema'
+import type { ReceitaVisivel } from '@/modules/receitas/types'
+import type { CategoriaVisivel } from '@/modules/categorias/types'
+import { CampoDoCartao, SetasDeOrdem } from './cartao'
+import { useEhCompacto } from './usar-largura'
+import { CelulaSelecao, CelulaTexto, CelulaValor } from './celula'
+
+/**
+ * Grade de receitas. Mesma mecânica da grade de custos, com uma coluna a
+ * menos e uma decisão a mais: a marca de bilheteria.
+ *
+ * `ehBilheteria` merece destaque porque muda cálculo, não só classificação —
+ * é o que alimenta ticket médio e ponto de equilíbrio. Por isso é uma caixa
+ * visível na linha, e não uma opção escondida num menu.
+ */
+export function GradeDeReceitas({
+  eventoId,
+  inicial,
+  categorias,
+  podeEditar,
+}: {
+  eventoId: string
+  inicial: ReceitaVisivel[]
+  categorias: CategoriaVisivel[]
+  podeEditar: boolean
+}) {
+  const clienteDeQuery = useQueryClient()
+  const avisos = useAvisos()
+  const ehCompacto = useEhCompacto()
+  const chave = chaves.receitasDoEvento(eventoId)
+  const [arrastando, setArrastando] = useState<number | null>(null)
+
+  const { data: receitas = inicial } = useQuery({
+    queryKey: chave,
+    queryFn: () => buscar<ReceitaVisivel[]>(`/api/receitas?eventoId=${eventoId}`),
+    initialData: inicial,
+  })
+
+  const editar = useMutation({
+    mutationFn: ({ id, mudanca }: { id: string; mudanca: EntradaAtualizarReceita }) =>
+      atualizar<ReceitaVisivel>(`/api/receitas/${id}`, mudanca),
+    onMutate: async ({ id, mudanca }) => {
+      await clienteDeQuery.cancelQueries({ queryKey: chave })
+      const anterior = clienteDeQuery.getQueryData<ReceitaVisivel[]>(chave)
+      clienteDeQuery.setQueryData<ReceitaVisivel[]>(chave, (atual) =>
+        (atual ?? []).map((linha) =>
+          linha.id === id
+            ? {
+                ...linha,
+                ...(mudanca.categoriaId !== undefined && { categoriaId: mudanca.categoriaId }),
+                ...(mudanca.descricao !== undefined && { descricao: mudanca.descricao }),
+                ...(mudanca.ehBilheteria !== undefined && { ehBilheteria: mudanca.ehBilheteria }),
+                ...(mudanca.valorPrevistoCentavos !== undefined && {
+                  valorPrevistoCentavos: mudanca.valorPrevistoCentavos,
+                }),
+                ...(mudanca.valorRealizadoCentavos !== undefined && {
+                  valorRealizadoCentavos: mudanca.valorRealizadoCentavos ?? null,
+                }),
+              }
+            : linha,
+        ),
+      )
+      return { anterior }
+    },
+    onError: (erro, _variaveis, contexto) => {
+      if (contexto?.anterior) clienteDeQuery.setQueryData(chave, contexto.anterior)
+      avisos.falhou('não consegui salvar essa linha', mensagemDoErro(erro))
+    },
+    onSuccess: (salva) => {
+      clienteDeQuery.setQueryData<ReceitaVisivel[]>(chave, (atual) =>
+        (atual ?? []).map((linha) => (linha.id === salva.id ? salva : linha)),
+      )
+    },
+  })
+
+  const adicionar = useMutation({
+    mutationFn: () => {
+      const primeira = categorias[0]
+      if (!primeira) throw new Error('cadastre uma categoria de receita antes')
+      return criar<ReceitaVisivel>('/api/receitas', {
+        eventoId,
+        categoriaId: primeira.id,
+        descricao: 'nova receita',
+        // A primeira receita de um evento quase sempre é bilheteria.
+        ehBilheteria: receitas.length === 0,
+        valorPrevistoCentavos: 0,
+      })
+    },
+    onSuccess: (nova) => {
+      clienteDeQuery.setQueryData<ReceitaVisivel[]>(chave, (atual) => [...(atual ?? []), nova])
+      requestAnimationFrame(() => {
+        const alvo = document.querySelector<HTMLElement>(
+          `[data-linha="${receitas.length}"][data-coluna="descricao-receita"]`,
+        )
+        alvo?.focus()
+        if (alvo instanceof HTMLInputElement) alvo.select()
+      })
+    },
+    onError: (erro) => avisos.falhou('não consegui adicionar', mensagemDoErro(erro)),
+  })
+
+  const excluir = useMutation({
+    mutationFn: (id: string) => remover(`/api/receitas/${id}`),
+    onMutate: async (id) => {
+      await clienteDeQuery.cancelQueries({ queryKey: chave })
+      const anterior = clienteDeQuery.getQueryData<ReceitaVisivel[]>(chave)
+      clienteDeQuery.setQueryData<ReceitaVisivel[]>(chave, (atual) =>
+        (atual ?? []).filter((linha) => linha.id !== id),
+      )
+      return { anterior }
+    },
+    onError: (erro, _id, contexto) => {
+      if (contexto?.anterior) clienteDeQuery.setQueryData(chave, contexto.anterior)
+      avisos.falhou('não consegui excluir', mensagemDoErro(erro))
+    },
+  })
+
+  const reordenar = useMutation({
+    mutationFn: (ids: string[]) => substituir('/api/receitas/ordem', { eventoId, ids }),
+    onError: (erro) => {
+      clienteDeQuery.invalidateQueries({ queryKey: chave })
+      avisos.falhou('não consegui reordenar', mensagemDoErro(erro))
+    },
+  })
+
+  const totais = useMemo(
+    () => ({
+      previsto: somarLista(receitas.map((receita) => receita.valorPrevistoCentavos)),
+      realizado: somarLista(receitas.map((receita) => receita.valorRealizadoCentavos ?? 0)),
+      bilheteria: somarLista(
+        receitas
+          .filter((receita) => receita.ehBilheteria)
+          .map((receita) => receita.valorRealizadoCentavos ?? 0),
+      ),
+    }),
+    [receitas],
+  )
+
+  const opcoesDeCategoria = useMemo(
+    () => categorias.map((categoria) => ({ valor: categoria.id, rotulo: categoria.nome })),
+    [categorias],
+  )
+
+  function aplicarOrdem(reordenados: ReceitaVisivel[]) {
+    clienteDeQuery.setQueryData(chave, reordenados)
+    reordenar.mutate(reordenados.map((linha) => linha.id))
+  }
+
+  function soltarEm(destino: number) {
+    if (arrastando === null || arrastando === destino) return
+    const reordenados = [...receitas]
+    const [movida] = reordenados.splice(arrastando, 1)
+    if (movida) reordenados.splice(destino, 0, movida)
+    aplicarOrdem(reordenados)
+    setArrastando(null)
+  }
+
+  /** Reordenar por setas: funciona em toque, ao contrário do arrastar. */
+  function mover(indice: number, direcao: -1 | 1) {
+    const destino = indice + direcao
+    if (destino < 0 || destino >= receitas.length) return
+    const reordenados = [...receitas]
+    const [movida] = reordenados.splice(indice, 1)
+    if (movida) reordenados.splice(destino, 0, movida)
+    aplicarOrdem(reordenados)
+  }
+
+  if (receitas.length === 0) {
+    return (
+      <Vazio
+        titulo="Nenhuma receita lançada"
+        descricao="Comece pela bilheteria prevista. Bar, camarote e patrocínio entram como linhas separadas."
+        acao={
+          podeEditar ? (
+            <Botao variante="primario" onClick={() => adicionar.mutate()}>
+              Adicionar receita
+            </Botao>
+          ) : null
+        }
+      />
+    )
+  }
+
+  return (
+    <div className="flex flex-col">
+      {/* Celular: cartões. Mesmo dado, mesmas células, mesma edição otimista. */}
+      {ehCompacto ? (
+      <ul className="flex flex-col gap-2 p-2">
+        {receitas.map((receita, indice) => (
+          <CartaoDeReceita
+            key={receita.id}
+            receita={receita}
+            indice={indice}
+            total={receitas.length}
+            podeEditar={podeEditar}
+            opcoesDeCategoria={opcoesDeCategoria}
+            aoEditar={(mudanca) => editar.mutate({ id: receita.id, mudanca })}
+            aoExcluir={() => excluir.mutate(receita.id)}
+            aoMover={(direcao) => mover(indice, direcao)}
+          />
+        ))}
+
+        <li className="flex items-center justify-between border-t border-linha-forte px-2 pt-3 text-sm">
+          <span className="font-medium text-tinta2">
+            Total · {plural(receitas.length, 'linha', 'linhas')}
+          </span>
+          <span className="text-right">
+            <Valor centavos={totais.previsto} destacado />
+            <span className="block text-2xs text-tinta3">previsto</span>
+          </span>
+        </li>
+      </ul>
+      ) : (
+      <div className="overflow-x-auto">
+        <table className="grade-densa w-full min-w-[44rem]">
+          <thead>
+            <tr>
+              <th className="w-6" />
+              <th className="w-44">Categoria</th>
+              <th>Descrição</th>
+              <th className="w-24 text-center">Bilheteria</th>
+              <th className="w-32 text-right">Previsto</th>
+              <th className="w-32 text-right">Realizado</th>
+              <th className="w-8" />
+            </tr>
+          </thead>
+          <tbody>
+            {receitas.map((receita, indice) => {
+              // Nome da linha para o leitor de tela; posição quando ainda não há
+              // descrição, porque "linha 3" referencia melhor que vazio.
+              const daLinha = receita.descricao.trim() || `linha ${indice + 1}`
+              return (
+              <tr
+                key={receita.id}
+                draggable={podeEditar}
+                onDragStart={() => setArrastando(indice)}
+                onDragOver={(evento) => evento.preventDefault()}
+                onDrop={() => soltarEm(indice)}
+                className={cn('group', arrastando === indice && 'opacity-40')}
+              >
+                <td className="text-center">
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'select-none text-tinta3',
+                      podeEditar ? 'cursor-grab active:cursor-grabbing' : 'opacity-0',
+                    )}
+                  >
+                    ⠿
+                  </span>
+                </td>
+                <td>
+                  <CelulaSelecao
+                    linha={indice}
+                    coluna="categoria-receita"
+                    rotulo={`Categoria de ${daLinha}`}
+                    desabilitada={!podeEditar}
+                    valor={receita.categoriaId}
+                    opcoes={opcoesDeCategoria}
+                    aoGravar={(valor) =>
+                      valor && editar.mutate({ id: receita.id, mudanca: { categoriaId: valor } })
+                    }
+                  />
+                </td>
+                <td>
+                  <CelulaTexto
+                    linha={indice}
+                    coluna="descricao-receita"
+                    rotulo={`Descrição de ${daLinha}`}
+                    desabilitada={!podeEditar}
+                    valor={receita.descricao}
+                    placeholder="Descreva a receita"
+                    aoGravar={(valor) =>
+                      valor && editar.mutate({ id: receita.id, mudanca: { descricao: valor } })
+                    }
+                  />
+                </td>
+                <td className="text-center">
+                  <input
+                    type="checkbox"
+                    data-linha={indice}
+                    data-coluna="bilheteria"
+                    disabled={!podeEditar}
+                    checked={receita.ehBilheteria}
+                    aria-label={`${receita.descricao} é bilheteria`}
+                    onChange={(evento) =>
+                      editar.mutate({
+                        id: receita.id,
+                        mudanca: { ehBilheteria: evento.target.checked },
+                      })
+                    }
+                    className="size-4 accent-[var(--acento)]"
+                  />
+                </td>
+                <td>
+                  <CelulaValor
+                    linha={indice}
+                    coluna="previsto"
+                    rotulo={`Previsto de ${daLinha}`}
+                    desabilitada={!podeEditar}
+                    centavos={receita.valorPrevistoCentavos}
+                    aoGravar={(valor) =>
+                      editar.mutate({
+                        id: receita.id,
+                        mudanca: { valorPrevistoCentavos: valor ?? 0 },
+                      })
+                    }
+                  />
+                </td>
+                <td>
+                  <CelulaValor
+                    linha={indice}
+                    coluna="realizado-receita"
+                    rotulo={`Realizado de ${daLinha}`}
+                    desabilitada={!podeEditar}
+                    centavos={receita.valorRealizadoCentavos}
+                    permiteVazio
+                    aoGravar={(valor) =>
+                      editar.mutate({
+                        id: receita.id,
+                        mudanca: { valorRealizadoCentavos: valor },
+                      })
+                    }
+                  />
+                </td>
+                <td className="px-1 text-right">
+                  {podeEditar ? (
+                    <button
+                      type="button"
+                      onClick={() => excluir.mutate(receita.id)}
+                      aria-label={`Excluir ${receita.descricao}`}
+                      className="alvo-de-toque px-1.5 text-tinta3 opacity-0 hover:text-negativo group-hover:opacity-100 focus:opacity-100"
+                    >
+                      ×
+                    </button>
+                  ) : null}
+                </td>
+              </tr>
+              )
+            })}
+          </tbody>
+          <tfoot>
+            <tr className="border-t border-linha-forte bg-afundado">
+              <td colSpan={4} className="px-2.5 py-2 text-sm font-medium text-tinta2">
+                Total · {plural(receitas.length, 'linha', 'linhas')}
+                {totais.bilheteria > 0 ? (
+                  <span className="ml-2 text-tinta3">
+                    bilheteria <Valor centavos={totais.bilheteria} semSimbolo />
+                  </span>
+                ) : null}
+              </td>
+              <td className="px-2.5 py-2 text-right">
+                <Valor centavos={totais.previsto} destacado semSimbolo />
+              </td>
+              <td className="px-2.5 py-2 text-right">
+                <Valor centavos={totais.realizado} destacado semSimbolo />
+              </td>
+              <td />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      )}
+
+      {podeEditar ? (
+        <div className="border-t border-linha px-2 py-2">
+          <Botao variante="fantasma" tamanho="sm" onClick={() => adicionar.mutate()}>
+            + Adicionar receita
+          </Botao>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * A receita como cartão, no celular. Reusa as mesmas células e o mesmo `editar`
+ * da tabela — salvar e a atualização otimista são idênticos.
+ */
+function CartaoDeReceita({
+  receita,
+  indice,
+  total,
+  podeEditar,
+  opcoesDeCategoria,
+  aoEditar,
+  aoExcluir,
+  aoMover,
+}: {
+  receita: ReceitaVisivel
+  indice: number
+  total: number
+  podeEditar: boolean
+  opcoesDeCategoria: Array<{ valor: string; rotulo: string }>
+  aoEditar: (mudanca: EntradaAtualizarReceita) => void
+  aoExcluir: () => void
+  aoMover: (direcao: -1 | 1) => void
+}) {
+  const daLinha = receita.descricao.trim() || `linha ${indice + 1}`
+
+  return (
+    <li className="rounded-[var(--raio-grande)] border border-linha bg-elevado p-3">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <label className="flex items-center gap-2 text-xs text-tinta2">
+          <input
+            type="checkbox"
+            disabled={!podeEditar}
+            checked={receita.ehBilheteria}
+            aria-label={`${daLinha} é bilheteria`}
+            onChange={(evento) => aoEditar({ ehBilheteria: evento.target.checked })}
+            className="size-4 accent-[var(--acento)]"
+          />
+          Bilheteria
+        </label>
+
+        {podeEditar ? (
+          <span className="flex items-center gap-1">
+            <SetasDeOrdem indice={indice} total={total} rotulo={daLinha} aoMover={aoMover} />
+            <button
+              type="button"
+              onClick={aoExcluir}
+              aria-label={`Excluir ${daLinha}`}
+              className="alvo-de-toque grid size-8 place-items-center rounded-[var(--raio)] border border-linha text-tinta3 hover:border-critico/50 hover:text-negativo"
+            >
+              <span aria-hidden>×</span>
+            </button>
+          </span>
+        ) : null}
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <CampoDoCartao rotulo="Categoria">
+          <CelulaSelecao
+            linha={indice}
+            coluna="categoria-receita"
+            rotulo={`Categoria de ${daLinha}`}
+            desabilitada={!podeEditar}
+            valor={receita.categoriaId}
+            opcoes={opcoesDeCategoria}
+            aoGravar={(valor) => valor && aoEditar({ categoriaId: valor })}
+          />
+        </CampoDoCartao>
+
+        <CampoDoCartao rotulo="Descrição">
+          <CelulaTexto
+            linha={indice}
+            coluna="descricao-receita"
+            rotulo={`Descrição de ${daLinha}`}
+            desabilitada={!podeEditar}
+            valor={receita.descricao}
+            placeholder="Descreva a receita"
+            aoGravar={(valor) => valor && aoEditar({ descricao: valor })}
+            className="text-right"
+          />
+        </CampoDoCartao>
+
+        <CampoDoCartao rotulo="Previsto">
+          <CelulaValor
+            linha={indice}
+            coluna="previsto"
+            rotulo={`Previsto de ${daLinha}`}
+            desabilitada={!podeEditar}
+            centavos={receita.valorPrevistoCentavos}
+            aoGravar={(valor) => aoEditar({ valorPrevistoCentavos: valor ?? 0 })}
+          />
+        </CampoDoCartao>
+
+        <CampoDoCartao rotulo="Realizado">
+          <CelulaValor
+            linha={indice}
+            coluna="realizado-receita"
+            rotulo={`Realizado de ${daLinha}`}
+            desabilitada={!podeEditar}
+            centavos={receita.valorRealizadoCentavos}
+            permiteVazio
+            aoGravar={(valor) => aoEditar({ valorRealizadoCentavos: valor })}
+          />
+        </CampoDoCartao>
+      </div>
+    </li>
+  )
+}
