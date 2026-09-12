@@ -331,3 +331,23 @@ export function apurarMes(
     quantidadeDeEventos: resultadosDeEventos.length,
   }
 }
+
+/**
+ * Como a tela CHAMA os dois cenarios de resultado e de margem.
+ *
+ * Aqui nao cabe "pago" nem "recebido", porque resultado e a diferenca entre os
+ * dois lados. O par e previsto/real: "resultado previsto" contra "resultado
+ * real" se le sem glossario.
+ *
+ * Duas formas porque margem e feminina em portugues e "Margem previsto" nao e
+ * portugues.
+ */
+export const ROTULO_CENARIO_RESULTADO = {
+  orcado: "Previsto",
+  realizado: "Real",
+} as const
+
+export const ROTULO_CENARIO_MARGEM = {
+  orcado: "Prevista",
+  realizado: "Real",
+} as const

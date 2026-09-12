@@ -38,3 +38,15 @@ export const reordenarReceitas = z.object({
 export type EntradaCriarReceita = z.infer<typeof criarReceita>
 export type EntradaAtualizarReceita = z.infer<typeof atualizarReceita>
 export type EntradaReordenarReceitas = z.infer<typeof reordenarReceitas>
+
+/**
+ * Como a tela CHAMA os dois cenarios de uma receita.
+ *
+ * Em receita o par certo nao e previsto/pago e sim esperado/recebido: dinheiro
+ * que entra se recebe, nao se paga. Ver ROTULO_CENARIO_CUSTO em
+ * modules/custos/schema.ts para o porque da troca de vocabulario.
+ */
+export const ROTULO_CENARIO_RECEITA = {
+  orcado: "Esperado",
+  realizado: "Recebido",
+} as const

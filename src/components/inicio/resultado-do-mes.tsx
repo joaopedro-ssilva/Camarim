@@ -1,6 +1,7 @@
 import { Valor } from '@/components/ui/basicos'
 import { formatarPercentual } from '@/lib/money'
 import { cn, plural } from '@/lib/ui'
+import { ROTULO_CENARIO_RESULTADO } from '@/modules/relatorios/domain/calculos'
 import { GraficoDeMeses, type MesNoGrafico } from './grafico-de-meses'
 
 /**
@@ -59,7 +60,7 @@ export function ResultadoDoMes({
 
       <div className="mt-5 max-w-[34rem]">
         <Barra
-          rotulo="Orçado"
+          rotulo={ROTULO_CENARIO_RESULTADO.orcado}
           valor={orcado}
           largura={larguraOrcado}
           tom="orcado"
@@ -67,7 +68,7 @@ export function ResultadoDoMes({
         />
         {eventosApurados > 0 ? (
           <Barra
-            rotulo="Realizado"
+            rotulo={ROTULO_CENARIO_RESULTADO.realizado}
             valor={realizado}
             largura={larguraRealizado}
             tom="realizado"

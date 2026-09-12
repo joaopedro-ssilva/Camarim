@@ -93,3 +93,20 @@ export type EntradaAtualizarCusto = z.infer<typeof atualizarCusto>
 export type EntradaReordenarCustos = z.infer<typeof reordenarCustos>
 export type EntradaMarcarPagamento = z.infer<typeof marcarPagamento>
 export type FiltroCustos = z.infer<typeof filtroCustos>
+
+/**
+ * Como a tela CHAMA os dois cenarios de um custo.
+ *
+ * O conceito de orcado contra realizado e o segundo valor do produto e fica.
+ * O vocabulario, nao: "orcado" e "realizado" sao palavras de contabilidade, e a
+ * primeira pergunta do dono do produto ao ver a grade foi literalmente "o que
+ * seria orcado e o que seria realizado?". Ninguem pergunta o que e "pago".
+ *
+ * Muda so o rotulo. Coluna, tipo e variavel continuam orcado/realizado, porque
+ * o banco e o dominio sao a fonte da verdade e renomear la seria migration sem
+ * ganho nenhum.
+ */
+export const ROTULO_CENARIO_CUSTO = {
+  orcado: "Previsto",
+  realizado: "Pago",
+} as const

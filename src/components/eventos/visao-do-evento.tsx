@@ -19,6 +19,8 @@ import { formatarIntervaloEvento } from '@/lib/dates'
 import { cn } from '@/lib/ui'
 import { ocupacaoEmBps, TOM_STATUS } from '@/modules/eventos/domain/evento'
 import { ROTULO_STATUS } from '@/modules/eventos/schema'
+import { ROTULO_CENARIO_CUSTO } from '@/modules/custos/schema'
+import { ROTULO_CENARIO_RECEITA } from '@/modules/receitas/schema'
 import type { EventoDetalhado } from '@/modules/eventos/types'
 import type { CategoriaVisivel } from '@/modules/categorias/types'
 import type { CustoVisivel } from '@/modules/custos/types'
@@ -28,6 +30,8 @@ import type { CanalVisivel } from '@/modules/canais/types'
 import type { CronogramaDoEvento as Cronograma } from '@/modules/cronograma/types'
 import {
   calcularCenario,
+  ROTULO_CENARIO_MARGEM,
+  ROTULO_CENARIO_RESULTADO,
   type LinhaDeCusto,
   type LinhaDeReceita,
 } from '@/modules/relatorios/domain/calculos'
@@ -174,18 +178,21 @@ export function VisaoDoEvento({
         <div className="grid grid-cols-1 divide-y divide-[var(--linha)] overflow-hidden rounded-[var(--raio-grande)] border border-linha bg-elevado sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
           <CartaoDeMetrica
             rotulo="Receita"
+            cenario={ROTULO_CENARIO_RECEITA}
             orcado={resultado.orcado.receitaBruta}
             realizado={resultado.realizado.receitaBruta}
             temRealizado={resultado.temRealizado}
           />
           <CartaoDeMetrica
             rotulo="Custo"
+            cenario={ROTULO_CENARIO_CUSTO}
             orcado={resultado.orcado.custoTotal}
             realizado={resultado.realizado.custoTotal}
             temRealizado={resultado.temRealizado}
           />
           <CartaoDeMetrica
             rotulo="Resultado"
+            cenario={ROTULO_CENARIO_RESULTADO}
             orcado={resultado.orcado.resultado}
             realizado={resultado.realizado.resultado}
             temRealizado={resultado.temRealizado}
@@ -318,6 +325,7 @@ export function VisaoDoEvento({
 function CartaoDeMetrica({
   rotulo,
   orcado,
+  cenario,
   realizado,
   temRealizado,
   destacado = false,
@@ -326,6 +334,16 @@ function CartaoDeMetrica({
   orcado: number
   realizado: number
   temRealizado: boolean
+  /**
+   * Como ESTE cartão chama os dois cenários.
+   *
+   * Vem de fora porque o par certo depende do que se está medindo: receita se
+   * espera e se recebe, custo se prevê e se paga, resultado é previsto e real.
+   * Um par único para os quatro cartões foi justamente o que produziu a
+   * pergunta "o que seria orçado e o que seria realizado?" — a palavra não
+   * dizia nada sobre a coisa.
+   */
+  cenario: { readonly orcado: string; readonly realizado: string }
   destacado?: boolean
 }) {
   return (
@@ -333,11 +351,11 @@ function CartaoDeMetrica({
       <RotuloMetrica>{rotulo}</RotuloMetrica>
       <div className="mt-1.5 flex items-baseline justify-between gap-2">
         <span className="flex flex-col">
-          <span className="text-2xs text-tinta3">Orçado</span>
+          <span className="text-2xs text-tinta3">{cenario.orcado}</span>
           <Valor centavos={orcado} className={cn('text-md', destacado && 'font-semibold')} />
         </span>
         <span className="flex flex-col text-right">
-          <span className="text-2xs text-tinta3">Realizado</span>
+          <span className="text-2xs text-tinta3">{cenario.realizado}</span>
           <Valor
             centavos={temRealizado ? realizado : null}
             className={cn('text-md', destacado && 'font-semibold')}
@@ -382,7 +400,7 @@ function CartaoDeMargem({
       <RotuloMetrica>Margem</RotuloMetrica>
       <div className="mt-1.5 flex items-baseline justify-between gap-2">
         <span className="flex flex-col">
-          <span className="text-2xs text-tinta3">Orçada</span>
+          <span className="text-2xs text-tinta3">{ROTULO_CENARIO_MARGEM.orcado}</span>
           <span className="text-md">
             {temReceitaOrcada ? (
               <Percentual bps={orcadoBps} />
@@ -392,7 +410,7 @@ function CartaoDeMargem({
           </span>
         </span>
         <span className="flex flex-col text-right">
-          <span className="text-2xs text-tinta3">Realizada</span>
+          <span className="text-2xs text-tinta3">{ROTULO_CENARIO_MARGEM.realizado}</span>
           <span className="text-md">
             {temRealizado && temReceitaRealizada ? (
               <Percentual bps={realizadoBps} />

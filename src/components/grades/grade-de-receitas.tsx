@@ -9,7 +9,7 @@ import { atualizar, buscar, criar, mensagemDoErro, remover, substituir } from '@
 import { somarLista } from '@/lib/money'
 import { chaves } from '@/lib/query'
 import { cn, plural } from '@/lib/ui'
-import type { EntradaAtualizarReceita } from '@/modules/receitas/schema'
+import { ROTULO_CENARIO_RECEITA, type EntradaAtualizarReceita } from '@/modules/receitas/schema'
 import type { ReceitaVisivel } from '@/modules/receitas/types'
 import type { CategoriaVisivel } from '@/modules/categorias/types'
 import { CampoDoCartao, SetasDeOrdem } from './cartao'
@@ -230,8 +230,8 @@ export function GradeDeReceitas({
               <th className="w-44">Categoria</th>
               <th>Descrição</th>
               <th className="w-24 text-center">Bilheteria</th>
-              <th className="w-32 text-right">Previsto</th>
-              <th className="w-32 text-right">Realizado</th>
+              <th className="w-32 text-right">{ROTULO_CENARIO_RECEITA.orcado}</th>
+              <th className="w-32 text-right">{ROTULO_CENARIO_RECEITA.realizado}</th>
               <th className="w-8" />
             </tr>
           </thead>
@@ -322,7 +322,7 @@ export function GradeDeReceitas({
                   <CelulaValor
                     linha={indice}
                     coluna="realizado-receita"
-                    rotulo={`Realizado de ${daLinha}`}
+                    rotulo={`${ROTULO_CENARIO_RECEITA.realizado} de ${daLinha}`}
                     desabilitada={!podeEditar}
                     centavos={receita.valorRealizadoCentavos}
                     permiteVazio
@@ -476,11 +476,11 @@ function CartaoDeReceita({
           />
         </CampoDoCartao>
 
-        <CampoDoCartao rotulo="Realizado">
+        <CampoDoCartao rotulo={ROTULO_CENARIO_RECEITA.realizado}>
           <CelulaValor
             linha={indice}
             coluna="realizado-receita"
-            rotulo={`Realizado de ${daLinha}`}
+            rotulo={`${ROTULO_CENARIO_RECEITA.realizado} de ${daLinha}`}
             desabilitada={!podeEditar}
             centavos={receita.valorRealizadoCentavos}
             permiteVazio

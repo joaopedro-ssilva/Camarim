@@ -10,6 +10,7 @@ import { useAvisos } from '@/components/ui/avisos'
 import { aplicarBps, formatarPercentual, somarLista } from '@/lib/money'
 import { cn, plural } from '@/lib/ui'
 import {
+  ROTULO_CENARIO_CUSTO,
   ROTULO_STATUS_PAGAMENTO,
   ROTULO_TIPO_VALOR,
   type EntradaAtualizarCusto,
@@ -278,7 +279,7 @@ export function GradeDeCustos({
           </span>
           <span className="text-right">
             <Valor centavos={totais.orcado} destacado />
-            <span className="block text-2xs text-tinta3">orçado</span>
+            <span className="block text-2xs text-tinta3">{ROTULO_CENARIO_CUSTO.orcado.toLowerCase()}</span>
           </span>
         </li>
       </ul>
@@ -376,8 +377,8 @@ export function GradeDeCustos({
                   ambíguo de um jeito que nome de coluna não é. */}
               <th className="w-40">Pessoa</th>
               <th className="w-28">Tipo</th>
-              <th className="w-32 text-right">Orçado</th>
-              <th className="w-32 text-right">Realizado</th>
+              <th className="w-32 text-right">{ROTULO_CENARIO_CUSTO.orcado}</th>
+              <th className="w-32 text-right">{ROTULO_CENARIO_CUSTO.realizado}</th>
               <th className="w-32">Vencimento</th>
               <th className="w-24">Status</th>
               <th className="w-8" />
@@ -919,7 +920,7 @@ function CartaoDeCusto({
           />
         </CampoDoCartao>
 
-        <CampoDoCartao rotulo={ehPercentual ? 'Percentual' : 'Orçado'}>
+        <CampoDoCartao rotulo={ehPercentual ? 'Percentual' : ROTULO_CENARIO_CUSTO.orcado}>
           {ehPercentual ? (
             <CelulaValor
               linha={indice}
@@ -942,7 +943,7 @@ function CartaoDeCusto({
           )}
         </CampoDoCartao>
 
-        <CampoDoCartao rotulo="Realizado">
+        <CampoDoCartao rotulo={ROTULO_CENARIO_CUSTO.realizado}>
           {ehPercentual ? (
             <CelulaCalculada
               linha={indice}
