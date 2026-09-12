@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Archivo } from 'next/font/google'
 import { Provedores } from '@/components/providers/provedores'
-import { NOME_DO_PRODUTO } from '@/lib/marca'
+import { NOME_DO_PRODUTO, TITULO_COMPLETO } from '@/lib/marca'
 import { CHAVE_TEMA } from '@/lib/tema'
 import './globals.css'
 
@@ -28,11 +28,24 @@ const archivo = Archivo({
  * interface e no package.json, para a troca ser um find and replace indolor.
  */
 export const metadata: Metadata = {
+  /*
+   * Na raiz, nome + o que é: quem abre o sistema pela primeira vez, ou salva o
+   * link, precisa saber que aba é aquela.
+   *
+   * Nas telas internas fica só "Eventos · Camarim", e isso é de propósito. O
+   * navegador corta o título da aba em poucos caracteres quando há muitas
+   * abertas; repetir "Gestor de festas" em todas empurraria justamente o nome
+   * da TELA para fora, que é a única parte que muda e a única que ajuda a achar
+   * a aba certa.
+   *
+   * O ícone da aba não é configurado aqui: `app/icon.svg` vira o favicon pela
+   * convenção do App Router.
+   */
   title: {
-    default: NOME_DO_PRODUTO,
+    default: TITULO_COMPLETO,
     template: `%s · ${NOME_DO_PRODUTO}`,
   },
-  description: 'gestão financeira e operacional de eventos noturnos',
+  description: 'Gestão financeira e operacional de eventos noturnos',
   robots: { index: false, follow: false },
 }
 

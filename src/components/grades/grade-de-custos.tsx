@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { Etiqueta, Valor, Vazio } from '@/components/ui/basicos'
 import { IconeChevron } from '@/components/ui/icones'
 import { PontoDeCategoria } from '@/components/ui/identidade'
+import { CLASSES_DA_COR, corDeIdentidade } from '@/lib/cores'
 import { Botao } from '@/components/ui/botao'
 import { useAvisos } from '@/components/ui/avisos'
 import { aplicarBps, formatarPercentual, somarLista } from '@/lib/money'
@@ -386,10 +387,22 @@ export function GradeDeCustos({
           {agrupado ? (
             grupos.map((grupo) => {
               const recolhida = recolhidas.has(grupo.categoriaId)
+              /*
+               * A faixa da categoria tinge a linha de cabeçalho INTEIRA.
+               *
+               * Antes ela era `bg-afundado/70`, o mesmo poço do cabeçalho de
+               * coluna — e com isso o cabeçalho do grupo tinha a silhueta de uma
+               * linha de custo: "Atração" parecia um gasto chamado Atração. Foi
+               * exatamente a leitura que o dono do produto relatou.
+               *
+               * Tem que ir em TODAS as células da linha, não só na primeira: uma
+               * faixa que morre no meio da tabela lê como erro de renderização.
+               */
+              const faixa = CLASSES_DA_COR[corDeIdentidade(grupo.cor, grupo.nome)].faixa
               return (
                 <tbody key={grupo.categoriaId}>
                   <tr>
-                    <td colSpan={5} className="bg-afundado/70 px-2.5 py-1.5">
+                    <td colSpan={5} className={cn(faixa, 'px-2.5 py-1.5')}>
                       <button
                         type="button"
                         onClick={() =>
@@ -424,13 +437,13 @@ export function GradeDeCustos({
                         ) : null}
                       </button>
                     </td>
-                    <td className="coluna-valor bg-afundado/70 px-2.5 py-1.5 text-right">
+                    <td className={cn(faixa, 'px-2.5 py-1.5 text-right')}>
                       <Valor centavos={grupo.orcado} semSimbolo className="text-sm text-tinta2" />
                     </td>
-                    <td className="bg-afundado/70 px-2.5 py-1.5 text-right">
+                    <td className={cn(faixa, 'px-2.5 py-1.5 text-right')}>
                       <Valor centavos={grupo.realizado} semSimbolo className="text-sm text-tinta2" />
                     </td>
-                    <td colSpan={3} className="bg-afundado/70" />
+                    <td colSpan={3} className={faixa} />
                   </tr>
 
                   {!recolhida &&

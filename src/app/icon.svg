@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!--
+    Favicon. Convenção do App Router: `app/icon.svg` vira o <link rel="icon">
+    sem nenhuma configuração.
+
+    NÃO é o mesmo desenho de `components/layout/marca.tsx`, e a diferença é
+    deliberada. Lá o sinal tem seis lâmpadas finas e traço de 1,6 — em 16px, que
+    é o tamanho real de uma aba, aquilo vira borrão cinza. Aqui o espelho é
+    sólido e vazado sobre um quadrado de acento: em 16px sobra uma marca verde
+    com um talho escuro no meio, que é reconhecível de relance numa fileira de
+    vinte abas.
+
+    Cor literal, não variável CSS: o ícone é renderizado pelo navegador fora do
+    documento, então `var(--acento)` não existe aqui. Os valores são os mesmos
+    do tema escuro — e o verde funciona sobre a barra de abas clara e escura.
+  -->
+  <rect width="32" height="32" rx="7" fill="#c2f04a" />
+  <!-- O espelho, vazado: moldura sólida com o miolo na cor do fundo. -->
+  <rect x="11" y="6" width="10" height="20" rx="3.5" fill="#0a0a0b" />
+  <rect x="13.2" y="8.2" width="5.6" height="15.6" rx="1.8" fill="#c2f04a" />
+  <!-- Duas lâmpadas por lado, grandes o bastante para sobreviver a 16px. -->
+  <circle cx="7" cy="12" r="1.9" fill="#0a0a0b" />
+  <circle cx="7" cy="20" r="1.9" fill="#0a0a0b" />
+  <circle cx="25" cy="12" r="1.9" fill="#0a0a0b" />
+  <circle cx="25" cy="20" r="1.9" fill="#0a0a0b" />
+</svg>

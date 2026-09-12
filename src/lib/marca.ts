@@ -13,3 +13,17 @@
  * (DESAFIOS.md 1.11).
  */
 export const NOME_DO_PRODUTO = 'Camarim'
+
+/**
+ * O que o produto é, em três palavras, para quem vê só a aba do navegador.
+ *
+ * Fica aqui e não solto no `metadata` pelo mesmo motivo do nome: é texto de
+ * marca, e trocar o codinome tem que ser uma edição só.
+ *
+ * Em caixa de frase ("festas", não "Festas"), como manda a seção 6 do
+ * CLAUDE.md — a regra não abre exceção para título.
+ */
+export const DESCRITOR_DO_PRODUTO = 'Gestor de festas'
+
+/** O título da aba na raiz: nome + o que é. */
+export const TITULO_COMPLETO = `${NOME_DO_PRODUTO} · ${DESCRITOR_DO_PRODUTO}`

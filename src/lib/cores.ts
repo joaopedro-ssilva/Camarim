@@ -118,6 +118,24 @@ interface ClassesDeCor {
   ponto: string
   /** Régua vertical fina, para a borda esquerda de uma linha ou cartão. */
   regua: string
+  /**
+   * Faixa: a linha INTEIRA tingida, para cabeçalho de grupo numa grade.
+   *
+   * É a exceção consciente ao "só em lugar pequeno" do cabeçalho deste arquivo,
+   * e existe por um problema real que o dono do produto apontou: dentro de uma
+   * pasta de categoria, o cabeçalho do grupo tinha a mesma silhueta de uma linha
+   * de custo — então "Atração" parecia um gasto chamado Atração. Ponto colorido
+   * e negrito não resolviam, porque o contorno continuava igual.
+   *
+   * Tingir a linha toda resolve porque muda a SILHUETA, e não o detalhe: o olho
+   * separa banda de linha antes de ler qualquer palavra.
+   *
+   * O limite que importa continua: a faixa usa o tom suave (14% de alfa), nunca
+   * a cor sólida, e o texto em cima fica em tinta neutra. Cor sólida atrás de
+   * texto exigiria calcular contraste de oito cores em dois temas, e o acento
+   * verde continua sendo a única cor que significa AÇÃO.
+   */
+  faixa: string
 }
 
 export const CLASSES_DA_COR: Record<CorDeIdentidade, ClassesDeCor> = {
@@ -125,41 +143,49 @@ export const CLASSES_DA_COR: Record<CorDeIdentidade, ClassesDeCor> = {
     emblema: 'bg-[var(--id-ardosia-suave)] text-[var(--id-ardosia)] ring-[var(--id-ardosia-borda)]',
     ponto: 'bg-[var(--id-ardosia)]',
     regua: 'bg-[var(--id-ardosia)]',
+    faixa: 'bg-[var(--id-ardosia-suave)]',
   },
   azul: {
     emblema: 'bg-[var(--id-azul-suave)] text-[var(--id-azul)] ring-[var(--id-azul-borda)]',
     ponto: 'bg-[var(--id-azul)]',
     regua: 'bg-[var(--id-azul)]',
+    faixa: 'bg-[var(--id-azul-suave)]',
   },
   indigo: {
     emblema: 'bg-[var(--id-indigo-suave)] text-[var(--id-indigo)] ring-[var(--id-indigo-borda)]',
     ponto: 'bg-[var(--id-indigo)]',
     regua: 'bg-[var(--id-indigo)]',
+    faixa: 'bg-[var(--id-indigo-suave)]',
   },
   violeta: {
     emblema: 'bg-[var(--id-violeta-suave)] text-[var(--id-violeta)] ring-[var(--id-violeta-borda)]',
     ponto: 'bg-[var(--id-violeta)]',
     regua: 'bg-[var(--id-violeta)]',
+    faixa: 'bg-[var(--id-violeta-suave)]',
   },
   rosa: {
     emblema: 'bg-[var(--id-rosa-suave)] text-[var(--id-rosa)] ring-[var(--id-rosa-borda)]',
     ponto: 'bg-[var(--id-rosa)]',
     regua: 'bg-[var(--id-rosa)]',
+    faixa: 'bg-[var(--id-rosa-suave)]',
   },
   coral: {
     emblema: 'bg-[var(--id-coral-suave)] text-[var(--id-coral)] ring-[var(--id-coral-borda)]',
     ponto: 'bg-[var(--id-coral)]',
     regua: 'bg-[var(--id-coral)]',
+    faixa: 'bg-[var(--id-coral-suave)]',
   },
   ambar: {
     emblema: 'bg-[var(--id-ambar-suave)] text-[var(--id-ambar)] ring-[var(--id-ambar-borda)]',
     ponto: 'bg-[var(--id-ambar)]',
     regua: 'bg-[var(--id-ambar)]',
+    faixa: 'bg-[var(--id-ambar-suave)]',
   },
   turquesa: {
     emblema:
       'bg-[var(--id-turquesa-suave)] text-[var(--id-turquesa)] ring-[var(--id-turquesa-borda)]',
     ponto: 'bg-[var(--id-turquesa)]',
     regua: 'bg-[var(--id-turquesa)]',
+    faixa: 'bg-[var(--id-turquesa-suave)]',
   },
 }
