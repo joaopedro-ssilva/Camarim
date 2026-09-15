@@ -17,9 +17,11 @@
  *                       tabelas. É o que a aplicação usa, e é sobre ele que as
  *                       policies mordem.
  *
- * Quando as duas apontam para o mesmo usuário (é o caso do Neon, cujo papel
- * padrão é dono mas não é superusuário), o FORCE ROW LEVEL SECURITY de rls.sql
- * dá conta sozinho e a criação de papel é pulada.
+ * Quando as duas apontam para o mesmo usuário, a criação de papel é pulada e só
+ * o FORCE ROW LEVEL SECURITY de rls.sql protege — o que NÃO basta no Neon: lá o
+ * papel padrão (`neondb_owner`) não é superusuário mas tem BYPASSRLS, e FORCE
+ * não vale para quem tem BYPASSRLS. Medido em 2026-09-15. No Neon, sempre as
+ * duas URLs, com `camarim_app` na da aplicação.
  */
 import './env'
 import { readFileSync } from 'node:fs'
@@ -73,7 +75,27 @@ async function garantirPapelDeAplicacao(): Promise<void> {
   const existente = await pool.query('select 1 from pg_roles where rolname = $1', [usuarioApp])
   const verbo = existente.rowCount === 0 ? 'create' : 'alter'
   await pool.query(`${verbo} role ${papel} login password ${literal(senhaApp)}`)
-  await pool.query(`alter role ${papel} nosuperuser nobypassrls nocreatedb nocreaterole`)
+
+  // Só mexe no atributo que o papel TEM. No Neon o dono não é superusuário, e o
+  // Postgres recusa até `nosuperuser` vindo de quem não é — mesmo para tirar.
+  const atributos = await pool.query<{
+    rolsuper: boolean
+    rolbypassrls: boolean
+    rolcreatedb: boolean
+    rolcreaterole: boolean
+  }>('select rolsuper, rolbypassrls, rolcreatedb, rolcreaterole from pg_roles where rolname = $1', [
+    usuarioApp,
+  ])
+  const atual = atributos.rows[0]
+  const retirar = [
+    atual?.rolsuper && 'nosuperuser',
+    atual?.rolbypassrls && 'nobypassrls',
+    atual?.rolcreatedb && 'nocreatedb',
+    atual?.rolcreaterole && 'nocreaterole',
+  ].filter(Boolean)
+  if (retirar.length > 0) {
+    await pool.query(`alter role ${papel} ${retirar.join(' ')}`)
+  }
 
   for (const comando of [
     `grant connect on database ${banco} to ${papel}`,

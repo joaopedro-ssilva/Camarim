@@ -13,6 +13,7 @@ import {
   IconeComparativo,
   IconeEngrenagem,
   IconeEtiqueta,
+  IconeLocal,
   IconeMegafone,
   IconeMensal,
   IconePessoas,
@@ -67,6 +68,7 @@ const GRUPOS: Grupo[] = [
     destinos: [
       { href: '/cadastros/pessoas', rotulo: 'Pessoas', Icone: IconePessoas },
       { href: '/cadastros/categorias', rotulo: 'Categorias', Icone: IconeEtiqueta },
+      { href: '/cadastros/locais', rotulo: 'Locais', Icone: IconeLocal },
       { href: '/cadastros/canais', rotulo: 'Canais', Icone: IconeMegafone },
     ],
   },
