@@ -48,28 +48,36 @@ export function aceitaApuracao(status: StatusEvento): boolean {
 }
 
 /**
- * Cor de cada status, no vocabulario de uma mesa de producao.
+ * Cor de cada status — o ciclo de vida do design system, do rascunho ao caixa
+ * fechado:
  *
- * O acento (azul) NAO aparece aqui de proposito: ele significa interacao —
- * selecao, foco, acao. Gastar azul num estado passivo dilui o unico sinal que
- * o usuario aprende a associar a "eu posso clicar nisso".
+ *   rascunho    criado, sem data firmada            -> apagado (cinza)
+ *   planejado   data e local definidos, orçado       -> âmbar (pede atenção)
+ *   confirmado  fechado com a casa e o line-up       -> violeta (vai acontecer)
+ *   realizado   aconteceu, valores apurados          -> lima (passou pelo caixa)
+ *   cancelado   não rolou, contas revisadas          -> rosa
  *
- *   planejado  rascunho, ainda nao vale nada    -> apagado
- *   confirmado combinado, e o que esta VIVO      -> acento
- *   realizado  ja aconteceu, esta encerrado      -> neutro
- *   cancelado  saiu de todas as agregacoes       -> negativo
- *
- * O acento marca o confirmado porque e o unico estado que ainda pede acao do
- * usuario. Evento realizado e passado: informa, mas nao chama.
+ * É a regra 2 do design aplicada ao status: violeta é o que ainda vai
+ * acontecer, lima é o que já passou pelo caixa.
  */
 export const TOM_STATUS: Record<
   StatusEvento,
-  'neutro' | 'acento' | 'apagado' | 'negativo'
+  'apagado' | 'atencao' | 'violeta' | 'acento' | 'negativo'
 > = {
-  planejado: 'apagado',
-  confirmado: 'acento',
-  realizado: 'neutro',
+  rascunho: 'apagado',
+  planejado: 'atencao',
+  confirmado: 'violeta',
+  realizado: 'acento',
   cancelado: 'negativo',
+}
+
+/** Uma frase por status, do design ("Status do evento"). */
+export const DESCRICAO_STATUS: Record<StatusEvento, string> = {
+  rascunho: 'Criado, sem data firmada',
+  planejado: 'Data e local definidos, orçado',
+  confirmado: 'Fechado com a casa e o line-up',
+  realizado: 'Aconteceu, valores apurados',
+  cancelado: 'Não rolou, contas revisadas',
 }
 
 /**

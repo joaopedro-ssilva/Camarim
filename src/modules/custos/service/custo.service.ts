@@ -9,10 +9,12 @@ import {
   atualizarCusto,
   criarCusto,
   marcarPagamento,
+  registrarPagamento as contratoRegistrarPagamento,
   reordenarCustos,
   type EntradaAtualizarCusto,
   type EntradaCriarCusto,
   type EntradaMarcarPagamento,
+  type EntradaRegistrarPagamento,
   type EntradaReordenarCustos,
 } from '../schema'
 import type { CustoVisivel, PendenciaVisivel } from '../types'
@@ -124,9 +126,21 @@ export async function atualizar(
         alteracoes.statusPagamento = 'pago'
         alteracoes.dataPagamento =
           entrada.dataPagamento ?? atual.dataPagamento ?? hojeISO(contexto.timezone)
+        // Pagar em um clique quita o devido inteiro. Percentual não tem devido
+        // digitado — o valor dele sai da receita, calculada no cliente.
+        if (atual.statusPagamento !== 'pago' && atual.tipoValor === 'fixo') {
+          alteracoes.valorPagoCentavos = atual.valorRealizadoCentavos ?? atual.valorOrcadoCentavos
+        }
       } else {
         alteracoes.statusPagamento = 'pendente'
         alteracoes.dataPagamento = null
+        // Voltar para "em aberto" desfaz o pagamento: quem desmarca está
+        // corrigindo um clique errado, não registrando um estorno parcial.
+        if (atual.statusPagamento === 'pago') {
+          alteracoes.valorPagoCentavos = null
+          alteracoes.formaPagamento = null
+          alteracoes.comprovanteNome = null
+        }
       }
     }
 
@@ -151,6 +165,54 @@ export async function marcarComoPago(
   return atualizar(id, {
     statusPagamento: entrada.pago ? 'pago' : 'pendente',
     ...(entrada.dataPagamento !== undefined && { dataPagamento: entrada.dataPagamento }),
+  })
+}
+
+/**
+ * Registrar pagamento: valor, data, forma e comprovante.
+ *
+ * O valor SOMA ao que já foi pago. Se quita (a tela disse que sim, ou o total
+ * de um custo fixo alcançou o devido), a conta vira `pago` com a data
+ * informada; senão continua em aberto com o parcial guardado — "o restante
+ * continua em aberto nesta mesma conta".
+ *
+ * O comprovante é PRÉ-ESTRUTURA: só o nome do arquivo é gravado, porque upload
+ * está fora do MVP. Ver `custos/comprovante.ts`.
+ */
+export async function registrarPagamento(
+  id: string,
+  entradaBruta: EntradaRegistrarPagamento,
+): Promise<CustoVisivel> {
+  const contexto = await contextoComPermissao('editar_dados')
+  const entrada = contratoRegistrarPagamento.parse(entradaBruta)
+
+  return comOrg(contexto.organizacaoId, async (tx) => {
+    const atual = await repositorio.porId(contexto.organizacaoId, tx, id)
+    if (!atual) throw naoEncontrado('custo')
+    if (atual.statusPagamento === 'pago') {
+      throw regraDeNegocio('esta conta já está paga; volte-a para em aberto antes de pagar de novo')
+    }
+
+    const pagoAntes = atual.valorPagoCentavos ?? 0
+    const pagoAgora = pagoAntes + entrada.valorCentavos
+    const devido =
+      atual.tipoValor === 'fixo' ? (atual.valorRealizadoCentavos ?? atual.valorOrcadoCentavos) : null
+    const quita = entrada.quitar || (devido !== null && pagoAgora >= devido)
+
+    const alterou = await repositorio.atualizar(contexto.organizacaoId, tx, id, {
+      valorPagoCentavos: pagoAgora,
+      formaPagamento: entrada.formaPagamento,
+      comprovanteNome: entrada.comprovanteNome ?? atual.comprovanteNome,
+      ...(quita
+        ? { statusPagamento: 'pago' as const, dataPagamento: entrada.dataPagamento }
+        : {}),
+      atualizadoPor: contexto.usuarioId,
+    })
+    if (!alterou) throw naoEncontrado('custo')
+
+    const atualizado = await repositorio.porId(contexto.organizacaoId, tx, id)
+    if (!atualizado) throw naoEncontrado('custo')
+    return atualizado
   })
 }
 

@@ -47,3 +47,33 @@ create index if not exists custo_evento_em_aberto_idx
 -- para justificar índice de texto completo no MVP.
 create index if not exists evento_org_nome_idx
   on public.evento (organizacao_id, lower(nome));
+
+-- ---------------------------------------------------------------------------
+-- Design system (migration 0008)
+-- ---------------------------------------------------------------------------
+
+-- Tipo e taxa do canal. text + CHECK pelo mesmo motivo de pessoa.tipos.
+alter table public.canal_post drop constraint if exists canal_post_tipo_valido;
+alter table public.canal_post add constraint canal_post_tipo_valido
+  check (tipo in ('venda', 'divulgacao'));
+
+alter table public.canal_post drop constraint if exists canal_post_taxa_valida;
+alter table public.canal_post add constraint canal_post_taxa_valida
+  check (percentual_taxa >= 0 and percentual_taxa <= 100);
+
+-- Uso da categoria de custo.
+alter table public.categoria drop constraint if exists categoria_uso_valido;
+alter table public.categoria add constraint categoria_uso_valido
+  check (uso in ('evento', 'fixo', 'ambos'));
+
+-- Forma de pagamento, e valor pago nunca negativo.
+alter table public.custo_evento drop constraint if exists custo_evento_forma_valida;
+alter table public.custo_evento add constraint custo_evento_forma_valida
+  check (
+    forma_pagamento is null
+    or forma_pagamento in ('pix', 'transferencia', 'dinheiro', 'cartao', 'boleto')
+  );
+
+alter table public.custo_evento drop constraint if exists custo_evento_pago_nao_negativo;
+alter table public.custo_evento add constraint custo_evento_pago_nao_negativo
+  check (valor_pago_centavos is null or valor_pago_centavos >= 0);

@@ -1,227 +1,270 @@
 @import 'tailwindcss';
 
 /* ===========================================================================
-   MESA DE LUZ — sistema visual do Camarim
+   NOITE, LIMA E VIOLETA — sistema visual do Camarim (design system v1.0)
    ---------------------------------------------------------------------------
-   A referência não é "dashboard escuro". É a mesa de operação de uma casa
-   noturna: o lugar de onde se acompanha a noite e depois se fecha a conta.
+   Fonte da verdade: `Camarim — Design System.html`, na raiz do repositório,
+   feito no Claude Design. Onde este arquivo e aquele divergirem, vale aquele.
 
-   Três decisões que sustentam tudo:
+   "Escuro de palco, neon de pista e números que não deixam dúvida."
 
-   1. SUPERFÍCIE FRIA, NUNCA PRETO ABSOLUTO. O charcoal tem fundo azulado —
-      é a cor de uma sala escura com luz de monitor, não de um buraco.
+   Três regras, na ordem em que o design as escreve:
 
-   2. O ÂMBAR DEIXOU DE SER A MARCA E VIROU SINAL. Ouro sobre preto lê como
-      cassino. Rebaixado a "atenção/pendente", ele passa a trabalhar. O acento
-      da marca é um VERDE ELÉTRICO (--acento, #c2f04a) — e aparece como
-      ESTRUTURA (régua do item ativo, anel de foco, marcador de seleção), nunca
-      como enfeite. Fica abaixo de 10% da tela, por construção.
+   1. NEON COM PARCIMÔNIA. O lima aparece na ação principal (uma por tela) e
+      nos valores JÁ APURADOS. Se tudo brilha, nada brilha.
 
-      (Este parágrafo dizia "azul de console" por muito tempo, herdado de um
-      protótipo descartado. A cor nunca foi azul. Comentário que descreve o que
-      o código já não faz é pior que comentário nenhum.)
+   2. VIOLETA É O QUE AINDA VAI ACONTECER. Orçado, previsto e confirmado vivem
+      em violeta. Lima fica reservado ao que já passou pelo caixa. É por isso
+      que a mesma cifra de resultado muda de cor quando o evento é apurado: a
+      cor diz se o número é promessa ou fato.
 
-   3. VOCABULÁRIO DE SINALIZAÇÃO DE PRODUÇÃO. Numa mesa real: âmbar é standby,
-      vermelho é ao vivo/perigo, verde é pronto. É esse o significado aqui.
+   3. A TABELA É A INTERFACE. Valor em tabular, alinhado à direita, com peso
+      maior que o rótulo. Decoração nunca disputa espaço com dado.
 
-      DINHEIRO EM VERDE: só onde o número É LUCRO — resultado e margem, que são
-      conclusão. Receita, custo, previsto e pago continuam neutros, e negativo
-      continua vermelho. A regra original proibia verde em qualquer cifra, e o
-      motivo era bom (se todo positivo brilha, o prejuízo deixa de saltar); o
-      dono do produto pediu a convenção contábil e ela entrou COM esse limite,
-      que preserva o motivo. Usa --pronto, nunca o acento: ver .valor-positivo.
+   E a regra dos materiais: VIDRO RESUME, SÓLIDO COMPROVA. Vidro só no topo da
+   tela e no que flutua (resumo, indicador, menu, aviso). Tabela e formulário
+   são sempre sólidos — dado não fica atrás de vidro. As duas luzes de palco
+   (lima à esquerda, violeta à direita) moram no topo da página e se apagam
+   antes da tabela: é o que dá ao vidro algo para refratar.
 
-   Os nomes de alias (--fundo, --tinta, --acento...) são os mesmos de antes de
-   propósito: as 20 classes em uso por todo o sistema continuam válidas e todas
-   as telas herdam a paleta nova sem tocar num único componente.
+   Os nomes de alias (--fundo, --tinta, --acento...) são os mesmos do sistema
+   anterior de propósito: as classes em uso por todo o código continuam
+   válidas e herdam a paleta nova sem tocar em cada componente.
    =========================================================================== */
 
 :root {
   color-scheme: dark;
 
-  /* --- superfície ------------------------------------------------------- */
-  /* Neutro quase-preto, sem viés de matiz: o verde do acento e o roxo da série
-     de dados já trazem temperatura suficiente. Fundo com viés competiria. */
-  --sup-0: #0a0a0b; /* fundo da aplicação */
-  --sup-1: #121213; /* painel */
-  --sup-2: #1a1a1c; /* elevado, hover */
-  --sup-3: #080809; /* poço: barra lateral, cabeçalho de tabela */
+  /* --- Noite: pretos com um sopro de violeta, nunca cinza puro ---------- */
+  --noite-1000: #07060b;
+  --noite-950: #0b0a11; /* base da página */
+  --noite-900: #111019; /* barra lateral, campo, cabeçalho de tabela */
+  --noite-850: #16151f; /* card sólido */
+  --noite-800: #1d1b28; /* card elevado, hover, item ativo */
+  --noite-700: #282635; /* divisor */
+  --noite-600: #37344a; /* borda de campo */
+  --noite-500: #4e4a66; /* desabilitado */
+  --noite-400: #6f6a8a; /* ícone inativo */
+  --noite-300: #8f8aac; /* texto de apoio · 6,0:1 */
+  --noite-200: #b8b3ce; /* texto secundário */
+  --noite-100: #e4e1ee; /* texto padrão · 15,3:1 */
+  --noite-050: #f6f5fa; /* destaque · 17,6:1 */
 
-  --fundo: var(--sup-0);
-  --fundo-elevado: var(--sup-1);
-  --fundo-realce: var(--sup-2);
-  --fundo-afundado: var(--sup-3);
+  /* --- Lima: a marca — ação principal e dinheiro que já entrou ---------- */
+  --lima-300: #e4ff8f;
+  --lima-400: #d2fb63; /* número apurado */
+  --lima-500: #bcf23f; /* ação principal */
+  --lima-600: #9fd424; /* pressionado */
+  --lima-700: #7ba617; /* traço de gráfico */
 
-  /* --- linha ------------------------------------------------------------ */
-  --linha-sutil: #1c1c1e;
-  --linha: #26262a;
-  --linha-forte: #35353a;
+  /* --- Violeta: o que ainda vai acontecer ------------------------------- */
+  --violeta-300: #c4aeff; /* número orçado, texto sobre violeta */
+  --violeta-400: #a98bff; /* rótulo e status */
+  --violeta-500: #8b5cff; /* barra de gráfico */
+  --violeta-600: #6e3ae8; /* preenchimento */
+  --violeta-700: #4e24ae;
 
-  /* --- tinta ------------------------------------------------------------ */
-  --tinta: #ededef;
-  --tinta-secundaria: #a0a0a8;
-  --tinta-terciaria: #6e6e76;
+  /* --- Sinal: rosa para perda e atraso, âmbar para atenção -------------- */
+  --rosa-400: #ff7a92;
+  --rosa-500: #ff4d6d;
+  --rosa-600: #e0264b;
+  --ambar-400: #ffc24b;
+  --ambar-500: #f5a524;
 
-  /* --- ação: o único acento -------------------------------------------- */
-  /* Verde elétrico. Dá 14:1 de contraste com tinta escura por cima, então o
-     botão primário é verde com texto quase-preto — não verde com branco, que
-     seria ilegível.
+  /* --- aliases usados pelo código --------------------------------------- */
+  --fundo: var(--noite-950);
+  --fundo-elevado: var(--noite-850);
+  --fundo-realce: var(--noite-800);
+  --fundo-afundado: var(--noite-900);
 
-     Regra de uso, e ela é o que impede o verde de virar decoração:
-     o acento marca AÇÃO e ESTADO ATIVO. Nunca marca valor monetário — dinheiro
-     positivo é neutro e negativo é vermelho (seção 10 da especificação). */
-  --acento: #c2f04a;
-  --acento-suave: rgba(194, 240, 74, 0.12);
-  --acento-borda: rgba(194, 240, 74, 0.38);
-  --sobre-acento: #0a0a0b;
+  --linha-sutil: rgba(255, 255, 255, 0.05);
+  --linha: var(--noite-700);
+  --linha-forte: var(--noite-600);
 
-  /* --- série de dados ---------------------------------------------------- */
-  /* Roxo existe para UMA coisa: distinguir a série "realizado" da "orçado" na
-     barra de confronto. Duas cores diferentes ali comunicam mais rápido que
-     dois tons do mesmo cinza — e é o único lugar do sistema onde aparece. */
-  --serie-orcado: #3f3f46;
-  --serie-realizado: #8b5cf6;
+  --tinta-forte: var(--noite-050);
+  --tinta: var(--noite-100);
+  --tinta-secundaria: var(--noite-200);
+  --tinta-terciaria: var(--noite-300);
+  --tinta-apagada: var(--noite-500);
 
-  /* --- sinal ------------------------------------------------------------ */
-  --atencao: #e0a33a; /* standby: pendente, vencendo */
-  --atencao-suave: rgba(224, 163, 58, 0.13);
-  --critico: #f0555c; /* ao vivo/perigo: vencido, resultado negativo */
-  --critico-suave: rgba(240, 85, 92, 0.13);
-  --pronto: #4bb58a; /* pronto: conciliado */
-  --pronto-suave: rgba(75, 181, 138, 0.13);
+  --acento: var(--lima-500);
+  --acento-suave: rgba(188, 242, 63, 0.12);
+  --acento-borda: rgba(188, 242, 63, 0.34);
+  --sobre-acento: var(--noite-1000);
 
-  /* Nomes antigos, preservados para as telas ainda não redesenhadas. */
+  --violeta: var(--violeta-400);
+  --violeta-suave: rgba(169, 139, 255, 0.13);
+  --violeta-borda: rgba(169, 139, 255, 0.34);
+
+  /* Número orçado (violeta) e número apurado (lima). */
+  --valor-previsto: var(--violeta-300);
+  --valor-apurado: var(--lima-400);
+
+  /* Séries do gráfico e da barra de confronto: orçado violeta, apurado lima. */
+  --serie-orcado: var(--violeta-500);
+  --serie-realizado: var(--lima-500);
+
+  --atencao: var(--ambar-400);
+  --atencao-suave: rgba(255, 194, 75, 0.13);
+  --atencao-borda: rgba(255, 194, 75, 0.34);
+  --critico: var(--rosa-400);
+  --critico-forte: var(--rosa-600);
+  --critico-suave: rgba(255, 77, 109, 0.12);
+  --critico-borda: rgba(255, 77, 109, 0.34);
+  /* "Liquidado" (pago, recebido) e lucro apurado: o lima de número. */
+  --pronto: var(--lima-400);
+  --pronto-suave: rgba(188, 242, 63, 0.12);
+
   --aviso: var(--atencao);
   --negativo: var(--critico);
   --negativo-suave: var(--critico-suave);
 
-
   /* --- cores de identidade (evento, categoria) --------------------------- */
-  /* Paleta FECHADA, em lib/cores.ts. Aparecem só em emblema, ponto e régua —
-     nunca como fundo largo, nunca em botão. O acento verde continua sendo a
-     única cor que significa AÇÃO; estas significam QUEM, não o que fazer.
+  /* Paleta FECHADA de seis, em lib/cores.ts — as mesmas seis do seletor "Cor
+     da série" do design. Aparecem no emblema com iniciais, no ponto e na
+     faixa do cabeçalho de grupo, sempre a 14% de alfa no fundo. */
+  --id-neutra: #b8b3ce;
+  --id-neutra-suave: rgba(184, 179, 206, 0.14);
+  --id-neutra-borda: rgba(184, 179, 206, 0.32);
+  --id-violeta: #a98bff;
+  --id-violeta-suave: rgba(169, 139, 255, 0.14);
+  --id-violeta-borda: rgba(169, 139, 255, 0.32);
+  --id-lima: #bcf23f;
+  --id-lima-suave: rgba(188, 242, 63, 0.14);
+  --id-lima-borda: rgba(188, 242, 63, 0.32);
+  --id-rosa: #ff7a92;
+  --id-rosa-suave: rgba(255, 122, 146, 0.14);
+  --id-rosa-borda: rgba(255, 122, 146, 0.32);
+  --id-ambar: #ffc24b;
+  --id-ambar-suave: rgba(255, 194, 75, 0.14);
+  --id-ambar-borda: rgba(255, 194, 75, 0.32);
+  --id-lilas: #c4aeff;
+  --id-lilas-suave: rgba(196, 174, 255, 0.14);
+  --id-lilas-borda: rgba(196, 174, 255, 0.32);
 
-     Nenhuma delas fica no verde-amarelado do acento, de propósito: duas cores
-     parecidas com significados diferentes é pior que cor nenhuma. */
-  --id-ardosia: #94a3b8;
-  --id-ardosia-suave: rgba(148, 163, 184, 0.14);
-  --id-ardosia-borda: rgba(148, 163, 184, 0.32);
-  --id-azul: #60a5fa;
-  --id-azul-suave: rgba(96, 165, 250, 0.14);
-  --id-azul-borda: rgba(96, 165, 250, 0.32);
-  --id-indigo: #818cf8;
-  --id-indigo-suave: rgba(129, 140, 248, 0.14);
-  --id-indigo-borda: rgba(129, 140, 248, 0.32);
-  --id-violeta: #c084fc;
-  --id-violeta-suave: rgba(192, 132, 252, 0.14);
-  --id-violeta-borda: rgba(192, 132, 252, 0.32);
-  --id-rosa: #f472b6;
-  --id-rosa-suave: rgba(244, 114, 182, 0.14);
-  --id-rosa-borda: rgba(244, 114, 182, 0.32);
-  --id-coral: #fb7185;
-  --id-coral-suave: rgba(251, 113, 133, 0.14);
-  --id-coral-borda: rgba(251, 113, 133, 0.32);
-  --id-ambar: #fbbf24;
-  --id-ambar-suave: rgba(251, 191, 36, 0.14);
-  --id-ambar-borda: rgba(251, 191, 36, 0.32);
-  --id-turquesa: #2dd4bf;
-  --id-turquesa-suave: rgba(45, 212, 191, 0.14);
-  --id-turquesa-borda: rgba(45, 212, 191, 0.32);
+  --foco: var(--lima-500);
 
-  --foco: #c2f04a;
+  /* --- materiais ---------------------------------------------------------- */
+  /* Vidro fino: botão secundário, filtros, controle segmentado. */
+  --vidro-fino-fundo: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
+  --vidro-fino-fundo-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.05) 100%);
+  --vidro-fino-borda: rgba(255, 255, 255, 0.11);
+  --vidro-fino-sombra: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 20px -12px rgba(0, 0, 0, 0.7);
+  /* Vidro: card-herói, indicadores, menu flutuante e aviso. */
+  --vidro-fundo:
+    radial-gradient(120% 90% at 0% 0%, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 46%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.02) 100%);
+  --vidro-borda: rgba(255, 255, 255, 0.09);
+  --vidro-sombra:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -32px 60px -44px rgba(169, 139, 255, 0.45),
+    0 24px 60px -30px rgba(0, 0, 0, 0.9);
+  /* Luz de palco: lima à esquerda, violeta à direita, só no topo. */
+  --palco:
+    radial-gradient(560px 360px at 14% 0%, rgba(188, 242, 63, 0.12) 0%, rgba(188, 242, 63, 0) 70%),
+    radial-gradient(680px 480px at 90% 12%, rgba(110, 58, 232, 0.26) 0%, rgba(110, 58, 232, 0) 72%);
 
   /* --- forma ------------------------------------------------------------ */
-  /* Raio pequeno de propósito: o briefing rejeita o visual de card
-     arredondado, e raio grande em ferramenta densa come pixel útil. */
-  --raio: 6px;
-  --raio-pequeno: 4px;
-  --raio-grande: 10px;
+  /* Nada com canto vivo. Marcador e avatar em pill, botão e campo em 12,
+     card em 22. */
+  --raio-pequeno: 8px; /* xs */
+  --raio: 12px; /* sm — botão, campo */
+  --raio-medio: 16px; /* md */
+  --raio-grande: 22px; /* lg — card */
 
   /* --- elevação ---------------------------------------------------------- */
-  /* No escuro, elevação é degrau de superfície + borda. A sombra é reforço,
-     não o mecanismo — por isso é discreta e só existe no que flutua. */
-  --elev-1: 0 4px 16px -6px rgb(0 0 0 / 0.55), 0 1px 2px rgb(0 0 0 / 0.4);
-  --elev-2: 0 18px 48px -20px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.45);
-  --elev-3: 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  --elev-1: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px -16px rgba(0, 0, 0, 0.8);
+  --elev-2: 0 24px 60px -24px rgba(0, 0, 0, 0.9), 0 2px 8px rgba(0, 0, 0, 0.5);
+  --elev-3: 0 12px 32px -12px rgba(0, 0, 0, 0.7);
 
   /* --- movimento --------------------------------------------------------- */
-  /* Só transform e opacity. Nada de transicionar height ou box-shadow em
-     lista: é o caminho mais curto para engasgo em tabela densa. */
-  --dur-1: 80ms; /* hover */
-  --dur-2: 140ms; /* popover, marcador de nav */
-  --dur-3: 220ms; /* diálogo */
+  --dur-1: 80ms;
+  --dur-2: 140ms;
+  --dur-3: 220ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --ease-saida: cubic-bezier(0.4, 0, 1, 1);
 }
 
+/*
+ * Tema claro. O design system só desenha o escuro — é o produto de uma casa
+ * noturna. O claro existe para quem opera de dia e é uma TRADUÇÃO: mesmos
+ * papéis, tons escuros das mesmas famílias para manter contraste no branco.
+ */
 [data-tema='claro'] {
   color-scheme: light;
 
-  --sup-0: #fafafa;
-  --sup-1: #ffffff;
-  --sup-2: #f1f2f4;
-  --sup-3: #f4f5f7;
+  --fundo: #f6f5fa;
+  --fundo-elevado: #ffffff;
+  --fundo-realce: #eeecf5;
+  --fundo-afundado: #f1eff7;
 
-  --linha-sutil: #eceef1;
-  --linha: #e0e3e8;
-  --linha-forte: #c7ccd4;
+  --linha-sutil: rgba(20, 16, 40, 0.06);
+  --linha: #e2dfec;
+  --linha-forte: #ccc8da;
 
-  --tinta: #15181d;
-  --tinta-secundaria: #545b67;
-  --tinta-terciaria: #808895;
+  --tinta-forte: #0b0a11;
+  --tinta: #1d1b28;
+  --tinta-secundaria: #4e4a66;
+  --tinta-terciaria: #6f6a8a;
+  --tinta-apagada: #b8b3ce;
 
-  --acento: #55700f;
-  --acento-suave: rgba(85, 112, 15, 0.11);
-  --acento-borda: rgba(85, 112, 15, 0.35);
-  --sobre-acento: #ffffff;
+  --acento: #bcf23f;
+  --acento-suave: rgba(123, 166, 23, 0.12);
+  --acento-borda: rgba(123, 166, 23, 0.4);
+  --sobre-acento: #07060b;
 
-  --serie-orcado: #c7ccd4;
-  --serie-realizado: #6d3fd4;
+  --violeta: #6e3ae8;
+  --violeta-suave: rgba(110, 58, 232, 0.1);
+  --violeta-borda: rgba(110, 58, 232, 0.3);
+  --valor-previsto: #6e3ae8;
+  --valor-apurado: #4f7a06;
 
-  --atencao: #97650b;
-  --atencao-suave: rgba(151, 101, 11, 0.1);
-  --critico: #c32b34;
-  --critico-suave: rgba(195, 43, 52, 0.09);
-  --pronto: #1c7a56;
-  --pronto-suave: rgba(28, 122, 86, 0.1);
+  --atencao: #a26800;
+  --atencao-suave: rgba(162, 104, 0, 0.1);
+  --atencao-borda: rgba(162, 104, 0, 0.3);
+  --critico: #c8183d;
+  --critico-suave: rgba(200, 24, 61, 0.08);
+  --critico-borda: rgba(200, 24, 61, 0.3);
+  --pronto: #4f7a06;
+  --pronto-suave: rgba(79, 122, 6, 0.1);
 
+  --id-neutra: #4e4a66;
+  --id-neutra-suave: rgba(78, 74, 102, 0.1);
+  --id-neutra-borda: rgba(78, 74, 102, 0.28);
+  --id-violeta: #6e3ae8;
+  --id-violeta-suave: rgba(110, 58, 232, 0.1);
+  --id-violeta-borda: rgba(110, 58, 232, 0.28);
+  --id-lima: #4f7a06;
+  --id-lima-suave: rgba(79, 122, 6, 0.1);
+  --id-lima-borda: rgba(79, 122, 6, 0.28);
+  --id-rosa: #c8183d;
+  --id-rosa-suave: rgba(200, 24, 61, 0.09);
+  --id-rosa-borda: rgba(200, 24, 61, 0.26);
+  --id-ambar: #a26800;
+  --id-ambar-suave: rgba(162, 104, 0, 0.1);
+  --id-ambar-borda: rgba(162, 104, 0, 0.28);
+  --id-lilas: #7d5bd6;
+  --id-lilas-suave: rgba(125, 91, 214, 0.1);
+  --id-lilas-borda: rgba(125, 91, 214, 0.28);
 
-  /* Identidade no tema claro: mais escuras, para contrastar com fundo branco.
-     Mesmos slugs, outros valores — é por isso que o banco guarda slug, não hex. */
-  --id-ardosia: #475569;
-  --id-ardosia-suave: rgba(71, 85, 105, 0.1);
-  --id-ardosia-borda: rgba(71, 85, 105, 0.28);
-  --id-azul: #1d4ed8;
-  --id-azul-suave: rgba(29, 78, 216, 0.09);
-  --id-azul-borda: rgba(29, 78, 216, 0.26);
-  --id-indigo: #4338ca;
-  --id-indigo-suave: rgba(67, 56, 202, 0.09);
-  --id-indigo-borda: rgba(67, 56, 202, 0.26);
-  --id-violeta: #7e22ce;
-  --id-violeta-suave: rgba(126, 34, 206, 0.09);
-  --id-violeta-borda: rgba(126, 34, 206, 0.26);
-  --id-rosa: #be185d;
-  --id-rosa-suave: rgba(190, 24, 93, 0.09);
-  --id-rosa-borda: rgba(190, 24, 93, 0.26);
-  --id-coral: #be123c;
-  --id-coral-suave: rgba(190, 18, 60, 0.09);
-  --id-coral-borda: rgba(190, 18, 60, 0.26);
-  --id-ambar: #b45309;
-  --id-ambar-suave: rgba(180, 83, 9, 0.09);
-  --id-ambar-borda: rgba(180, 83, 9, 0.26);
-  --id-turquesa: #0f766e;
-  --id-turquesa-suave: rgba(15, 118, 110, 0.09);
-  --id-turquesa-borda: rgba(15, 118, 110, 0.26);
+  --foco: #7ba617;
 
-  --foco: #55700f;
+  --vidro-fino-fundo: linear-gradient(180deg, #ffffff 0%, #f7f6fb 100%);
+  --vidro-fino-fundo-hover: linear-gradient(180deg, #ffffff 0%, #efedf6 100%);
+  --vidro-fino-borda: #dcd8e8;
+  --vidro-fino-sombra: inset 0 1px 0 #ffffff, 0 6px 16px -12px rgba(20, 16, 40, 0.3);
+  --vidro-fundo: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.75) 100%);
+  --vidro-borda: #e2dfec;
+  --vidro-sombra: inset 0 1px 0 #ffffff, 0 20px 50px -30px rgba(40, 20, 90, 0.35);
+  --palco:
+    radial-gradient(560px 360px at 14% 0%, rgba(188, 242, 63, 0.18) 0%, rgba(188, 242, 63, 0) 70%),
+    radial-gradient(680px 480px at 90% 12%, rgba(110, 58, 232, 0.12) 0%, rgba(110, 58, 232, 0) 72%);
 
-  --elev-1: 0 4px 14px -6px rgb(16 18 22 / 0.14), 0 1px 2px rgb(16 18 22 / 0.08);
-  --elev-2: 0 18px 44px -18px rgb(16 18 22 / 0.2), 0 2px 6px rgb(16 18 22 / 0.1);
-  --elev-3: 0 12px 28px -12px rgb(16 18 22 / 0.16);
+  --elev-1: 0 4px 14px -8px rgba(20, 16, 40, 0.18);
+  --elev-2: 0 18px 44px -18px rgba(20, 16, 40, 0.25);
+  --elev-3: 0 12px 28px -12px rgba(20, 16, 40, 0.2);
 }
 
 @theme inline {
-  /* cor — os aliases em uso por todo o sistema */
   --color-fundo: var(--fundo);
   --color-elevado: var(--fundo-elevado);
   --color-afundado: var(--fundo-afundado);
@@ -231,80 +274,86 @@
   --color-linha: var(--linha);
   --color-linha-forte: var(--linha-forte);
 
+  --color-tinta-forte: var(--tinta-forte);
   --color-tinta: var(--tinta);
   --color-tinta2: var(--tinta-secundaria);
   --color-tinta3: var(--tinta-terciaria);
+  --color-tinta4: var(--tinta-apagada);
 
   --color-acento: var(--acento);
   --color-acento-suave: var(--acento-suave);
   --color-acento-borda: var(--acento-borda);
   --color-sobre-acento: var(--sobre-acento);
 
+  --color-violeta: var(--violeta);
+  --color-violeta-suave: var(--violeta-suave);
+  --color-violeta-borda: var(--violeta-borda);
+  --color-previsto: var(--valor-previsto);
+  --color-apurado: var(--valor-apurado);
+
   --color-atencao: var(--atencao);
   --color-atencao-suave: var(--atencao-suave);
+  --color-atencao-borda: var(--atencao-borda);
   --color-critico: var(--critico);
+  --color-critico-forte: var(--critico-forte);
   --color-critico-suave: var(--critico-suave);
+  --color-critico-borda: var(--critico-borda);
   --color-pronto: var(--pronto);
+  --color-pronto-suave: var(--pronto-suave);
   --color-serie-orcado: var(--serie-orcado);
   --color-serie-realizado: var(--serie-realizado);
-  --color-pronto-suave: var(--pronto-suave);
 
   --color-aviso: var(--aviso);
   --color-negativo: var(--negativo);
   --color-negativo-suave: var(--negativo-suave);
   --color-foco: var(--foco);
 
-  /* raio */
   --radius-base: var(--raio);
   --radius-pequeno: var(--raio-pequeno);
+  --radius-medio: var(--raio-medio);
   --radius-grande: var(--raio-grande);
 
-  /* --- largura da rota ---------------------------------------------------
-     Era `max-w-rota` repetido em seis telas. Virou token por dois motivos:
-     o número mora num lugar só, e em rem ele ACOMPANHA o multiplicador da raiz
-     (110%). Em px, o conteúdo cresceria 10% dentro de uma calha parada e caberia
-     menos coisa — o oposto do pedido. 93.75rem = 1500px no padrão, 1650 a 110%. */
-  --container-rota: 93.75rem;
+  /* Largura máxima da rota. A barra lateral tem 264px fixos (grade do design)
+     e o conteúdo nunca fica abaixo de 1024px no desktop. */
+  --container-rota: 90rem;
 
-  /* elevação */
   --shadow-elev1: var(--elev-1);
   --shadow-elev2: var(--elev-2);
   --shadow-elev3: var(--elev-3);
 
-  /* --- escala tipográfica ------------------------------------------------
-     Redefinir a escala do Tailwind é o que mata os 195 valores arbitrários:
-     `text-sm` passa a significar 14px em todo o sistema, em vez de cada
-     componente escrever text-[13px] de novo (eram 65 ocorrências).
+  /* --- escala tipográfica -------------------------------------------------
+     Os tamanhos do design, em rem sobre 16px (a raiz voltou para 100%: o
+     design já foi desenhado no tamanho de leitura certo, e o 110% antigo
+     inflaria tudo além dele).
 
-     A escala subiu um degrau depois do primeiro teste em tela de verdade: a
-     anterior (base 13px) era legível de perto, mas num monitor grande a 100%
-     de zoom a interface inteira parecia recuada. Densidade não é o mesmo que
-     letra pequena. */
-  --text-2xs: 0.75rem; /* 12 — chip, tecla, rótulo estrutural */
-  --text-2xs--line-height: 1.0625rem;
-  --text-xs: 0.8125rem; /* 13 — meta, apoio */
+     Display (Syne) só em marca e título — nunca abaixo de 18px. O resto é
+     Archivo, com algarismos tabulares em toda coluna de valor. */
+  --text-2xs: 0.6875rem; /* 11 — rótulo estrutural, cabeçalho de coluna, chip */
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.78125rem; /* 12,5 — apoio, meta */
   --text-xs--line-height: 1.125rem;
-  --text-sm: 0.875rem; /* 14 — corpo da interface (base) */
+  --text-sm: 0.875rem; /* 14 — corpo da interface */
   --text-sm--line-height: 1.25rem;
-  --text-base: 0.9375rem; /* 15 — corpo confortável */
+  --text-base: 0.90625rem; /* 14,5 — nome em lista, item de navegação */
   --text-base--line-height: 1.375rem;
-  --text-md: 1rem; /* 16 — número de apoio */
-  --text-md--line-height: 1.5rem;
-  --text-lg: 1.1875rem; /* 19 — título de página */
-  --text-lg--line-height: 1.625rem;
-  --text-xl: 1.375rem; /* 22 — número secundário */
+  --text-md: 0.9375rem; /* 15 — valor em tabela */
+  --text-md--line-height: 1.375rem;
+  --text-lg: 1.1875rem; /* 19 — seção */
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.375rem; /* 22 — número de card */
   --text-xl--line-height: 1.75rem;
-  --text-2xl: 1.75rem; /* 28 */
+  --text-2xl: 1.75rem; /* 28 — título de página, número de indicador */
   --text-2xl--line-height: 2rem;
-  --text-3xl: 2.5rem; /* 40 — a cifra dominante */
-  --text-3xl--line-height: 2.625rem;
+  --text-3xl: 3.25rem; /* 52 — número herói */
+  --text-3xl--line-height: 3.25rem;
+  --text-4xl: 4.5rem; /* 72 — o número do simulador de equilíbrio */
+  --text-4xl--line-height: 4.5rem;
 
-  /* tipografia */
   --font-sans:
     var(--fonte-ui), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: var(--fonte-display), var(--fonte-ui), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
 
-  /* movimento */
   --ease-padrao: var(--ease);
   --ease-fora: var(--ease-saida);
 }
@@ -316,31 +365,6 @@
 
   html {
     background: var(--fundo);
-    /*
-     * A interface inteira 10% maior — o equivalente a abrir o sistema com zoom
-     * de 110%, sem precisar que o usuário faça isso em toda máquina.
-     *
-     * Fica AQUI, e não nos tokens de tamanho, porque toda a escala do projeto é
-     * rem: os `--text-*`, o espaçamento do Tailwind (`--spacing`, do qual saem
-     * `p-3`, `gap-2`, `size-4`) e as alturas de linha. Um multiplicador na raiz
-     * move os três de uma vez e mantém as proporções exatas. Reafinar token por
-     * token moveria só a tipografia e a tela ficaria apertada.
-     *
-     * Porcentagem, e não `17.6px`: 110% é relativo ao padrão DO NAVEGADOR, então
-     * quem aumentou a fonte por necessidade continua com o aumento — multiplicado,
-     * não substituído. Px fixo apagaria essa preferência.
-     *
-     * O que NÃO se move junto, de propósito:
-     * - Os breakpoints. `rem` em media query resolve contra o tamanho INICIAL da
-     *   fonte (16px), ignorando este override — regra do CSS, não acidente. Por
-     *   isso `md` continua em 768px e o `useEhCompacto()` (que compara px em JS)
-     *   continua sincronizado com o CSS. Fosse diferente, haveria uma faixa de
-     *   viewport onde o CSS diria celular e o JS diria desktop.
-     * - Raio, espessura de borda e o alvo de toque de 44px: são constantes
-     *   físicas ou da linguagem visual, não texto. Raio de 6,6px não existe.
-     */
-    font-size: 110%;
-    /* Evita o pulo de layout quando uma lista longa some por causa de filtro. */
     scrollbar-gutter: stable;
   }
 
@@ -354,7 +378,6 @@
     text-rendering: optimizeLegibility;
   }
 
-  /* Foco visível de verdade: requisito de acessibilidade da seção 9. */
   :focus-visible {
     outline: 2px solid var(--foco);
     outline-offset: 1px;
@@ -363,15 +386,14 @@
 
   ::selection {
     background: var(--acento-suave);
-    color: var(--tinta);
+    color: var(--tinta-forte);
   }
 
-  /* Não somos landing page: título é peso e tamanho, não caixa alta. */
   h1,
   h2,
   h3 {
     font-weight: 600;
-    letter-spacing: -0.011em;
+    letter-spacing: -0.01em;
   }
 
   input,
@@ -382,15 +404,12 @@
     color: inherit;
   }
 
-  /* O seletor nativo de data fica invisível no tema escuro sem isto. */
   :root:not([data-tema='claro']) input[type='date']::-webkit-calendar-picker-indicator,
   :root:not([data-tema='claro']) input[type='datetime-local']::-webkit-calendar-picker-indicator {
     filter: invert(0.8);
     cursor: pointer;
   }
 
-  /* Barra de rolagem discreta: numa ferramenta densa ela aparece o tempo
-     todo, e a padrão do sistema rouba atenção da coluna de números. */
   :root:not([data-tema='claro']) * {
     scrollbar-color: var(--linha-forte) transparent;
     scrollbar-width: thin;
@@ -402,183 +421,239 @@
   .num {
     font-variant-numeric: tabular-nums;
     font-feature-settings: 'tnum' 1, 'lnum' 1;
-    letter-spacing: -0.01em;
   }
 
-  /* A cifra dominante da tela. Archivo com largura estendida e peso alto lê
-     como leitura de instrumento, não como número de banner. */
+  /* Número de indicador e número herói: Archivo 600, tabular, apertado. */
   .cifra {
     font-variant-numeric: tabular-nums;
-    font-stretch: 112%;
     font-weight: 600;
-    letter-spacing: -0.022em;
+    letter-spacing: -0.025em;
+    line-height: 1;
   }
 
-  /* Valor negativo salta sem gritar. */
+  /* Voz do produto: Syne. Marca, título de página e frase de abertura. */
+  .display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  /* Rótulo estrutural: caixa alta pequena e aberta. Cabeçalho de coluna,
+     grupo da lateral, rótulo de métrica em card. Nunca sobre conteúdo. */
+  .rotulo {
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--tinta-terciaria);
+  }
+
   .valor-negativo {
     color: var(--critico);
   }
 
-  /*
-     Valor POSITIVO onde ele significa lucro.
-
-     Isto revisa a regra 2 da seção 8, que dizia "cifra de dinheiro nunca é
-     verde". O motivo da regra era real: se todo número positivo brilha, o
-     vermelho da margem negativa deixa de saltar. Mas o dono do produto pediu a
-     convenção contábil, e ela é universal — verde é lucro, vermelho é prejuízo.
-
-     O que preserva o motivo original da regra é o LIMITE, e ele é estreito:
-     verde só em RESULTADO e MARGEM, que são conclusões. Receita, custo, previsto
-     e pago continuam neutros. Numa linha com sete cifras, uma fica verde — o
-     olho ainda encontra o vermelho.
-
-     Usa --pronto, o verde de "liquidado", e NÃO o acento. São coisas
-     diferentes: o acento significa AÇÃO e estado ativo (botão, item de nav, anel
-     de foco) e fica abaixo de 10% da tela por construção. Pintar dinheiro com o
-     acento faria número parecer clicável e gastaria esse orçamento. --pronto é
-     verde-azulado, distinto do verde-amarelado do acento até para quem não os vê
-     lado a lado. */
+  /* Valor apurado (lima) e valor ainda previsto (violeta). Ver regra 2. */
   .valor-positivo {
-    color: var(--pronto);
+    color: var(--valor-apurado);
   }
 
-  /* Grade de custo e receita: linha densa, separada por 1px.
-     A "zebra" aqui é MUITO sutil (3% de luminância) e existe por um motivo
-     medido: numa linha de nove colunas, o olho perde a horizontal no meio do
-     caminho e lê o valor da linha de baixo. Listra forte resolveria isso e
-     criaria outro problema — textura competindo com o número, que é o que a
-     tela existe para mostrar. 3% é o suficiente para o olho seguir a linha e
-     pouco para virar padrão visual. */
+  .valor-previsto {
+    color: var(--valor-previsto);
+  }
+
+  /* --- materiais -------------------------------------------------------- */
+
+  .solido {
+    background: var(--fundo-elevado);
+    border: 1px solid var(--linha);
+  }
+
+  .vidro-fino {
+    background: var(--vidro-fino-fundo);
+    border: 1px solid var(--vidro-fino-borda);
+    box-shadow: var(--vidro-fino-sombra);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+  }
+
+  .vidro {
+    background: var(--vidro-fundo);
+    border: 1px solid var(--vidro-borda);
+    box-shadow: var(--vidro-sombra);
+    backdrop-filter: blur(28px) saturate(170%);
+    -webkit-backdrop-filter: blur(28px) saturate(170%);
+  }
+
+  /* Gel lima: a ação principal. Uma por tela, sempre. */
+  .gel-lima {
+    background: linear-gradient(180deg, #ddff7a 0%, #bcf23f 55%, #a8df2c 100%);
+    color: #07060b;
+    border: 1px solid rgba(7, 6, 11, 0.14);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.7),
+      inset 0 -3px 8px -2px rgba(80, 112, 8, 0.45),
+      0 12px 28px -12px rgba(188, 242, 63, 0.7);
+  }
+
+  .gel-lima:hover {
+    background: linear-gradient(180deg, #e8ff9c 0%, #ccfa58 55%, #b4e838 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.8),
+      inset 0 -3px 8px -2px rgba(80, 112, 8, 0.4),
+      0 14px 34px -10px rgba(188, 242, 63, 0.85);
+  }
+
+  .gel-lima:active {
+    background: linear-gradient(180deg, #a8df2c 0%, #b4e838 100%);
+    box-shadow:
+      inset 0 2px 6px rgba(60, 86, 4, 0.5),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.35);
+  }
+
+  /* Segmento ativo do controle segmentado: um degrau de vidro mais claro. */
+  .segmento-ativo {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+      0 4px 12px -4px rgba(0, 0, 0, 0.6);
+  }
+
+  [data-tema='claro'] .segmento-ativo {
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(20, 16, 40, 0.18);
+  }
+
+  /* Barra de progresso: trilho em poço e preenchimento em gel. */
+  .trilho {
+    background: rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+
+  .preenchimento-lima {
+    background: linear-gradient(180deg, #ddff7a 0%, #bcf23f 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 0 14px rgba(188, 242, 63, 0.45);
+  }
+
+  .preenchimento-violeta {
+    background: linear-gradient(180deg, #8b5cff 0%, #6e3ae8 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 0 14px rgba(110, 58, 232, 0.55);
+  }
+
+  /* Barras do gráfico. Mês corrente em gel; série apurada e orçada. */
+  .barra-gel-lima {
+    background: linear-gradient(180deg, #ddff7a 0%, #bcf23f 60%, #a8df2c 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 8px 22px -8px rgba(188, 242, 63, 0.75);
+  }
+
+  .barra-serie-apurado {
+    background: linear-gradient(180deg, #d2fb63 0%, #7ba617 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+
+  .barra-serie-orcado {
+    background: linear-gradient(180deg, #a98bff 0%, #4e24ae 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+
+  /* Luz de palco: fundo da área de conteúdo. */
+  .palco {
+    background: var(--palco), var(--fundo);
+    background-repeat: no-repeat;
+  }
+
+  /* --- grade de custo e receita ----------------------------------------- */
   .grade-densa {
     border-collapse: separate;
     border-spacing: 0;
-    /*
-       ## `fixed`, e é o que torna a grade parecida com planilha
-
-       Com `table-layout: auto` (o padrão) e a tabela em `w-full`, o navegador
-       distribui a largura sobrando entre TODAS as colunas, proporcionalmente.
-       Numa tela larga isso empurra "2.500,00" para longe de "Valor fixo" e o
-       olho tem que atravessar vão vazio entre dois dados da mesma linha — o
-       oposto de uma planilha, onde a coluna abraça o conteúdo. Foi exatamente
-       a reclamação do dono do produto: "menos ótimo que usar um Excel".
-
-       Com `fixed`, cada coluna fica com a largura declarada no `<th>`, ponto. A
-       sobra vai para a ÚNICA coluna sem largura declarada — a de ações, no fim,
-       que é onde espaço vazio não custa nada. Os dados ficam agrupados à
-       esquerda, perto uns dos outros.
-
-       Duas consequências de que é preciso lembrar ao mexer nas colunas:
-
-       1. Largura declarada é lei. Conteúdo maior que a coluna é cortado, não
-          alarga a coluna. Por isso as larguras foram medidas contra o texto
-          real do seed (o fornecedor "Estrutura Norte Locações" é o que define a
-          coluna Pessoa), e não escolhidas no olho.
-       2. Exatamente UMA coluna pode ficar sem largura. Duas dividiriam a sobra
-          entre si e o vão vazio voltaria pelo meio da tabela.
-    */
+    /* `fixed`: cada coluna fica com a largura declarada e a sobra vai para a
+       única coluna sem largura. Ver CLAUDE.md, "Densidade". */
     table-layout: fixed;
   }
 
-  .grade-densa tbody tr:nth-child(even) {
-    background: color-mix(in oklab, var(--tinta) 3%, transparent);
-  }
-
-  /* As colunas de dinheiro ganham um leve poço. É o que separa "dado que se
-     lê" de "dado que se compara": o olho encontra a coluna de valor sem
-     precisar contar cabeçalhos. Mais forte que a zebra de propósito — a
-     coluna é a informação, a linha é só o caminho até ela. */
   .grade-densa .coluna-valor {
-    background: color-mix(in oklab, var(--tinta) 4%, transparent);
-  }
-
-  .grade-densa tbody tr:hover {
-    background: var(--fundo-realce);
-  }
-
-  /* O hover vence a zebra e o poço: uma linha destacada tem que ser
-     inequívoca, senão a linha par destacada parece a linha ímpar normal. */
-  .grade-densa tbody tr:hover .coluna-valor {
     background: transparent;
   }
 
-  /* Também em `:where()`, e isso é obrigatório e não estilo.
+  .grade-densa tbody tr:hover {
+    background: rgba(255, 255, 255, 0.025);
+  }
 
-     Com o cabeçalho em `:where()` (0,0,0) e esta regra no seletor direto
-     (0,1,1), o `padding: 0` daqui vencia o padding do cabeçalho e os rótulos
-     colavam na borda da célula. Zerando as duas, quem decide é a ORDEM: esta
-     vem antes e vale como base, a do cabeçalho vem depois e a sobrepõe. Os
-     utilitários do Tailwind continuam vencendo as duas.
-
-     O `padding: 0` é de propósito: nas células o espaçamento vem do campo de
-     dentro, senão haveria padding duplo e a área clicável ficaria menor que a
-     célula. */
   :where(.grade-densa th, .grade-densa td) {
     border-bottom: 1px solid var(--linha-sutil);
     padding: 0;
   }
 
-  /* Cabeçalho de coluna: caixa alta curta e espacejada. É o rótulo estrutural
-     da seção 8 do CLAUDE.md — diz onde cada valor começa e some da leitura. Em
-     caixa de frase ele competiria com o conteúdo da primeira linha. */
-  /*
-     ## Por que `:where()`, e não o seletor direto
-
-     Estas regras estão em `@layer utilities`, a MESMA camada dos utilitários do
-     Tailwind. Camada igual significa que quem decide é a especificidade — e
-     `.grade-densa thead th` (0,1,2) atropelava `.text-right` (0,1,0). Resultado:
-     o cabeçalho de ORÇADO e REALIZADO ficava à esquerda enquanto os valores
-     ficavam à direita, e a coluna parecia desalinhada porque estava.
-
-     `:where()` zera a especificidade do seletor inteiro, então isto passa a ser
-     PADRÃO em vez de imposição: vale enquanto nenhum utilitário disser outra
-     coisa, e `text-right` numa coluna de dinheiro volta a funcionar.
-
-     Ao acrescentar propriedade aqui, lembre que ela é sobrescrevível por classe
-     — que é justamente o que se quer de um padrão de tabela. */
   :where(.grade-densa thead th) {
     position: sticky;
     top: 0;
     z-index: 2;
     background: var(--fundo-afundado);
     color: var(--tinta-terciaria);
-    font-weight: 500;
+    font-weight: 600;
     font-size: var(--text-2xs);
-    letter-spacing: 0.11em;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     text-align: left;
-    /* Em rem, e não 8px/10px: o horizontal precisa casar exatamente com o
-       `px-2.5` das células (0.625rem), senão o cabeçalho alinha à direita num
-       ponto e o valor noutro — desalinhamento que o olho pega numa coluna de
-       números. E acompanha os 110% da raiz. */
-    padding: 0.5rem 0.625rem;
+    padding: 0.8125rem 0.625rem;
     white-space: nowrap;
     border-bottom-color: var(--linha);
   }
 
-  /* Tabela de LEITURA (eventos, agenda, comparativo) — não editável.
-     Mesma ideia da grade densa, com listra um pouco mais presente: aqui as
-     linhas são mais altas e mais espaçadas, então 3% sumiria. Ainda assim
-     discreta: o objetivo é guiar a horizontal, não desenhar um padrão. */
-  .linhas-alternadas tbody tr:nth-child(even) {
-    background: color-mix(in oklab, var(--tinta) 3.5%, transparent);
+  /* Tabela de leitura (eventos, agenda, comparativo): cabeçalho em poço,
+     linha de 70px, divisor quase invisível e hover discreto. */
+  .tabela-leitura {
+    border-collapse: separate;
+    border-spacing: 0;
   }
 
-  /* Coluna de dinheiro com poço, para o olho achar o valor sem contar colunas. */
+  :where(.tabela-leitura thead th) {
+    background: var(--fundo-afundado);
+    color: var(--tinta-terciaria);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-align: left;
+    white-space: nowrap;
+    padding: 0.8125rem 1rem;
+    border-top: 1px solid var(--linha);
+    border-bottom: 1px solid var(--linha);
+  }
+
+  :where(.tabela-leitura tbody td) {
+    border-bottom: 1px solid var(--linha-sutil);
+    padding: 0.875rem 1rem;
+  }
+
+  .tabela-leitura tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .tabela-leitura tbody tr:hover {
+    background: rgba(255, 255, 255, 0.025);
+  }
+
+  /* A coluna de resultado ganha um véu da própria cor: lima quando apurado,
+     violeta quando orçado, rosa quando negativo. */
   .coluna-valor {
-    background: color-mix(in oklab, var(--tinta) 4%, transparent);
+    background: rgba(255, 255, 255, 0.025);
+  }
+  .veu-apurado {
+    background: rgba(188, 242, 63, 0.045);
+  }
+  .veu-previsto {
+    background: rgba(169, 139, 255, 0.06);
+  }
+  .veu-negativo {
+    background: rgba(255, 77, 109, 0.06);
   }
 
-  /* Régua do item ativo na navegação. Desliza porque o usuário causou a
-     mudança — movimento que responde a ação é bem-vindo; movimento
-     automático de entrada não é. */
   .marcador-ativo {
     transition:
       transform var(--dur-2) var(--ease),
       opacity var(--dur-2) var(--ease);
   }
 
-  /* Mostrar que a linha acabou de ser salva. É o único movimento automático
-     da interface, e dura menos que a atenção do usuário. */
   .destacar-alteracao {
     animation: pulso-realce 900ms ease-out;
   }
@@ -592,8 +667,6 @@
     }
   }
 
-  /* Entrada de camada flutuante (menu, popover, diálogo, aviso).
-     Só opacity e transform: nunca dispara layout. */
   @keyframes surgir {
     from {
       opacity: 0;
@@ -620,11 +693,6 @@
     animation: esvair var(--dur-1) var(--ease-saida);
   }
 
-  /* Preenchimento das barras de orçado x realizado. Anima transform (escala),
-     nunca width: roda no compositor, sem recalcular layout.
-     Sem : com movimento reduzido, a regra global colapsa a
-     duração e o estado FINAL continua correto. Se a animação simplesmente não
-     fosse aplicada, a barra ficaria cheia — o oposto do dado. */
   @keyframes preencher {
     from {
       transform: scaleX(0);
@@ -634,8 +702,6 @@
     }
   }
 
-  /* Crescimento das barras do gráfico de meses. Escala no eixo Y a partir da
-     linha de base, então o zero nunca se move. */
   @keyframes crescer {
     from {
       transform: scaleY(0);
@@ -660,22 +726,8 @@
 }
 
 @layer utilities {
-  /**
-   * Amplia a área de toque SEM mexer no desenho.
-   *
-   * Numa ferramenta densa, o botão de excluir de uma linha de lista mede
-   * 21x20px — acertar isso com o polegar é sorte, e errar apaga a linha errada.
-   * Aumentar o botão resolveria o toque e destruiria a densidade, que é o que
-   * torna a grade útil no desktop.
-   *
-   * A saída é um pseudo-elemento invisível que estende a região clicável para
-   * 44px (o mínimo recomendado pela WCAG 2.5.5) sem ocupar espaço no layout. O
-   * botão continua com o tamanho que tem; só o alvo cresce.
-   *
-   * `position: relative` vem junto porque o pseudo-elemento é absoluto — sem
-   * isso ele se ancoraria no primeiro ancestral posicionado, que pode ser a
-   * linha inteira.
-   */
+  /* Amplia a área de toque para 44px sem mexer no desenho. Desliga em
+     ponteiro fino, onde capturaria o clique da célula vizinha. */
   .alvo-de-toque {
     position: relative;
   }
@@ -692,8 +744,6 @@
     height: 100%;
   }
 
-  /* No desktop o ponteiro é preciso e o alvo estendido só atrapalharia,
-     capturando cliques destinados à célula vizinha. */
   @media (hover: hover) and (pointer: fine) {
     .alvo-de-toque::after {
       content: none;

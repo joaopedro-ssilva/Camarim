@@ -6,7 +6,16 @@
  * `ativo` tira da lista de seleção sem quebrar o histórico. A exceção é a
  * exclusão por LGPD, tratada em `modules/pessoas/service`.
  */
-import { boolean, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import {
+  boolean,
+  index,
+  integer,
+  numeric,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core'
 import { bigint } from 'drizzle-orm/pg-core'
 import {
   colunaOrganizacao,
@@ -80,6 +89,11 @@ export const categoria = pgTable(
      * Sem efeito em categoria de custo.
      */
     ehBilheteria: boolean('eh_bilheteria').notNull().default(false),
+    /**
+     * Onde a categoria de custo aparece: 'evento', 'fixo' (custo mensal) ou
+     * 'ambos'. Validado por CHECK em constraints.sql. Sem efeito em receita.
+     */
+    uso: text('uso').notNull().default('evento'),
     ordem: integer('ordem').notNull().default(0),
     ativo: boolean('ativo').notNull().default(true),
     ...colunasTempo(),
@@ -129,12 +143,30 @@ export const local = pgTable(
   (t) => [uniqueIndex('local_org_nome_idx').on(t.organizacaoId, t.nome)],
 )
 
+/**
+ * Canal: de onde vem o pagante (venda) ou onde a festa é divulgada.
+ *
+ * A tabela nasceu como "canal de post" do cronograma (fase 9) e o nome ficou,
+ * porque renomear tabela é migration sem ganho. O design system ampliou o
+ * papel: canal de VENDA (ingresso online, bilheteria na porta, lista de
+ * promoter) cobra uma taxa sobre o que vende e recebe as receitas pela coluna
+ * `receita_evento.canal_id`; canal de DIVULGAÇÃO (Instagram) segue servindo ao
+ * cronograma e não recebe pagante.
+ */
 export const canalPost = pgTable(
   'canal_post',
   {
     id: uuid('id').primaryKey().defaultRandom(),
     organizacaoId: colunaOrganizacao(),
     nome: text('nome').notNull(),
+    /** 'venda' | 'divulgacao'. CHECK em constraints.sql. */
+    tipo: text('tipo').notNull().default('divulgacao'),
+    /**
+     * Taxa ou comissão sobre o que o canal vende. numeric(5,2): '8.00' é 8%.
+     * Estrutura pronta; ainda não entra no resultado do evento (ver
+     * DESAFIOS.md 1.37).
+     */
+    percentualTaxa: numeric('percentual_taxa', { precision: 5, scale: 2 }).notNull().default('0'),
     /*
      * O contato do canal: o @ do perfil ou o número que atende.
      *

@@ -52,7 +52,7 @@ export function AceitarConvite({
 
   const cabecalho = (
     <>
-      <h1 className="text-base font-semibold text-tinta">Convite para {organizacao}</h1>
+      <h1 className="display text-2xl font-bold text-tinta-forte">Convite para {organizacao}</h1>
       <p className="text-sm leading-relaxed text-tinta3">
         O convite é para <strong className="text-tinta2">{email}</strong>, como{' '}
         <strong className="text-tinta2">{papel.toLocaleLowerCase('pt-BR')}</strong>.

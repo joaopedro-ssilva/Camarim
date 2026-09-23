@@ -1,32 +1,62 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { CabecalhoDePagina } from '@/components/layout/cabecalho'
-import { Etiqueta, Painel, Vazio } from '@/components/ui/basicos'
+import { useState, type ReactNode } from 'react'
+import { CabecalhoDePagina, Rota } from '@/components/layout/cabecalho'
+import { Barra, Etiqueta, Valor, Vazio, Vidro } from '@/components/ui/basicos'
 import { Botao } from '@/components/ui/botao'
-import { Entrada } from '@/components/ui/campo'
+import { Campo, Entrada, EntradaValor, LinhaDeCampos } from '@/components/ui/campo'
+import {
+  IconeIngresso,
+  IconeLista,
+  IconeMais,
+  IconeMegafone,
+  IconePorta,
+} from '@/components/ui/icones'
+import { IconeReticencias, Menu } from '@/components/ui/menu'
+import { Modal } from '@/components/ui/modal'
+import { ControleSegmentado } from '@/components/ui/segmentado'
 import { useAvisos } from '@/components/ui/avisos'
 import { atualizar, buscar, criar, mensagemDoErro, remover, substituir } from '@/lib/http'
+import { formatarBRL, formatarPercentual, razaoEmBps } from '@/lib/money'
 import { chaves } from '@/lib/query'
 import { cn, plural } from '@/lib/ui'
+import { ROTULO_TIPO_CANAL, type TipoCanal } from '@/modules/canais/schema'
 import type { CanalVisivel } from '@/modules/canais/types'
 
+/** O resumo do mês que a página calcula com os services donos de cada dado. */
+export interface ResumoDosCanais {
+  nomeDoMes: string
+  pagantes: number
+  eventosApurados: number
+  bilheteriaCentavos: number
+  ticketMedioCentavos: number
+  taxasCentavos: number
+  /** Σ do recebido por algum canal de venda no mês. Base da participação. */
+  vendidoPorCanalCentavos: number
+  porCanal: Record<string, { recebidoCentavos: number; lancamentos: number }>
+}
+
 /**
- * Canais de post. Cadastro livre: o usuário escreve "Stories", "Close Friends",
- * "lista do WhatsApp". Não há enum fechado nem integração com rede social — o
- * cronograma é calendário de planejamento e não publica nada (seção 1).
+ * Canais (design system, tela Canais): de onde vem cada pagante e quanto cada
+ * canal custa.
+ *
+ * Dois tipos: VENDA (ingresso online, porta, lista de promoter) traz receita e
+ * pode cobrar taxa; DIVULGAÇÃO (Instagram) serve ao cronograma da campanha e
+ * não vende. A receita chega ao canal pela venda externa, que escolhe o canal.
  */
 export function ListaDeCanais({
   inicial,
+  resumo,
   podeEditar,
 }: {
   inicial: CanalVisivel[]
+  resumo: ResumoDosCanais
   podeEditar: boolean
 }) {
   const clienteDeQuery = useQueryClient()
   const avisos = useAvisos()
-  const [novo, setNovo] = useState('')
+  const [editando, setEditando] = useState<CanalVisivel | 'novo' | null>(null)
   const [arrastando, setArrastando] = useState<number | null>(null)
 
   const { data: canais = inicial } = useQuery({
@@ -39,27 +69,11 @@ export function ListaDeCanais({
     clienteDeQuery.invalidateQueries({ queryKey: chaves.canais() })
   }
 
-  const adicionar = useMutation({
-    mutationFn: (nome: string) => criar<CanalVisivel>('/api/canais', { nome }),
-    onSuccess: () => {
-      setNovo('')
-      invalidar()
-    },
-    onError: (erro) => avisos.falhou('não consegui criar', mensagemDoErro(erro)),
-  })
-
-  /**
-   * Uma mutação para os três campos, não três mutações.
-   *
-   * Nome, @ e telefone são campos da MESMA linha e o PATCH aceita qualquer
-   * subconjunto (`atualizarCanal` é todo opcional). Uma mutação por campo
-   * triplicaria o tratamento de erro e o invalidate sem nenhum ganho.
-   */
-  const editar = useMutation({
-    mutationFn: ({ id, mudanca }: { id: string; mudanca: Partial<CanalVisivel> }) =>
-      atualizar<CanalVisivel>(`/api/canais/${id}`, mudanca),
+  const alternarAtivo = useMutation({
+    mutationFn: (canal: CanalVisivel) =>
+      atualizar<CanalVisivel>(`/api/canais/${canal.id}`, { ativo: !canal.ativo }),
     onSuccess: invalidar,
-    onError: (erro) => avisos.falhou('não consegui salvar', mensagemDoErro(erro)),
+    onError: (erro) => avisos.falhou('Não consegui salvar', mensagemDoErro(erro)),
   })
 
   const excluir = useMutation({
@@ -70,19 +84,19 @@ export function ListaDeCanais({
       if (resultado.desativado) {
         avisos.avisar({
           tipo: 'neutro',
-          titulo: 'canal desativado',
-          detalhe: 'há posts planejados nele, então saiu da lista mas o histórico continua.',
+          titulo: 'Canal desativado',
+          detalhe: 'Há posts ou receitas nele, então saiu da lista mas o histórico continua.',
         })
       }
     },
-    onError: (erro) => avisos.falhou('não consegui excluir', mensagemDoErro(erro)),
+    onError: (erro) => avisos.falhou('Não consegui excluir', mensagemDoErro(erro)),
   })
 
   const reordenar = useMutation({
     mutationFn: (ids: string[]) => substituir('/api/canais/ordem', { ids }),
     onError: (erro) => {
       invalidar()
-      avisos.falhou('não consegui reordenar', mensagemDoErro(erro))
+      avisos.falhou('Não consegui reordenar', mensagemDoErro(erro))
     },
   })
 
@@ -91,216 +105,400 @@ export function ListaDeCanais({
     const reordenados = [...canais]
     const [movido] = reordenados.splice(arrastando, 1)
     if (movido) reordenados.splice(destino, 0, movido)
+    clienteDeQuery.setQueryData(chaves.canais(), reordenados)
     reordenar.mutate(reordenados.map((canal) => canal.id))
     setArrastando(null)
   }
 
+  const deVenda = canais.filter(
+    (canal) => canal.tipo === 'venda' && (resumo.porCanal[canal.id]?.recebidoCentavos ?? 0) > 0,
+  )
+
   return (
-    <>
+    <Rota className="sm:pt-6">
       <CabecalhoDePagina
-        titulo="Canais de post"
-        apoio="Onde a divulgação acontece; usados no cronograma da campanha"
+        titulo="Canais"
+        apoio={`${plural(canais.length, 'canal', 'canais')} · de onde vem cada pagante`}
+        acoes={
+          podeEditar ? (
+            <Botao variante="primario" onClick={() => setEditando('novo')}>
+              <IconeMais className="size-4" />
+              Novo canal
+            </Botao>
+          ) : null
+        }
       />
 
-      <div className="px-3 py-4 sm:px-4">
-        <Painel
-          className="max-w-xl"
-          titulo="Canais"
-          acao={
-            <span className="text-xs text-tinta3">
-              {plural(canais.length, 'canal', 'canais')}
+      <Vidro className="flex flex-col gap-5 px-7 py-6">
+        <dl className="grid gap-6 md:grid-cols-3 md:gap-0 md:divide-x md:divide-white/[0.08]">
+          <Metrica rotulo={`Pagantes em ${resumo.nomeDoMes}`}>
+            <span className="cifra text-2xl text-tinta-forte">
+              {resumo.pagantes.toLocaleString('pt-BR')}
             </span>
-          }
-        >
-          {canais.length === 0 ? (
-            <Vazio
-              titulo="Nenhum canal"
-              descricao="Instagram, Stories, TikTok e WhatsApp costumam bastar para começar."
+            <span className="text-xs text-tinta2">
+              em {plural(resumo.eventosApurados, 'evento apurado', 'eventos apurados')}
+            </span>
+          </Metrica>
+          <Metrica rotulo="Ingressos vendidos">
+            <Valor centavos={resumo.bilheteriaCentavos} lucro className="cifra text-2xl" />
+            <span className="text-xs text-tinta2">
+              ticket médio {resumo.ticketMedioCentavos > 0 ? formatarBRL(resumo.ticketMedioCentavos) : '—'}
+            </span>
+          </Metrica>
+          <Metrica rotulo="Taxas e comissões">
+            <Valor
+              centavos={-resumo.taxasCentavos}
+              className={cn('cifra text-2xl', resumo.taxasCentavos === 0 && 'text-tinta-forte')}
             />
-          ) : (
-            <ul>
-              {canais.map((canal, indice) => (
-                <li
+            <span className="text-xs text-tinta2">
+              {resumo.vendidoPorCanalCentavos > 0
+                ? `${formatarPercentual(razaoEmBps(resumo.taxasCentavos, resumo.vendidoPorCanalCentavos), 1)} do que foi vendido`
+                : 'nada vendido por canal no mês'}
+            </span>
+          </Metrica>
+        </dl>
+
+        {deVenda.length > 0 ? (
+          <div className="flex flex-col gap-2.5">
+            <span className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full">
+              {deVenda.map((canal, indice) => (
+                <span
                   key={canal.id}
-                  draggable={podeEditar}
-                  onDragStart={() => setArrastando(indice)}
-                  onDragOver={(evento) => evento.preventDefault()}
-                  onDrop={() => soltarEm(indice)}
-                  className={cn(
-                    'group flex items-center gap-2 border-b border-linha px-2 py-1',
-                    arrastando === indice && 'opacity-40',
-                  )}
-                >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'select-none text-tinta3',
-                      podeEditar ? 'cursor-grab active:cursor-grabbing' : 'opacity-0',
-                    )}
-                  >
-                    ⠿
-                  </span>
-
-                  <CampoInline
-                    valor={canal.nome}
-                    rotulo={`Renomear o canal ${canal.nome}`}
-                    desabilitado={!podeEditar}
-                    aoGravar={(nome) => {
-                      if (nome) editar.mutate({ id: canal.id, mudanca: { nome } })
-                    }}
-                    className={cn(
-                      'flex-1',
-                      canal.ativo ? 'text-tinta' : 'text-tinta3 line-through',
-                    )}
-                  />
-
-                  {/*
-                    O contato do canal: o @ do perfil ou o número que atende.
-
-                    Dois campos, não um "contato" que adivinha o tipo pelo
-                    conteúdo. Adivinhar erra em caso real — perfil que começa com
-                    número, telefone colado sem símbolo — e o erro é silencioso:
-                    o link vai para o lugar errado e ninguém percebe até clicar.
-
-                    Normalmente só um dos dois é preenchido, e é por isso que os
-                    dois ficam visíveis vazios: um campo escondido atrás de menu
-                    não é descoberto, e o pedido era justamente poder anexar o
-                    contato.
-                  */}
-                  <CampoInline
-                    valor={canal.instagram ?? ''}
-                    rotulo={`@ do canal ${canal.nome}`}
-                    prefixo="@"
-                    espaco="perfil"
-                    desabilitado={!podeEditar}
-                    aoGravar={(instagram) =>
-                      editar.mutate({ id: canal.id, mudanca: { instagram: instagram || null } })
-                    }
-                    className="w-40 shrink-0 text-tinta2"
-                  />
-
-                  <CampoInline
-                    valor={canal.telefone ?? ''}
-                    rotulo={`Telefone do canal ${canal.nome}`}
-                    espaco="telefone"
-                    desabilitado={!podeEditar}
-                    aoGravar={(telefone) =>
-                      editar.mutate({ id: canal.id, mudanca: { telefone: telefone || null } })
-                    }
-                    className="num w-32 shrink-0 text-tinta2"
-                  />
-
-                  {canal.emUso > 0 ? (
-                    <span className="num shrink-0 text-xs text-tinta3">
-                      {plural(canal.emUso, 'post', 'posts')}
-                    </span>
-                  ) : null}
-
-                  {!canal.ativo ? <Etiqueta tom="apagado">inativo</Etiqueta> : null}
-
-                  {podeEditar ? (
-                    <button
-                      type="button"
-                      onClick={() => excluir.mutate(canal.id)}
-                      aria-label={`Excluir ${canal.nome}`}
-                      className="shrink-0 px-1.5 text-tinta3 opacity-0 hover:text-negativo group-hover:opacity-100 focus:opacity-100"
-                    >
-                      ×
-                    </button>
-                  ) : null}
-                </li>
+                  title={canal.nome}
+                  className={cn('h-full', TONS_DE_LIMA[indice % TONS_DE_LIMA.length])}
+                  style={{
+                    width: `${((resumo.porCanal[canal.id]?.recebidoCentavos ?? 0) / (resumo.vendidoPorCanalCentavos || 1)) * 100}%`,
+                  }}
+                />
               ))}
-            </ul>
-          )}
+            </span>
+            <span className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-tinta2">
+              {deVenda.map((canal, indice) => {
+                const dados = resumo.porCanal[canal.id]
+                return (
+                  <span key={canal.id} className="flex items-center gap-1.5">
+                    <span
+                      aria-hidden
+                      className={cn('size-2 rounded-[2px]', TONS_DE_LIMA[indice % TONS_DE_LIMA.length])}
+                    />
+                    {canal.nome} · {dados?.lancamentos ?? 0} ·{' '}
+                    {Math.round(
+                      ((dados?.recebidoCentavos ?? 0) / (resumo.vendidoPorCanalCentavos || 1)) * 100,
+                    )}
+                    %
+                  </span>
+                )
+              })}
+            </span>
+          </div>
+        ) : null}
+      </Vidro>
 
-          {podeEditar ? (
-            <form
-              className="flex gap-2 p-2"
-              onSubmit={(evento) => {
-                evento.preventDefault()
-                const nome = novo.trim()
-                if (nome) adicionar.mutate(nome)
-              }}
-            >
-              <Entrada
-                value={novo}
-                onChange={(evento) => setNovo(evento.target.value)}
-                placeholder="Novo canal"
-                aria-label="Novo canal"
-                className="h-8 text-sm"
-              />
-              <Botao type="submit" tamanho="sm" carregando={adicionar.isPending}>
-                Adicionar
-              </Botao>
-            </form>
-          ) : null}
-        </Painel>
-      </div>
-    </>
+      <section className="solido overflow-hidden rounded-[var(--raio-grande)]">
+        {canais.length === 0 ? (
+          <Vazio
+            icone={<IconeMegafone />}
+            titulo="Nenhum canal"
+            descricao="Ingresso online, bilheteria na porta, lista de promoter e Instagram costumam bastar para começar."
+            acao={
+              podeEditar ? (
+                <Botao variante="secundario" onClick={() => setEditando('novo')}>
+                  Novo canal
+                </Botao>
+              ) : null
+            }
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="tabela-leitura w-full [&_thead_th]:!border-t-0">
+              <thead>
+                <tr>
+                  <th className="!pl-6">Canal</th>
+                  <th className="w-34">Tipo</th>
+                  <th className="w-44">Taxa</th>
+                  <th className="w-28 text-right">Lançamentos</th>
+                  <th className="w-36 text-right">Receita</th>
+                  <th className="w-50">Participação</th>
+                  <th className="w-12 !pr-3" />
+                </tr>
+              </thead>
+              <tbody>
+                {canais.map((canal, indice) => {
+                  const dados = resumo.porCanal[canal.id]
+                  const recebido = dados?.recebidoCentavos ?? 0
+                  const fracao = recebido / (resumo.vendidoPorCanalCentavos || 1)
+                  return (
+                    <tr
+                      key={canal.id}
+                      draggable={podeEditar}
+                      onDragStart={() => setArrastando(indice)}
+                      onDragOver={(evento) => evento.preventDefault()}
+                      onDrop={() => soltarEm(indice)}
+                      className={cn(
+                        arrastando === indice && 'opacity-40',
+                        !canal.ativo && 'opacity-55',
+                        podeEditar && 'cursor-grab active:cursor-grabbing',
+                      )}
+                    >
+                      <td className="!pl-6">
+                        <span className="flex items-center gap-3">
+                          <span className="grid size-10 shrink-0 place-items-center rounded-[11px] border border-linha-forte bg-realce text-tinta2 [&>svg]:size-[18px]">
+                            <IconeDoCanal canal={canal} />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block truncate text-base font-semibold text-tinta-forte">
+                              {canal.nome}
+                            </span>
+                            {canal.instagram || !canal.ativo ? (
+                              <span className="block text-2xs text-tinta3">
+                                {!canal.ativo ? 'Inativo' : `@${canal.instagram}`}
+                              </span>
+                            ) : null}
+                          </span>
+                        </span>
+                      </td>
+                      <td>
+                        <Etiqueta tom={canal.tipo === 'venda' ? 'acento' : 'violeta'}>
+                          {ROTULO_TIPO_CANAL[canal.tipo]}
+                        </Etiqueta>
+                      </td>
+                      <td className="text-sm">
+                        {canal.tipo === 'divulgacao' ? (
+                          <span className="text-tinta3">—</span>
+                        ) : canal.taxaBps > 0 ? (
+                          <span className="text-critico">
+                            {formatarPercentual(canal.taxaBps, canal.taxaBps % 100 === 0 ? 0 : 1)} por venda
+                          </span>
+                        ) : (
+                          <span className="text-tinta">Sem taxa</span>
+                        )}
+                      </td>
+                      <td className="num text-right text-sm font-semibold text-tinta-forte">
+                        {canal.tipo === 'venda' ? (dados?.lancamentos ?? 0) : <span className="text-tinta3">—</span>}
+                      </td>
+                      <td className="text-right">
+                        {recebido > 0 ? (
+                          <Valor centavos={recebido} lucro className="text-md font-semibold" />
+                        ) : (
+                          <span className="text-tinta3">—</span>
+                        )}
+                      </td>
+                      <td>
+                        {canal.tipo === 'venda' ? (
+                          <span className="flex items-center gap-3">
+                            <Barra fracao={fracao} altura="sm" className="flex-1" />
+                            <span className="num w-9 text-right text-xs text-tinta2">
+                              {Math.round(fracao * 100)}%
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-xs text-tinta3">só divulga, não vende</span>
+                        )}
+                      </td>
+                      <td className="!pr-3 text-right">
+                        <Menu
+                          titulo={canal.nome}
+                          gatilho={
+                            <Botao variante="fantasma" tamanho="icone-sm" aria-label={`Ações de ${canal.nome}`}>
+                              <IconeReticencias />
+                            </Botao>
+                          }
+                          itens={[
+                            { rotulo: 'Editar canal', aoEscolher: () => setEditando(canal), desabilitado: !podeEditar },
+                            {
+                              rotulo: canal.ativo ? 'Desativar' : 'Reativar',
+                              aoEscolher: () => alternarAtivo.mutate(canal),
+                              desabilitado: !podeEditar,
+                            },
+                            {
+                              rotulo: 'Excluir',
+                              aoEscolher: () => excluir.mutate(canal.id),
+                              perigo: true,
+                              desabilitado: !podeEditar,
+                            },
+                          ]}
+                        />
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="border-t border-linha-sutil px-6 py-4 text-xs leading-relaxed text-tinta3">
+          A taxa de cada canal é mostrada sobre o que ele vendeu no mês — ainda não é descontada do
+          resultado do evento. Canais de divulgação não recebem pagantes e servem ao cronograma da
+          campanha.
+        </p>
+      </section>
+
+      {editando ? (
+        <FormularioDeCanal
+          canal={editando === 'novo' ? null : editando}
+          aoFechar={() => setEditando(null)}
+          aoSalvar={() => {
+            invalidar()
+            setEditando(null)
+          }}
+        />
+      ) : null}
+    </Rota>
   )
 }
 
-/**
- * Campo que se edita no lugar: grava ao sair, Enter confirma, Esc desfaz.
- *
- * Existe porque a linha de canal tem TRÊS campos com exatamente esse
- * comportamento, e copiar o par onBlur/onKeyDown três vezes é como um deles
- * acaba divergindo em silêncio — o Esc que não volta, o Enter que não fecha.
- *
- * Não grava a cada tecla de propósito: seriam dez PATCH para digitar um @.
- */
-function CampoInline({
-  valor,
-  rotulo,
-  prefixo,
-  espaco,
-  desabilitado,
-  aoGravar,
-  className,
-}: {
-  valor: string
-  rotulo: string
-  /** Símbolo fixo à esquerda, fora do input. O "@" não é parte do dado. */
-  prefixo?: string
-  espaco?: string
-  desabilitado?: boolean
-  aoGravar: (valor: string) => void
-  className?: string
-}) {
+/** Tons de lima para a barra empilhada dos canais de venda. */
+const TONS_DE_LIMA = ['bg-[#bcf23f]', 'bg-[#9fd424]', 'bg-[#7ba617]', 'bg-[#e4ff8f]', 'bg-[#5f8a0c]']
+
+function Metrica({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return (
-    <span className={cn('flex min-w-0 items-center', className)}>
-      {prefixo ? (
-        <span aria-hidden className="shrink-0 pl-1.5 text-xs text-tinta3">
-          {prefixo}
-        </span>
-      ) : null}
-      <input
-        // `key` amarrado ao valor do servidor: depois que a mutação confirma, o
-        // defaultValue sozinho não recria o input e o campo mostraria o texto
-        // antigo se outra aba tivesse editado.
-        key={valor}
-        defaultValue={valor}
-        aria-label={rotulo}
-        placeholder={espaco}
-        disabled={desabilitado}
-        onBlur={(evento) => {
-          const novo = evento.target.value.trim()
-          if (novo !== valor) aoGravar(novo)
-        }}
-        onKeyDown={(evento) => {
-          if (evento.key === 'Enter') evento.currentTarget.blur()
-          if (evento.key === 'Escape') {
-            evento.currentTarget.value = valor
-            evento.currentTarget.blur()
-          }
-        }}
-        className={cn(
-          // Mais alto no celular, denso no desktop: 30px de altura é alvo de
-          // ponteiro, não de polegar.
-          'min-w-0 flex-1 border border-transparent bg-transparent px-1.5 py-2 sm:py-1',
-          'text-sm outline-none placeholder:text-tinta3/60 hover:border-linha focus:border-acento',
-        )}
-      />
-    </span>
+    <div className="flex flex-col gap-1.5 md:px-8 md:first:pl-0 md:last:pr-0">
+      <dt className="rotulo">{rotulo}</dt>
+      <dd className="flex flex-col gap-1.5">{children}</dd>
+    </div>
+  )
+}
+
+/** Ícone pelo nome: ingresso, porta, lista; divulgação é megafone. */
+function IconeDoCanal({ canal }: { canal: CanalVisivel }) {
+  const nome = canal.nome.toLocaleLowerCase('pt-BR')
+  if (canal.tipo === 'divulgacao') return <IconeMegafone />
+  if (nome.includes('porta') || nome.includes('bilheteria')) return <IconePorta />
+  if (nome.includes('lista') || nome.includes('promoter')) return <IconeLista />
+  return <IconeIngresso />
+}
+
+function FormularioDeCanal({
+  canal,
+  aoFechar,
+  aoSalvar,
+}: {
+  canal: CanalVisivel | null
+  aoFechar: () => void
+  aoSalvar: () => void
+}) {
+  const avisos = useAvisos()
+  const [nome, setNome] = useState(canal?.nome ?? '')
+  const [tipo, setTipo] = useState<TipoCanal>(canal?.tipo ?? 'venda')
+  const [taxa, setTaxa] = useState(canal ? String(canal.taxaBps / 100).replace('.', ',') : '0')
+  const [instagram, setInstagram] = useState(canal?.instagram ?? '')
+  const [telefone, setTelefone] = useState(canal?.telefone ?? '')
+  const [erro, setErro] = useState<string | undefined>()
+
+  const salvar = useMutation({
+    mutationFn: () => {
+      const dados = {
+        nome: nome.trim(),
+        tipo,
+        taxa: tipo === 'venda' ? taxa.trim() || '0' : '0',
+        instagram: instagram.trim() || null,
+        telefone: telefone.trim() || null,
+      }
+      return canal
+        ? atualizar<CanalVisivel>(`/api/canais/${canal.id}`, dados)
+        : criar<CanalVisivel>('/api/canais', dados)
+    },
+    onSuccess: aoSalvar,
+    onError: (falha) => avisos.falhou('Não consegui salvar o canal', mensagemDoErro(falha)),
+  })
+
+  return (
+    <Modal
+      aberto
+      aoFechar={(aberto) => (aberto ? null : aoFechar())}
+      titulo={canal ? 'Editar canal' : 'Novo canal'}
+      descricao={canal?.nome ?? 'De onde vem o pagante, ou onde a festa é divulgada'}
+      rodape={
+        <>
+          <Botao variante="fantasma" onClick={aoFechar}>
+            Cancelar
+          </Botao>
+          <Botao
+            variante="primario"
+            carregando={salvar.isPending}
+            onClick={() => {
+              if (!nome.trim()) {
+                setErro('dê um nome ao canal')
+                return
+              }
+              salvar.mutate()
+            }}
+          >
+            Salvar canal
+          </Botao>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-5">
+        <Campo rotulo="Nome" erro={erro}>
+          {(props) => (
+            <Entrada
+              {...props}
+              autoFocus
+              value={nome}
+              onChange={(evento) => {
+                setNome(evento.target.value)
+                setErro(undefined)
+              }}
+              placeholder="Ex.: Ingresso online"
+            />
+          )}
+        </Campo>
+
+        <div className="flex flex-col gap-2">
+          <span className="rotulo">Tipo</span>
+          <div className="vidro-fino self-start rounded-[14px] p-1">
+            <ControleSegmentado
+              rotulo="Tipo de canal"
+              tamanho="sm"
+              valor={tipo}
+              aoMudar={setTipo}
+              opcoes={[
+                { valor: 'venda', rotulo: ROTULO_TIPO_CANAL.venda },
+                { valor: 'divulgacao', rotulo: ROTULO_TIPO_CANAL.divulgacao },
+              ]}
+            />
+          </div>
+        </div>
+
+        {tipo === 'venda' ? (
+          <Campo rotulo="Taxa ou comissão" ajuda="Sobre o valor de cada venda. Zero se o canal não cobra.">
+            {(props) => (
+              <EntradaValor
+                {...props}
+                sufixo="%"
+                value={taxa}
+                onChange={(evento) => setTaxa(evento.target.value)}
+                className="sm:w-48"
+              />
+            )}
+          </Campo>
+        ) : null}
+
+        <LinhaDeCampos>
+          <Campo rotulo="Instagram">
+            {(props) => (
+              <Entrada
+                {...props}
+                value={instagram}
+                onChange={(evento) => setInstagram(evento.target.value)}
+                placeholder="@casa"
+              />
+            )}
+          </Campo>
+          <Campo rotulo="Telefone">
+            {(props) => (
+              <Entrada
+                {...props}
+                inputMode="tel"
+                value={telefone}
+                onChange={(evento) => setTelefone(evento.target.value)}
+                placeholder="(11) 99999-0000"
+              />
+            )}
+          </Campo>
+        </LinhaDeCampos>
+      </div>
+    </Modal>
   )
 }

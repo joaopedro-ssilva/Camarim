@@ -3,12 +3,13 @@
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import { BarraDeFiltros, CabecalhoDePagina } from '@/components/layout/cabecalho'
-import { Etiqueta, Valor, Vazio } from '@/components/ui/basicos'
+import { CabecalhoDePagina, Rota } from '@/components/layout/cabecalho'
+import { Etiqueta, Percentual, Valor, Vazio, Vidro } from '@/components/ui/basicos'
 import { EmblemaDeEvento } from '@/components/ui/identidade'
 import { Botao } from '@/components/ui/botao'
 import { GraficoDeBarras, type BarraDoGrafico } from '@/components/ui/grafico-de-barras'
-import { FiltroSimples } from '@/components/ui/selecao'
+import { IconeComparativo } from '@/components/ui/icones'
+import { BarraDeVidro, ControleSegmentado, DivisorDeBarra } from '@/components/ui/segmentado'
 import {
   dataISODeInstante,
   formatarDataCurta,
@@ -17,7 +18,7 @@ import {
   type DataISO,
 } from '@/lib/dates'
 import { buscar } from '@/lib/http'
-import { formatarPercentual, formatarValorCompacto, somarLista } from '@/lib/money'
+import { formatarValorCompacto, somarLista } from '@/lib/money'
 import { chaves } from '@/lib/query'
 import { cn, plural } from '@/lib/ui'
 import { entraNasAgregacoes, TOM_STATUS } from '@/modules/eventos/domain/evento'
@@ -46,7 +47,14 @@ import { reidratarEvento, type EventoNaListaSerializado } from '@/modules/evento
 
 type Coluna = 'nome' | 'data' | 'receita' | 'custo' | 'resultado' | 'margem' | 'pagantes' | 'ticket'
 type Direcao = 'asc' | 'desc'
-type Periodo = '3' | '6' | '12' | 'tudo'
+type Periodo = '6' | '12' | 'tudo'
+
+/** Os atalhos de ordenação da barra de vidro; o cabeçalho da tabela ordena o resto. */
+const ORDENACOES_RAPIDAS: ReadonlyArray<{ valor: Coluna; rotulo: string }> = [
+  { valor: 'resultado', rotulo: 'Resultado' },
+  { valor: 'margem', rotulo: 'Margem' },
+  { valor: 'ticket', rotulo: 'Ticket médio' },
+]
 
 /**
  * Quantas barras o gráfico mostra.
@@ -210,13 +218,16 @@ export function ComparativoDeEventos({
         id: evento.id,
         rotulo: rotuloDoEixo(evento.dataInicio, timezone),
         valor: valeAgora(evento).resultado,
+        serie: evento.temRealizado ? ('apurado' as const) : ('orcado' as const),
         titulo: `${evento.nome} — ${formatarDataCurta(evento.dataInicio, timezone)}: ${formatarValorCompacto(valeAgora(evento).resultado)}`,
       })),
     [visiveis, timezone],
   )
 
+  const pico = Math.max(0, ...barras.map((barra) => barra.valor))
+
   return (
-    <div className="mx-auto w-full max-w-rota">
+    <Rota>
       <CabecalhoDePagina
         titulo="Comparativo"
         apoio={
@@ -224,7 +235,7 @@ export function ComparativoDeEventos({
             <>
               {plural(visiveis.length, 'evento comparado', 'eventos comparados')}
               {' · resultado somado de '}
-              <Valor centavos={total.resultado} lucro className="text-xs" />
+              <Valor centavos={total.resultado} lucro className="font-semibold" />
             </>
           ) : null
         }
@@ -235,55 +246,83 @@ export function ComparativoDeEventos({
         }
       />
 
-      <BarraDeFiltros>
-        <FiltroSimples
+      <BarraDeVidro className="flex-wrap self-start">
+        <ControleSegmentado
           rotulo="Período"
           valor={periodo}
-          aoMudar={(valor) => setPeriodo(valor as Periodo)}
+          aoMudar={setPeriodo}
           opcoes={[
-            { valor: '3', rotulo: 'Últimos 3 meses' },
-            { valor: '6', rotulo: 'Últimos 6 meses' },
-            { valor: '12', rotulo: 'Últimos 12 meses' },
-            { valor: 'tudo', rotulo: 'Todo o histórico' },
+            { valor: '6', rotulo: '6 meses' },
+            { valor: '12', rotulo: '12 meses' },
+            { valor: 'tudo', rotulo: 'Tudo' },
           ]}
         />
-      </BarraDeFiltros>
+        <DivisorDeBarra />
+        <span className="pl-2 pr-1 text-xs text-tinta3">Ordenar por</span>
+        <ControleSegmentado
+          rotulo="Ordenar por"
+          valor={ORDENACOES_RAPIDAS.some((opcao) => opcao.valor === coluna) ? coluna : 'resultado'}
+          aoMudar={(proxima) => {
+            setColuna(proxima)
+            setDirecao('desc')
+          }}
+          opcoes={ORDENACOES_RAPIDAS}
+        />
+      </BarraDeVidro>
 
       {visiveis.length === 0 ? (
-        <Vazio
-          titulo={
-            comparaveis.length === 0 ? 'Nada para comparar ainda' : 'Nenhum evento neste período'
-          }
-          descricao={
-            comparaveis.length === 0
-              ? 'O comparativo ganha sentido a partir do segundo evento. Crie um e duplique-o na semana seguinte.'
-              : 'Abra o período para alcançar eventos mais antigos.'
-          }
-          acao={
-            comparaveis.length === 0 ? (
-              <Botao variante="primario" comoFilho>
-                <Link href="/eventos">Ir para eventos</Link>
-              </Botao>
-            ) : null
-          }
-        />
+        <section className="solido rounded-[var(--raio-grande)]">
+          <Vazio
+            icone={<IconeComparativo />}
+            titulo={
+              comparaveis.length === 0 ? 'Nada para comparar ainda' : 'Nenhum evento neste período'
+            }
+            descricao={
+              comparaveis.length === 0
+                ? 'O comparativo ganha sentido a partir da segunda festa. Crie uma e duplique-a na semana seguinte.'
+                : 'Abra o período para alcançar festas mais antigas.'
+            }
+            acao={
+              comparaveis.length === 0 ? (
+                <Botao variante="secundario" comoFilho>
+                  <Link href="/eventos">Ir para eventos</Link>
+                </Botao>
+              ) : null
+            }
+          />
+        </section>
       ) : (
         <>
-          <section className="px-4 py-6 sm:px-6">
+          <Vidro className="flex flex-col gap-4 px-6.5 pb-4.5 pt-5.5">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <span className="rotulo !text-tinta2">
+                {visiveis.length > LIMITE_NO_GRAFICO
+                  ? `Resultado por evento · os ${LIMITE_NO_GRAFICO} primeiros`
+                  : 'Resultado por evento'}
+              </span>
+              <span className="flex flex-wrap items-center gap-4.5 text-xs text-tinta2">
+                <Legenda cor="bg-acento">Apurado</Legenda>
+                <Legenda cor="bg-[#8b5cff]">Orçado</Legenda>
+                <Legenda cor="bg-[#ff4d6d]">Prejuízo</Legenda>
+                {pico > 0 ? (
+                  <span className="num border-l border-white/10 pl-4 text-2xs text-tinta3">
+                    pico {formatarValorCompacto(pico)}
+                  </span>
+                ) : null}
+              </span>
+            </div>
             <GraficoDeBarras
               barras={barras}
-              altura={132}
-              tom="acento"
-              legenda={
-                visiveis.length > LIMITE_NO_GRAFICO
-                  ? `Resultado por evento — os ${LIMITE_NO_GRAFICO} primeiros da ordenação`
-                  : 'Resultado por evento'
-              }
+              altura={130}
+              tom="series"
+              mostrarValores
+              semLegenda
+              legenda="Resultado por evento"
             />
-          </section>
+          </Vidro>
 
-          <section className="px-4 pb-6 sm:px-6">
-            <div className="overflow-hidden rounded-[var(--raio-grande)] border border-linha bg-elevado">
+          <section>
+            <div className="solido overflow-hidden rounded-[var(--raio-grande)]">
               {/* Celular: lista empilhada. Rolagem lateral esconderia justamente
                   a coluna de resultado, que é o motivo da tela existir. */}
               <ul className="md:hidden">
@@ -307,9 +346,9 @@ export function ComparativoDeEventos({
                 `.grade-densa`).
               */}
               <div className="hidden overflow-x-auto md:block">
-                <table className="linhas-alternadas w-full border-collapse">
+                <table className="tabela-leitura w-full [&_thead_th]:!border-t-0 [&_thead_th]:!p-0">
                   <thead>
-                    <tr className="border-b border-linha bg-afundado text-2xs uppercase tracking-[0.11em] text-tinta3">
+                    <tr>
                       <Cabecalho
                         coluna="nome"
                         atual={coluna}
@@ -391,47 +430,38 @@ export function ComparativoDeEventos({
                   </tbody>
 
                   <tfoot>
-                    <tr className="border-t border-linha bg-afundado/60 text-sm">
-                      <th className="px-4 py-2.5 text-left text-xs font-medium text-tinta3">
-                        {plural(visiveis.length, 'evento', 'eventos')}
+                    <tr className="border-t border-linha bg-afundado text-sm">
+                      <th className="px-6 py-3.5 text-left text-xs font-semibold text-tinta2">
+                        Total · {plural(visiveis.length, 'evento', 'eventos')}
                       </th>
                       <td />
-                      <td className="whitespace-nowrap px-3 py-2.5 text-right">
-                        <Valor
-                          centavos={total.receita}
-                          semSimbolo
-                          className="text-sm text-tinta2"
-                        />
+                      <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                        <Valor centavos={total.receita} semSimbolo className="text-sm font-medium" />
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-right">
-                        <Valor centavos={total.custo} semSimbolo className="text-sm text-tinta2" />
+                      <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                        <Valor centavos={total.custo} semSimbolo className="text-sm font-medium" />
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                      <td className="whitespace-nowrap px-4 py-3.5 text-right">
                         <Valor
                           centavos={total.resultado}
                           lucro
                           destacado
                           semSimbolo
-                          className="text-sm"
+                          className="text-md"
                         />
                       </td>
-                      <td
-                        className={cn(
-                          'num whitespace-nowrap px-3 py-2.5 text-right text-sm',
-                          total.margemBps < 0 ? 'valor-negativo' : 'text-tinta2',
-                        )}
-                      >
-                        {total.liquida === 0 ? '—' : formatarPercentual(total.margemBps, 1)}
+                      <td className="whitespace-nowrap px-4 py-3.5 text-right text-sm font-medium">
+                        {total.liquida === 0 ? '—' : <Percentual bps={total.margemBps} lucro />}
                       </td>
-                      <td className="num whitespace-nowrap px-3 py-2.5 text-right text-sm text-tinta2">
+                      <td className="num whitespace-nowrap px-4 py-3.5 text-right text-sm font-medium">
                         {total.pagantes > 0 ? total.pagantes.toLocaleString('pt-BR') : '—'}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-2.5 text-right">
+                      <td className="whitespace-nowrap px-6 py-3.5 text-right">
                         {total.ticketCentavos > 0 ? (
                           <Valor
                             centavos={total.ticketCentavos}
                             semSimbolo
-                            className="text-sm text-tinta2"
+                            className="text-sm font-medium"
                           />
                         ) : (
                           <span className="text-sm text-tinta3">—</span>
@@ -445,7 +475,16 @@ export function ComparativoDeEventos({
           </section>
         </>
       )}
-    </div>
+    </Rota>
+  )
+}
+
+function Legenda({ cor, children }: { cor: string; children: string }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span aria-hidden className={cn('size-2 rounded-[3px]', cor)} />
+      {children}
+    </span>
   )
 }
 
@@ -489,10 +528,11 @@ function Cabecalho({
         type="button"
         onClick={() => aoOrdenar(coluna)}
         className={cn(
-          'flex w-full items-center gap-1 px-3 py-2 uppercase',
+          'flex w-full items-center gap-1 px-4 py-3.5 font-semibold uppercase tracking-[0.14em]',
           'transition-colors duration-[var(--dur-1)] hover:text-tinta2',
           'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foco',
           alinhamento === 'direita' ? 'justify-end' : 'justify-start',
+          coluna === 'nome' && 'pl-6',
           ativa && 'text-tinta',
         )}
       >
@@ -515,7 +555,7 @@ function Cabecalho({
 function Seta({ visivel, direcao }: { visivel: boolean; direcao: Direcao }) {
   if (!visivel) return null
   return (
-    <span aria-hidden className="text-acento">
+    <span aria-hidden className="text-tinta">
       {direcao === 'asc' ? '↑' : '↓'}
     </span>
   )
@@ -523,62 +563,73 @@ function Seta({ visivel, direcao }: { visivel: boolean; direcao: Direcao }) {
 
 function LinhaComparada({ evento, timezone }: { evento: EventoNaLista; timezone: string }) {
   const cenario = valeAgora(evento)
+  const apurado = evento.temRealizado
+  const negativo = cenario.resultado < 0
 
   return (
-    <tr
-      className={cn(
-        'group border-b border-linha-sutil last:border-0',
-        'transition-colors duration-[var(--dur-1)] hover:bg-realce/70',
-      )}
-    >
-      <td className="px-4 py-2.5">
+    <tr className="group">
+      <td className="max-w-0 !pl-6">
         <Link
           href={`/eventos/${evento.id}`}
-          className="flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
+          className="flex min-w-0 items-center gap-3 rounded-[var(--raio)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
         >
-          <EmblemaDeEvento nome={evento.nome} cor={evento.cor} tamanho="pequeno" />
+          <EmblemaDeEvento nome={evento.nome} cor={evento.cor} />
           <span className="min-w-0">
-            <span className="flex items-center gap-2">
-              <span className="truncate text-sm text-tinta group-hover:underline">
-                {evento.nome}
-              </span>
+            <span className="block truncate text-base font-medium text-tinta-forte group-hover:underline">
+              {evento.nome}
+            </span>
+            <span className="mt-1 flex min-w-0 items-center gap-2">
+              {evento.localNome ? (
+                <span className="truncate text-xs text-tinta3">{evento.localNome}</span>
+              ) : null}
               <Etiqueta tom={TOM_STATUS[evento.status]} comPonto>
                 {ROTULO_STATUS[evento.status]}
               </Etiqueta>
             </span>
-            {evento.localNome ? (
-              <span className="block truncate text-xs text-tinta3">{evento.localNome}</span>
-            ) : null}
           </span>
         </Link>
       </td>
-      <td className="num whitespace-nowrap px-3 py-2.5 text-sm text-tinta2">
+      <td className="num whitespace-nowrap text-sm text-tinta">
         {formatarDataCurta(evento.dataInicio, timezone)}
       </td>
-      <td className="whitespace-nowrap px-3 py-2.5 text-right">
-        <Valor centavos={cenario.receitaBruta} semSimbolo className="text-sm text-tinta2" />
+      <td className="whitespace-nowrap text-right">
+        <Valor centavos={cenario.receitaBruta} semSimbolo className="text-sm font-medium" />
       </td>
-      <td className="whitespace-nowrap px-3 py-2.5 text-right">
-        <Valor centavos={cenario.custoTotal} semSimbolo className="text-sm text-tinta2" />
-      </td>
-      <td className="coluna-valor whitespace-nowrap px-3 py-2.5 text-right">
-        <Valor centavos={cenario.resultado} destacado lucro semSimbolo className="text-sm" />
-        {!evento.temRealizado ? <span className="block text-2xs text-tinta3">orçado</span> : null}
+      <td className="whitespace-nowrap text-right">
+        <Valor centavos={cenario.custoTotal} semSimbolo className="text-sm font-medium" />
       </td>
       <td
         className={cn(
-          'num whitespace-nowrap px-3 py-2.5 text-right text-sm',
-          cenario.margemBps < 0 ? 'valor-negativo' : 'text-tinta2',
+          'whitespace-nowrap text-right',
+          negativo ? 'veu-negativo' : apurado ? 'veu-apurado' : 'veu-previsto',
         )}
       >
-        {cenario.receitaLiquida === 0 ? '—' : formatarPercentual(cenario.margemBps, 1)}
+        <Valor
+          centavos={cenario.resultado}
+          lucro={apurado}
+          previsto={!apurado}
+          semSimbolo
+          className="block text-md font-semibold"
+        />
+        {!apurado ? <span className="block text-2xs text-tinta3">orçado</span> : null}
       </td>
-      <td className="num whitespace-nowrap px-3 py-2.5 text-right text-sm text-tinta2">
-        {evento.publicoPagante ? evento.publicoPagante.toLocaleString('pt-BR') : '—'}
+      <td className="whitespace-nowrap text-right text-sm font-semibold">
+        {cenario.receitaLiquida === 0 ? (
+          <span className="text-tinta3">—</span>
+        ) : (
+          <Percentual bps={cenario.margemBps} lucro={apurado} previsto={!apurado} />
+        )}
       </td>
-      <td className="whitespace-nowrap px-4 py-2.5 text-right">
+      <td className="num whitespace-nowrap text-right text-sm font-medium">
+        {evento.publicoPagante ? (
+          evento.publicoPagante.toLocaleString('pt-BR')
+        ) : (
+          <span className="text-tinta3">—</span>
+        )}
+      </td>
+      <td className="whitespace-nowrap !pr-6 text-right">
         {evento.ticketMedioCentavos > 0 ? (
-          <Valor centavos={evento.ticketMedioCentavos} semSimbolo className="text-sm text-tinta2" />
+          <Valor centavos={evento.ticketMedioCentavos} semSimbolo className="text-sm font-medium" />
         ) : (
           <span className="text-sm text-tinta3">—</span>
         )}
@@ -594,7 +645,7 @@ function CartaoComparado({ evento, timezone }: { evento: EventoNaLista; timezone
     <li className="border-b border-linha-sutil last:border-0">
       <Link
         href={`/eventos/${evento.id}`}
-        className="block px-4 py-3 transition-colors duration-[var(--dur-1)] active:bg-realce"
+        className="block px-5 py-4 transition-colors duration-[var(--dur-1)] active:bg-realce"
       >
         <div className="flex items-start justify-between gap-3">
           <span className="min-w-0 flex-1">
@@ -604,7 +655,7 @@ function CartaoComparado({ evento, timezone }: { evento: EventoNaLista; timezone
             </span>
           </span>
           <span className="shrink-0 text-right">
-            <Valor centavos={cenario.resultado} destacado lucro className="text-sm" />
+            <Valor centavos={cenario.resultado} destacado lucro={evento.temRealizado} previsto={!evento.temRealizado} className="text-md" />
             {!evento.temRealizado ? (
               <span className="block text-2xs text-tinta3">orçado</span>
             ) : null}
@@ -613,9 +664,7 @@ function CartaoComparado({ evento, timezone }: { evento: EventoNaLista; timezone
 
         <dl className="mt-2 grid grid-cols-3 gap-2 text-2xs">
           <Medida rotulo="Margem">
-            <span className={cn('num', cenario.margemBps < 0 ? 'valor-negativo' : 'text-tinta2')}>
-              {cenario.receitaLiquida === 0 ? '—' : formatarPercentual(cenario.margemBps, 1)}
-            </span>
+            {cenario.receitaLiquida === 0 ? <span className="text-tinta3">—</span> : <Percentual bps={cenario.margemBps} lucro={evento.temRealizado} previsto={!evento.temRealizado} />}
           </Medida>
           <Medida rotulo="Pagantes">
             <span className="num text-tinta2">

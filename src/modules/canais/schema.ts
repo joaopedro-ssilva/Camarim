@@ -5,6 +5,25 @@ import { z } from 'zod'
  * "lista do WhatsApp". Nada de enum fechado — a especificação é explícita em
  * "criado livremente pelo usuário".
  */
+/**
+ * Venda ou divulgação (design system, tela de Canais). No banco é text + CHECK.
+ */
+export const TIPOS_CANAL = ['venda', 'divulgacao'] as const
+export const tipoCanal = z.enum(TIPOS_CANAL)
+export type TipoCanal = z.infer<typeof tipoCanal>
+
+export const ROTULO_TIPO_CANAL: Record<TipoCanal, string> = {
+  venda: 'Venda',
+  divulgacao: 'Divulgação',
+}
+
+/** Taxa ou comissão: '8', '8,5', '10.00'. Vira bps no service. */
+const taxa = z
+  .union([z.string(), z.number()])
+  .transform((valor) => (typeof valor === 'number' ? valor.toFixed(2) : valor.trim() || '0'))
+  .refine((valor) => /^\d{1,3}([.,]\d{1,2})?$/.test(valor), 'taxa inválida')
+  .refine((valor) => Number(valor.replace(',', '.')) <= 100, 'a taxa não pode passar de 100%')
+
 const nome = z.string().trim().min(1, 'dê um nome ao canal').max(40, 'no máximo 40 caracteres')
 
 /**
@@ -38,12 +57,16 @@ const arroba = contatoOpcional(60).transform((valor) =>
 
 export const criarCanal = z.object({
   nome,
+  tipo: tipoCanal.default('divulgacao'),
+  taxa: taxa.default('0'),
   instagram: arroba,
   telefone: contatoOpcional(30),
 })
 
 export const atualizarCanal = z.object({
   nome: nome.optional(),
+  tipo: tipoCanal.optional(),
+  taxa: taxa.optional(),
   instagram: arroba.optional(),
   telefone: contatoOpcional(30).optional(),
   ativo: z.boolean().optional(),
@@ -60,7 +83,7 @@ export const filtroCanais = z.object({
     .transform((valor) => valor === true || valor === 'true'),
 })
 
-export type EntradaCriarCanal = z.infer<typeof criarCanal>
-export type EntradaAtualizarCanal = z.infer<typeof atualizarCanal>
+export type EntradaCriarCanal = z.input<typeof criarCanal>
+export type EntradaAtualizarCanal = z.input<typeof atualizarCanal>
 export type EntradaReordenarCanais = z.infer<typeof reordenarCanais>
 export type FiltroCanais = z.infer<typeof filtroCanais>

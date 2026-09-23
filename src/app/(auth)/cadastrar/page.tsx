@@ -65,9 +65,9 @@ function FormularioDeCadastro() {
   }
 
   return (
-    <form onSubmit={enviar} className="flex flex-col gap-4 border border-linha bg-elevado p-5">
+    <form onSubmit={enviar} className="vidro flex flex-col gap-5 rounded-[var(--raio-grande)] p-7">
       <div>
-        <h1 className="text-base font-semibold text-tinta">Criar conta</h1>
+        <h1 className="display text-2xl font-bold text-tinta-forte">Criar conta</h1>
         <p className="mt-1 text-sm text-tinta3">
           leva um minuto. depois você monta a organização.
         </p>
@@ -133,12 +133,12 @@ function FormularioDeCadastro() {
       </label>
 
       {erro ? (
-        <p role="alert" className="text-sm text-negativo">
+        <p role="alert" className="text-sm text-critico first-letter:uppercase">
           {erro}
         </p>
       ) : null}
 
-      <Botao type="submit" variante="primario" carregando={enviando} className="justify-center">
+      <Botao type="submit" variante="primario" carregando={enviando} className="w-full">
         Criar conta
       </Botao>
 

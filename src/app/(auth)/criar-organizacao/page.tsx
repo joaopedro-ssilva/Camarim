@@ -59,9 +59,9 @@ export default function PaginaDeCriacaoDeOrganizacao() {
   }
 
   return (
-    <form onSubmit={enviar} className="flex flex-col gap-4 border border-linha bg-elevado p-5">
+    <form onSubmit={enviar} className="vidro flex flex-col gap-5 rounded-[var(--raio-grande)] p-7">
       <div>
-        <h1 className="text-base font-semibold text-tinta">Sua organização</h1>
+        <h1 className="display text-2xl font-bold text-tinta-forte">Sua organização</h1>
         <p className="mt-1 text-sm leading-relaxed text-tinta3">
           o nome da produtora ou da casa. é o que aparece no topo do sistema e nos convites.
         </p>
@@ -81,12 +81,12 @@ export default function PaginaDeCriacaoDeOrganizacao() {
       </Campo>
 
       {erro ? (
-        <p role="alert" className="text-sm text-negativo">
+        <p role="alert" className="text-sm text-critico first-letter:uppercase">
           {erro}
         </p>
       ) : null}
 
-      <Botao type="submit" variante="primario" carregando={enviando} className="justify-center">
+      <Botao type="submit" variante="primario" carregando={enviando} className="w-full">
         Criar organização
       </Botao>
     </form>

@@ -50,8 +50,14 @@ function agruparLinhas(linhas: repositorio.LinhasDoEvento) {
     if (linha.statusPagamento === 'pendente' && linha.tipoValor === 'fixo') {
       const atual = pendentes.get(linha.eventoId) ?? { quantidade: 0, centavos: [] }
       atual.quantidade += 1
-      // Em aberto vale o realizado quando existe; senão, o orçado.
-      atual.centavos.push(linha.valorRealizadoCentavos ?? linha.valorOrcadoCentavos)
+      // Em aberto vale o realizado quando existe; senão, o orçado — menos o
+      // que já foi pago em parcial.
+      atual.centavos.push(
+        Math.max(
+          0,
+          (linha.valorRealizadoCentavos ?? linha.valorOrcadoCentavos) - (linha.valorPagoCentavos ?? 0),
+        ),
+      )
       pendentes.set(linha.eventoId, atual)
     } else if (linha.statusPagamento === 'pendente') {
       const atual = pendentes.get(linha.eventoId) ?? { quantidade: 0, centavos: [] }

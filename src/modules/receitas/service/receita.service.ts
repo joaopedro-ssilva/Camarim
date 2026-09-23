@@ -1,6 +1,8 @@
 import { comOrg } from '@/db/escopo'
 import { naoEncontrado, regraDeNegocio } from '@/lib/erros'
 import { contextoComPermissao, getContextoOrg } from '@/lib/tenant'
+import { intervaloDoMes } from '@/lib/dates'
+import * as servicoDeCanais from '@/modules/canais/service/canal.service'
 import * as servicoDeCategorias from '@/modules/categorias/service/categoria.service'
 import * as repositorio from '../repository/receita.repo'
 import {
@@ -11,7 +13,7 @@ import {
   type EntradaCriarReceita,
   type EntradaReordenarReceitas,
 } from '../schema'
-import type { ReceitaVisivel } from '../types'
+import type { ReceitaPorCanal, ReceitaPorCategoria, ReceitaVisivel } from '../types'
 
 export async function listarDoEvento(eventoId: string): Promise<ReceitaVisivel[]> {
   const contexto = await getContextoOrg()
@@ -25,6 +27,7 @@ export async function criar(entradaBruta: EntradaCriarReceita): Promise<ReceitaV
   const entrada = criarReceita.parse(entradaBruta)
 
   await servicoDeCategorias.existeComNatureza(entrada.categoriaId, 'receita')
+  if (entrada.canalId) await servicoDeCanais.exigirAtivo(entrada.canalId)
 
   return comOrg(contexto.organizacaoId, async (tx) => {
     const ordem = await repositorio.proximaOrdem(contexto.organizacaoId, tx, entrada.eventoId)
@@ -34,6 +37,7 @@ export async function criar(entradaBruta: EntradaCriarReceita): Promise<ReceitaV
       descricao: entrada.descricao,
       comprador: entrada.comprador,
       observacoes: entrada.observacoes,
+      canalId: entrada.canalId,
       valorPrevistoCentavos: entrada.valorPrevistoCentavos,
       valorRealizadoCentavos: entrada.valorRealizadoCentavos ?? null,
       ordem,
@@ -56,6 +60,7 @@ export async function atualizar(
   if (entrada.categoriaId) {
     await servicoDeCategorias.existeComNatureza(entrada.categoriaId, 'receita')
   }
+  if (entrada.canalId) await servicoDeCanais.exigirAtivo(entrada.canalId)
 
   return comOrg(contexto.organizacaoId, async (tx) => {
     const alterou = await repositorio.atualizar(contexto.organizacaoId, tx, id, {
@@ -63,6 +68,7 @@ export async function atualizar(
       ...(entrada.descricao !== undefined && { descricao: entrada.descricao }),
       ...(entrada.comprador !== undefined && { comprador: entrada.comprador }),
       ...(entrada.observacoes !== undefined && { observacoes: entrada.observacoes }),
+      ...(entrada.canalId !== undefined && { canalId: entrada.canalId }),
       ...(entrada.valorPrevistoCentavos !== undefined && {
         valorPrevistoCentavos: entrada.valorPrevistoCentavos,
       }),
@@ -109,4 +115,25 @@ export async function reordenar(entradaBruta: EntradaReordenarReceitas): Promise
       contexto.usuarioId,
     )
   })
+}
+
+/** Recebido por canal de venda no mês — a tela de Canais. */
+export async function recebidoPorCanalNoMes(ano: number, mes: number): Promise<ReceitaPorCanal[]> {
+  const contexto = await getContextoOrg()
+  const intervalo = intervaloDoMes(ano, mes, contexto.timezone)
+  return comOrg(contexto.organizacaoId, (tx) =>
+    repositorio.recebidoPorCanal(contexto.organizacaoId, tx, intervalo),
+  )
+}
+
+/** Recebido por categoria no mês — a tela de Categorias. */
+export async function recebidoPorCategoriaNoMes(
+  ano: number,
+  mes: number,
+): Promise<ReceitaPorCategoria[]> {
+  const contexto = await getContextoOrg()
+  const intervalo = intervaloDoMes(ano, mes, contexto.timezone)
+  return comOrg(contexto.organizacaoId, (tx) =>
+    repositorio.recebidoPorCategoria(contexto.organizacaoId, tx, intervalo),
+  )
 }

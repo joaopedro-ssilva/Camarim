@@ -24,22 +24,29 @@ export default function LayoutDeCadastros({ children }: { children: ReactNode })
 
   return (
     <>
-      <nav className="flex overflow-x-auto border-b border-linha px-3 sm:px-4">
-        {SECOES.map((secao) => (
-          <Link
-            key={secao.href}
-            href={secao.href}
-            className={cn(
-              'shrink-0 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors duration-75',
-              caminho === secao.href
-                ? 'border-acento text-tinta'
-                : 'border-transparent text-tinta3 hover:text-tinta2',
-            )}
-          >
-            {secao.rotulo}
-          </Link>
-        ))}
-      </nav>
+      <div className="mx-auto w-full max-w-rota px-4 pt-4 sm:px-10 sm:pt-5">
+        <nav className="flex gap-7 overflow-x-auto border-b border-linha">
+          {SECOES.map((secao) => {
+            const ativa = caminho === secao.href
+            return (
+              <Link
+                key={secao.href}
+                href={secao.href}
+                aria-current={ativa ? 'page' : undefined}
+                className={cn(
+                  '-mb-px shrink-0 border-b-2 pb-3 pt-1.5 text-base transition-colors',
+                  'duration-[var(--dur-1)]',
+                  ativa
+                    ? 'border-acento font-semibold text-tinta-forte'
+                    : 'border-transparent font-medium text-tinta3 hover:text-tinta2',
+                )}
+              >
+                {secao.rotulo}
+              </Link>
+            )
+          })}
+        </nav>
+      </div>
       {children}
     </>
   )

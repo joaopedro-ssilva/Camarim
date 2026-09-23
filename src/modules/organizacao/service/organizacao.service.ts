@@ -3,7 +3,12 @@ import { TIMEZONE_PADRAO } from '@/lib/dates'
 import { contextoComPermissao, getContextoOrg } from '@/lib/tenant'
 import * as servicoDeCanais from '@/modules/canais/service/canal.service'
 import * as servicoDeCategorias from '@/modules/categorias/service/categoria.service'
+import { naoEncontrado } from '@/lib/erros'
 import * as repositorio from '../repository/organizacao.repo'
+import {
+  atualizarDadosDaOrganizacao,
+  type EntradaAtualizarDadosDaOrganizacao,
+} from '../schema'
 import type { EquipeVisivel } from '../types'
 
 /**
@@ -35,12 +40,37 @@ export const CATEGORIAS_DE_RECEITA = [
 
 export const CANAIS_PADRAO = ['Instagram', 'Stories', 'TikTok', 'WhatsApp'] as const
 
-export async function obterPerfil(): Promise<{ nomeFantasia: string | null; timezone: string }> {
+export async function obterPerfil(): Promise<{
+  nomeFantasia: string | null
+  timezone: string
+  criadoEm: Date | null
+}> {
   const contexto = await getContextoOrg()
   const perfil = await comOrg(contexto.organizacaoId, (tx) =>
     repositorio.obterPerfil(contexto.organizacaoId, tx),
   )
-  return perfil ?? { nomeFantasia: null, timezone: TIMEZONE_PADRAO }
+  return perfil ?? { nomeFantasia: null, timezone: TIMEZONE_PADRAO, criadoEm: null }
+}
+
+/**
+ * Dados da organização (tela de Configurações): nome, nome fantasia e fuso,
+ * numa transação só. O nome mora em `organization` (Better Auth); o resto, no
+ * perfil.
+ */
+export async function atualizarDados(
+  entradaBruta: EntradaAtualizarDadosDaOrganizacao,
+): Promise<void> {
+  const contexto = await contextoComPermissao('gerenciar_cadastros')
+  const entrada = atualizarDadosDaOrganizacao.parse(entradaBruta)
+  await comOrg(contexto.organizacaoId, async (tx) => {
+    const renomeou = await repositorio.renomear(contexto.organizacaoId, tx, entrada.nome)
+    if (!renomeou) throw naoEncontrado('organização')
+    await repositorio.garantirPerfil(contexto.organizacaoId, tx, TIMEZONE_PADRAO)
+    await repositorio.atualizarPerfil(contexto.organizacaoId, tx, {
+      nomeFantasia: entrada.nomeFantasia,
+      timezone: entrada.timezone,
+    })
+  })
 }
 
 export async function atualizarPerfil(dados: {

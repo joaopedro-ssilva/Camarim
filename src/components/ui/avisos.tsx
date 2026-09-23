@@ -73,20 +73,27 @@ export function ProvedorDeAvisos({ children }: { children: ReactNode }) {
               if (!aberto) fechar(aviso.id)
             }}
             className={cn(
-              'flex items-start gap-3 rounded-[var(--raio-grande)] border px-3.5 py-3',
-              'shadow-[0_12px_32px_-12px_rgba(0,0,0,0.7)]',
+              'vidro camada-entra flex items-start gap-3.5 rounded-[var(--raio-medio)] px-5 py-4',
+              'bg-realce/80',
               'data-[state=closed]:opacity-0 data-[swipe=end]:translate-x-full',
-              aviso.tipo === 'erro'
-                ? 'border-negativo/40 bg-negativo-suave'
-                : 'border-linha-forte bg-elevado',
             )}
           >
+            {/* O ponto diz o tom antes da palavra: rosa falhou, lima deu certo. */}
+            <span
+              aria-hidden
+              className={cn(
+                'mt-1.5 size-2 shrink-0 rounded-full',
+                aviso.tipo === 'erro'
+                  ? 'bg-critico shadow-[0_0_0_4px_rgba(255,77,109,0.16)]'
+                  : 'bg-acento shadow-[0_0_0_4px_rgba(188,242,63,0.16)]',
+              )}
+            />
             <div className="min-w-0 flex-1">
-              <Toast.Title className="text-sm font-medium text-tinta">
+              <Toast.Title className="text-sm font-semibold text-tinta-forte first-letter:uppercase">
                 {aviso.titulo}
               </Toast.Title>
               {aviso.detalhe ? (
-                <Toast.Description className="mt-0.5 text-xs leading-snug text-tinta2">
+                <Toast.Description className="mt-1 text-xs leading-snug text-tinta3">
                   {aviso.detalhe}
                 </Toast.Description>
               ) : null}
@@ -97,16 +104,16 @@ export function ProvedorDeAvisos({ children }: { children: ReactNode }) {
                 altText={aviso.acao.texto}
                 onClick={aviso.acao.executar}
               >
-                <button className="shrink-0 text-sm font-medium text-acento underline-offset-2 hover:underline">
+                <button className="shrink-0 text-sm font-semibold text-acento underline-offset-2 hover:underline">
                   {aviso.acao.texto}
                 </button>
               </Toast.Action>
             ) : null}
             <Toast.Close
               aria-label="Fechar aviso"
-              className="shrink-0 text-tinta3 hover:text-tinta"
+              className="-mr-1.5 -mt-1 grid size-7 shrink-0 place-items-center rounded-[8px] text-tinta3 hover:bg-white/[0.06] hover:text-tinta"
             >
-              <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
                 <path
                   d="M3.5 3.5l7 7M10.5 3.5l-7 7"
                   stroke="currentColor"

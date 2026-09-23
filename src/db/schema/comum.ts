@@ -14,7 +14,12 @@ import { organization, user } from './auth'
 
 export const naturezaCategoriaEnum = pgEnum('natureza_categoria', ['custo', 'receita'])
 
+/**
+ * Ciclo de vida de uma festa, do rascunho ao caixa fechado (design system,
+ * "Status do evento"). `rascunho` = criado, sem data firmada.
+ */
 export const statusEventoEnum = pgEnum('status_evento', [
+  'rascunho',
   'planejado',
   'confirmado',
   'realizado',
@@ -32,6 +37,9 @@ export const statusPostEnum = pgEnum('status_post', ['planejado', 'publicado', '
  * banco (ver src/db/sql/constraints.sql). Array de enum nativo do Postgres foi
  * evitado de propósito: o suporte a alteração de enum dentro de array é
  * desconfortável em migration, e o ganho aqui é nenhum.
+ *
+ * O mesmo vale para canal_post.tipo, categoria.uso e custo_evento.forma_pagamento
+ * (migration 0008): text + CHECK, com a lista fechada no contrato do módulo.
  */
 export const TIPOS_PESSOA = ['dj', 'equipe', 'promoter', 'fornecedor', 'outro'] as const
 export type TipoPessoa = (typeof TIPOS_PESSOA)[number]

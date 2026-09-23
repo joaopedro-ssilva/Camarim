@@ -54,15 +54,15 @@ function FormularioDeEntrada() {
   }
 
   return (
-    <form onSubmit={enviar} className="flex flex-col gap-4 border border-linha bg-elevado p-5">
+    <form onSubmit={enviar} className="vidro flex flex-col gap-5 rounded-[var(--raio-grande)] p-7">
       <div>
-        <h1 className="text-base font-semibold text-tinta">Entrar</h1>
+        <h1 className="display text-2xl font-bold text-tinta-forte">Entrar</h1>
         <p className="mt-1 text-sm text-tinta3">Bem-vindo de volta.</p>
       </div>
 
       {recemCadastrado ? (
-        <p className="border border-acento/40 bg-acento-suave px-3 py-2 text-sm text-tinta2">
-          conta criada. confirme o e-mail que enviamos e entre por aqui.
+        <p className="rounded-[var(--raio)] border border-acento-borda bg-acento-suave px-3.5 py-2.5 text-sm text-tinta">
+          Conta criada. Confirme o e-mail que enviamos e entre por aqui.
         </p>
       ) : null}
 
@@ -93,21 +93,21 @@ function FormularioDeEntrada() {
       </Campo>
 
       {erro ? (
-        <p role="alert" className="text-sm text-negativo">
+        <p role="alert" className="text-sm text-critico first-letter:uppercase">
           {erro}
         </p>
       ) : null}
 
-      <Botao type="submit" variante="primario" carregando={enviando} className="justify-center">
+      <Botao type="submit" variante="primario" carregando={enviando} className="w-full">
         Entrar
       </Botao>
 
       <div className="flex items-center justify-between text-sm">
         <Link href="/recuperar-senha" className="text-tinta3 underline-offset-2 hover:underline">
-          esqueci a senha
+          Esqueci a senha
         </Link>
-        <Link href="/cadastrar" className="text-acento underline-offset-2 hover:underline">
-          criar conta
+        <Link href="/cadastrar" className="font-semibold text-acento underline-offset-2 hover:underline">
+          Criar conta
         </Link>
       </div>
     </form>

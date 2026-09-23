@@ -235,86 +235,76 @@ quente 235–435 ms — igual ou pior. Não troque o bundler esperando ganho. Ve
 
 ---
 
-## 8. Direção visual — "Mesa de luz"
+## 8. Direção visual — design system "Noite / Lima / Violeta"
 
-A referência não é "dashboard escuro": é a mesa de operação de uma casa noturna. Todos os
-tokens estão em `src/app/globals.css`, cada um com o comentário que explica a decisão.
+A fonte da verdade visual é `Camarim — Design System.html`, na raiz, feito no Claude Design.
+**Ele vence a seção 10 da especificação e qualquer decisão visual anterior deste arquivo** —
+foi o que o dono do produto decidiu. Onde o design mudou feature ou estrutura (rascunho,
+pagamento parcial, canal com taxa, uso da categoria), o design também venceu: DESAFIOS.md 1.38.
 
-> **Estas regras substituem a seção 10 da especificação** naquilo que conflita. A seção 10 pedia
-> texto todo em caixa baixa e vetava verde na interface; o dono do produto decidiu o contrário
-> depois de ver o protótipo. O que vale é o que está aqui. O resto da seção 10 — densidade,
-> tabular figures, nada de gradiente ou sombra genérica, movimento só depois de ação — continua
-> valendo integralmente.
+Os tokens estão em `src/app/globals.css` com os nomes do design (`--noite-*`, `--lima-*`,
+`--violeta-*`, `--rosa-*`, `--ambar-*`) e apelidos semânticos por cima (`--acento`,
+`--valor-apurado`, `--valor-previsto`, `--critico`, `--atencao`). **Componente usa o apelido,
+nunca a escala crua** — é o que deixa o tema claro traduzir tudo num lugar só.
 
-### As três regras de cor
+Continua valendo da especificação: densidade, figuras tabulares, movimento só depois de ação.
 
-1. **O acento verde (`--acento`) marca AÇÃO e ESTADO ATIVO.** Botão primário, item de
-   navegação ativo, anel de foco, ponto de status `confirmado`, direção da variação. Fica abaixo
-   de 10% da tela por construção.
-2. **Verde em dinheiro SÓ onde ele é lucro:** resultado e margem, que são conclusão. Receita,
-   custo, previsto e pago continuam neutros; negativo continua vermelho.
+### As regras de cor
 
-   A regra original proibia verde em qualquer cifra, e o motivo era bom: se todo positivo
-   brilha, a margem negativa deixa de saltar — e ela é a informação mais importante da tela. O
-   dono do produto pediu a convenção contábil (verde lucro, vermelho prejuízo) e ela entrou
-   **com esse limite**, que é o que preserva o motivo: numa linha de sete cifras, uma fica
-   verde.
+1. **Lima é AÇÃO e APURADO.** Botão primário (gel lima), item de navegação ativo, anel de
+   foco — e o número que já aconteceu: resultado apurado, recebido, pago (`--valor-apurado`,
+   `<Valor lucro />`).
+2. **Violeta é ORÇADO.** Número que ainda é plano (`<Valor previsto />`, `--valor-previsto`),
+   status `confirmado`, série "orçado" no gráfico. "Isto já aconteceu?" se responde pela cor
+   antes de ler o rótulo.
+3. **Rosa é negativo e vencido** (`--critico`). **Âmbar é atenção** (em aberto, planejado).
+   Nada mais usa essas duas.
+4. **Cifra de apoio fica neutra.** Receita esperada, custo previsto, imposto: sem cor. Cor em
+   cifra é conclusão — numa linha de sete números, um ou dois têm cor. Se todo número brilhar,
+   o resultado negativo deixa de saltar, e ele é a informação mais importante da tela.
 
-   Na prática: `<Valor lucro />` é **opt-in**, nunca automático, e pinta com `--pronto` —
-   nunca com o acento, que significa AÇÃO e faria número parecer clicável.
-   *Variação percentual não é cifra:* `↑39% acima de agosto` é comparação e usa o acento.
-3. **Roxo (`--serie-realizado`) existe para uma coisa só:** distinguir a série "realizado" da
-   "orçado" na barra de confronto. Não use em mais nada.
+Status do evento (`TOM_STATUS`, `eventos/domain/evento.ts`): rascunho apagado, planejado âmbar,
+confirmado violeta, realizado lima, cancelado rosa.
 
-Sinais de produção: `--atencao` âmbar (pendente), `--critico` vermelho (vencido, resultado
-negativo), `--pronto` verde-azulado (liquidado: pago, conciliado — e lucro, pela regra 2).
+### Materiais
 
-### A quarta camada: cor de IDENTIDADE
+Quatro, cada um com lugar (classes em globals.css):
 
-Evento e categoria têm cor própria (`lib/cores.ts`), e ela não contradiz as três regras acima
-porque responde a outra pergunta. Acento = o que fazer. Sinal = como está. **Identidade = quem
-é.** Três vocabulários, três lugares:
+| classe | onde |
+|---|---|
+| `.solido` | tabela, formulário, painel de dado — a maior parte da tela |
+| `.vidro-fino` | botão secundário, barra de filtro, controle segmentado |
+| `.vidro` | hero, indicadores, menu, faixa de aviso, resumo do evento |
+| `.gel-lima` | a ação principal — uma por tela |
 
-- **Paleta FECHADA de oito cores**, nunca seletor livre — cor livre produz escolha sem contraste
-  no escuro, invisível no claro, ou colidindo com o acento.
-- **O banco guarda o SLUG** (`'indigo'`), nunca o hex: cada slug resolve para uma variável CSS
-  que já tem versão clara e escura. Hex gravado só tem uma versão, e uma das duas fica ruim.
-- **Sem escolha, a cor é DERIVADA do nome** — e o hash ignora dígitos de propósito, para que
-  "Sexta Baile · edição 14" e "· edição 15" compartilhem a cor da SÉRIE. Qual edição é, a coluna
-  de data responde.
-- **Em lugar pequeno, com UMA exceção**: emblema com iniciais, ponto, régua fina — e a
-  `faixa`, que tinge a linha inteira do cabeçalho de um grupo (custos e receitas) e as fichas
-  de contas a pagar. A exceção existe porque cabeçalho de pasta com a mesma silhueta de uma
-  linha de dado lia como dado. Sempre no tom suave de 14% de alfa, nunca a cor cheia, nunca
-  botão. É o que impede a identidade de virar ruído e de roubar o significado do acento.
+O conteúdo fica sobre `.palco`: dois focos de luz radiais (lima e violeta) no topo. É o único
+gradiente de fundo do sistema; não crie outro.
 
-Peças: `EmblemaDeEvento`, `PontoDeCategoria`, `ReguaDeCor` (`ui/identidade.tsx`) e
-`SeletorDeCor` (`ui/seletor-de-cor.tsx`).
+### A camada de IDENTIDADE
 
-`CLASSES_DA_COR` tem quatro variantes, e cada uma existe para um lugar:
-`ponto` (lista densa), `emblema` (iniciais), `regua` (borda de linha) e o par
-`faixa` + `texto` (etiqueta e cabeçalho de grupo). **`texto` nunca vai
-sozinho sobre o fundo da aplicação** — várias das oito cores não têm contraste
-suficiente como texto pequeno no quase-preto; ele existe para ir junto do fundo
-de `faixa`.
+Evento e categoria têm cor própria (`lib/cores.ts`). Ela responde "quem é" — não "o que fazer"
+(ação) nem "como está" (sinal) —, e por isso fica em lugar pequeno.
 
-**Onde a identidade classifica, e não identifica:** o tipo de pessoa (DJ,
-promoter, fornecedor, equipe) usa cor FIXA por tipo, em `COR_DO_TIPO`
-(`pessoas/schema.ts`) — não derivada por hash. Com cinco valores categóricos, a
-memória visual funciona melhor com mapa estável do que com hash: DJ é sempre
-violeta. O pedido original era chip VERDE; foi recusado porque verde é o acento e
-acento significa AÇÃO — vinte chips verdes gastariam o orçamento de 10% de acento
-da tela e fariam classificação parecer clicável.
+- **Paleta FECHADA de seis cores**, as do design: `neutra`, `violeta`, `lima`, `rosa`, `ambar`,
+  `lilas`. Nunca seletor livre — cor livre produz escolha sem contraste num dos dois temas.
+- **O banco guarda o SLUG**, nunca o hex: cada slug resolve para variáveis com versão clara e
+  escura. Os slugs da paleta antiga de oito (`indigo`, `turquesa`…) foram remapeados pela
+  migration 0008, e o mapa `LEGADO` de `lib/cores.ts` cobre qualquer valor que escape.
+- **Sem escolha, a cor é DERIVADA do nome**, ignorando dígitos: "Sexta Baile · edição 14" e
+  "· edição 15" compartilham a cor da série.
+- **Lugar pequeno**: emblema com iniciais, ponto, régua, e a `faixa` em tom suave no cabeçalho
+  de grupo e nas fichas. `texto` nunca vai sozinho sobre o fundo, só junto da `faixa`.
+- **Tipo de pessoa classifica, não identifica**: cor FIXA por tipo em `COR_DO_TIPO`
+  (`pessoas/schema.ts`) — DJ lima, promoter âmbar, equipe violeta, fornecedor neutra, outro
+  lilás. É o mapa do design.
 
-**Onde se troca a cor:** no próprio formulário, colada ao campo que a origina. No evento, o
-`SeletorDeCor` recebe `conteudo={<EmblemaDeEvento .../>}` e vira o bloco com as iniciais ao lado
-do campo Nome — o gatilho mostra o MESMO desenho que vai aparecer na lista, mudando enquanto se
-digita. Na categoria, é o ponto antes do nome. Campo "Cor" separado lá embaixo foi recusado:
-obrigaria a olhar dois lugares para entender uma coisa só.
+Peças: `EmblemaDeEvento`, `PontoDeCategoria`, `ReguaDeCor` (`ui/identidade.tsx`),
+`SeletorDeCor` e `SeletorDeCorEmLinha` (`ui/seletor-de-cor.tsx`). No formulário do evento a cor
+se troca colada ao nome: o emblema ao lado do campo muda enquanto se digita, e as seis cores
+ficam logo abaixo.
 
-**Não há foto, e isso não é lacuna temporária.** Upload de arquivo está fora do escopo (seção 2
-da especificação). As iniciais em bloco de cor são o tratamento pretendido: em 32px, logo vira
-borrão e duas letras não.
+**Não há foto, e isso não é lacuna.** Upload está fora do escopo; iniciais em bloco de cor são
+o tratamento pretendido.
 
 ### Contraste em tabela
 
@@ -375,79 +365,58 @@ pista da categoria.
 
 ### A marca do produto
 
-Barra lateral e tela de entrada abrem com `Marca` (`components/layout/marca.tsx`): sinal +
-logotipo. O nome vem de `NOME_DO_PRODUTO` (`lib/marca.ts`) — **um lugar só**, porque `Camarim`
-é codinome e a troca tem que continuar sendo indolor (seção 1). A constante mora em `lib/`, e
-não no componente, pelo mesmo motivo de `CHAVE_TEMA`: `app/layout.tsx` é Server Component e
-precisa dela para o `<title>`.
+Barra lateral e telas de autenticação abrem com `Marca` (`components/layout/marca.tsx`):
+quadrado lima com o arco escuro + logotipo em Syne 800. O nome vem de `NOME_DO_PRODUTO`
+(`lib/marca.ts`) — **um lugar só**, porque `Camarim` é codinome (seção 1). A constante mora em
+`lib/` pelo mesmo motivo de `CHAVE_TEMA`: `app/layout.tsx` é Server Component e precisa dela
+para o `<title>`.
 
-- **O sinal é um espelho de camarim** — moldura fechada com três lâmpadas de cada lado. É
-  provisório no desenho, não no lugar que ocupa. Duas versões foram descartadas por leitura
-  errada em 24px: arco sobre uma linha de bancada virava **sino** (ícone de notificação, um
-  alarme permanente no topo da barra), e moldura de pontas redondas com dois pontos soltos
-  virava **cápsula de remédio**.
-- **As lâmpadas são a única parte no acento**, e cabem na regra 1: acento = estado ativo, e
-  lâmpada acesa é isso. São seis pontos de 2,5px.
-- **Nenhuma fonte nova entrou.** O logotipo usa o eixo de largura do próprio Archivo em
-  `wdth 125` com peso 700 — largura que nada mais no sistema usa (a cifra dominante para em
-  112). Tratamento exclusivo, zero byte a mais, regra de uma família só intacta.
-- **A marca do produto não compete com a da conta.** O produto é um glifo sem moldura; a
-  organização mantém o quadrado com iniciais. Tratamentos diferentes porque os papéis são
-  diferentes — "que sistema é este" contra "em que conta eu estou".
+A marca do produto não compete com a da conta: logo abaixo dela, o seletor de organização
+mostra o quadrado com as iniciais da produtora — "que sistema é este" contra "em que conta eu
+estou".
 
-### Escala: a interface roda a 110%
+### Escala
 
-`html { font-size: 110% }` (globals.css). Toda a escala do projeto é rem — `--text-*`, o
-`--spacing` do Tailwind e as alturas de linha — então **um multiplicador na raiz move tudo
-junto e preserva as proporções**. Reafinar token por token moveria só a tipografia e deixaria
-a tela apertada.
+A raiz voltou a **100%**. Os 110% de antes existiam para compensar uma escala miúda; o design
+system foi desenhado a 100% e, com os 110%, tudo ficava um degrau maior que o desenho.
 
-Porcentagem, não px: 110% é relativo ao padrão do navegador, então quem aumentou a fonte por
-necessidade tem o aumento multiplicado, não apagado.
+Toda a escala continua em rem. Breakpoints, raio, borda e o alvo de toque de 44px são
+constantes físicas. Largura da rota: `max-w-rota` (`--container-rota`, 90rem).
 
-O que não se move junto, de propósito:
-- **Os breakpoints.** `rem` em media query resolve contra o tamanho inicial da fonte (16px),
-  ignorando o override da raiz — regra do CSS. Por isso `md` continua em 768px e o
-  `useEhCompacto()`, que compara px em JS, continua sincronizado. Se movessem, haveria faixa de
-  viewport com o CSS dizendo celular e o JS dizendo desktop.
-- **Raio, borda e o alvo de toque de 44px**: constantes físicas, não texto.
-- **Largura da rota, não:** virou `max-w-rota` (token `--container-rota`, 93.75rem), que
-  ACOMPANHA a raiz. Em px o conteúdo cresceria dentro de uma calha parada e caberia menos.
-
-**Subir a escala revela tabela larga mal embrulhada.** O comparativo tinha nove colunas dentro
-de um `overflow-hidden` (que existe pelo raio do painel): a nona era CORTADA, não rolada —
-sumia sem deixar pista. Já era assim em desktop estreito; 110% só tornou visível a 1440. Toda
-tabela larga mora no seu próprio `overflow-x: auto`. Captura de tela não distingue cortado de
-rolável: meça `scrollWidth` contra `clientWidth` (ver "Onde medir", seção 7).
+Toda tabela larga mora no seu próprio `overflow-x: auto` — dentro de `overflow-hidden` a
+última coluna é CORTADA, não rolada. Captura de tela não distingue cortado de rolável: meça
+`scrollWidth` contra `clientWidth`.
 
 ### Tipografia
 
-**Archivo**, uma família só, via `next/font/google` com eixo de largura. A hierarquia sai de
-peso e largura dentro da mesma família: a cifra dominante usa a classe `.cifra` (largura 112%,
-peso 600, figuras tabulares).
+Duas famílias, pelo design, via `next/font/google`: **Syne** para display (título de página,
+título de modal, logotipo; classe `.display`, pesos 600/700/800) e **Archivo** para todo o
+resto. Cifra dominante: `.cifra`. Número em tabela: `.num` (figuras tabulares).
 
-A escala do Tailwind foi **redefinida** nos tokens, e o corpo da interface é `text-sm` (14px):
-`text-2xs` 12, `text-xs` 13, `text-sm` 14, `text-base` 15, `text-md` 16, `text-lg` 19,
-`text-xl` 22, `text-2xl` 28, `text-3xl` 40 — este último é a cifra dominante do Início.
+Escala (tokens em globals.css): `text-2xs` 11, `text-xs` 12,5, `text-sm` 14 (corpo),
+`text-base` 14,5, `text-md` 15, `text-lg` 19, `text-xl` 22, `text-2xl` 28 (título de página),
+`text-3xl` 52 (resultado do mês no Início), `text-4xl` 72 (pagantes no ponto de equilíbrio).
+
+**Não existe nenhum `text-[Npx]` no projeto.** Tamanho que a escala não tem se discute na
+escala, não se escapa dela.
 
 ### Caixa
 
-**Caixa de frase em tudo** — título, rótulo, item de navegação, cabeçalho de seção.
-"Início", "Eventos", "Precisa de atenção", "A pagar em aberto".
+**Caixa de frase em tudo** — título, botão, item de navegação, status. "Início", "Precisa de
+atenção", "Em aberto".
 
-**Caixa alta só em rótulo estrutural pequeno**: grupo da barra lateral e cabeçalho de coluna de
-tabela, com espacejamento aberto. Em nenhum outro lugar — e nunca sobre conteúdo.
+**Caixa alta com espacejamento aberto (`.rotulo`) só em rótulo estrutural pequeno**: grupo da
+barra lateral, cabeçalho de coluna, rótulo de campo e de métrica. Nunca sobre conteúdo.
 
 ### Forma e movimento
 
-Raio pequeno: `--raio` 6px, `--raio-grande` 10px. Cartão só onde existe navegação de verdade —
-moldura sem destino é decoração. No escuro, elevação é degrau de superfície mais borda; a
-sombra é reforço, não o mecanismo.
+Raios do design: `--raio-pequeno` 8px (chip), `--raio` 12px (botão, campo), `--raio-medio`
+16px, `--raio-grande` 22px (card). Cartão só onde existe navegação de verdade — moldura sem
+destino é decoração.
 
 Movimento só em `transform` e `opacity` — nunca `width`, `height` ou `box-shadow` em lista.
-Durações: `--dur-1` 80ms (hover), `--dur-2` 140ms (camada flutuante), `--dur-3` 220ms (diálogo).
-**Um único movimento automático por tela**; no Início é o preenchimento das barras. Nada de
-entrada deslizante bloco a bloco.
+Durações: `--dur-1` 80ms (hover), `--dur-2` 140ms (camada flutuante), `--dur-3` 220ms
+(diálogo). **Um único movimento automático por tela**; no Início é o crescimento das barras.
 
 ### Atalhos de teclado
 
@@ -463,37 +432,35 @@ lista mudava o valor do contexto, o que re-disparava o efeito de registro de tod
 mudava a lista de novo: laço infinito em toda tela. Ver DESAFIOS.md 1.11 antes de "simplificar"
 isso de volta para um contexto.
 
-### Estado do redesign
+### Peças comuns, para uma tela nova nascer certa
 
-**O redesenho está propagado em todas as telas.** Início foi o piloto; Eventos, Comparativo,
-Evento (`[id]`), Cadastros, Configurações e as telas de autenticação vieram depois e
-compartilham as mesmas peças.
+Todas as telas seguem o design system — inclusive as que ele não desenhou (autenticação,
+carregamento, páginas legais), feitas com as mesmas peças:
 
-O vocabulário comum, para uma tela nova nascer certa:
-
-- Contêiner da rota: `mx-auto w-full max-w-rota` (token `--container-rota`, 93.75rem, que
-  acompanha os 110% da raiz). Calha lateral `px-4 sm:px-6`.
-- Tabela de leitura: cabeçalho em caixa alta curta (`text-2xs uppercase tracking-[0.11em]`),
-  colunas de metadado em `w-px whitespace-nowrap`, só a coluna do nome em `w-full`, e lista
-  empilhada abaixo de `md` — rolagem lateral esconde justamente a coluna de valor.
-- Grade editável: a classe `.grade-densa` já põe o cabeçalho em caixa alta e o deixa
-  `sticky`. **Não embrulhe a grade em `overflow-hidden`** — isso cria contexto de rolagem e
-  mata o `sticky` do cabeçalho numa lista longa de custos.
-- Agrupamento: `Painel` (de `ui/basicos`) já traz raio, borda e cabeçalho.
-- Rótulo de domínio mora no módulo, em caixa de frase: `ROTULO_STATUS`, `ROTULO_TIPO_VALOR`,
-  `ROTULO_STATUS_PAGAMENTO`, `ROTULO_TIPO`, `ROTULO_PAPEL`. Nunca escreva o rótulo na tela.
-
-**Não existe mais nenhum `text-[Npx]` no projeto** — eram 195 antes do redesenho. Se você
-precisar de um tamanho que a escala não tem, o certo é discutir a escala, não escapar dela.
+- Rota: `<Rota>` + `<CabecalhoDePagina>` (`layout/cabecalho.tsx`). Contêiner, calha e título
+  em Syne já resolvidos.
+- Painel de dado: `Painel` (`ui/basicos`). Destaque em vidro: `Vidro`.
+- Filtro: `ControleSegmentado`, `BarraDeVidro`, `CampoDeBusca` (`ui/segmentado.tsx`). Filtro
+  é estado local, nunca URL.
+- Aviso: `FaixaDeAviso` (`ui/faixa-de-aviso.tsx`). Aviso repetido se AGREGA numa faixa — sete
+  linhas dizendo "vencida" competiriam com a agenda.
+- Liga/desliga: `Interruptor`. Chip: `Etiqueta` e `Selo`. Cifra: `Valor` (`lucro`,
+  `previsto`) e `Percentual`.
+- Ícone: `ui/icones.tsx`, na grade de 24 do design. Não instale biblioteca de ícones.
+- Tabela de leitura: `.tabela-leitura`, com lista empilhada abaixo de `md` — rolagem lateral
+  esconde justamente a coluna de valor. Grade editável: `.grade-densa`. **Não embrulhe a grade
+  em `overflow-hidden`**: isso mata o `sticky` do cabeçalho numa lista longa.
+- Rótulo de domínio mora no módulo, em caixa de frase (`ROTULO_STATUS`, `ROTULO_TIPO_CANAL`,
+  `ROTULO_USO`, `ROTULO_FORMA_PAGAMENTO`, `ROTULO_PAPEL`…). Nunca escreva o rótulo na tela.
 
 ### Gráfico
 
-`components/ui/grafico-de-barras.tsx` é a única figura de barras do sistema — o Início e o
-comparativo são adaptadores finos sobre ela. Base no zero (prejuízo desce), escala compartilhada
-entre positivo e negativo, prejuízo em vermelho, acento só no destaque. Teto de largura por
-barra e da figura inteira, senão poucas barras numa tela larga viram lajes. **Não instale
-biblioteca de gráfico** para um segundo tipo de figura sem checar antes o que ela custa no
-cliente.
+`components/ui/grafico-de-barras.tsx` é a única figura de barras do sistema; Início,
+Comparativo e Mensal são adaptadores finos sobre ela. Dois tons: `neutro` (barras em vidro
+cinza, o pico um degrau mais claro, só o destaque em gel lima) e `series` (lima apurado,
+violeta orçado, valor escrito em cima). Base no zero, prejuízo desce em rosa, escala
+compartilhada entre positivo e negativo. **Não instale biblioteca de gráfico** para um segundo
+tipo de figura sem checar antes o que ela custa no cliente.
 
 ### Como revisar uma tela
 
@@ -546,15 +513,25 @@ sozinha não vai encontrá-los:
 | **Locais como cadastro**, com endereço e capacidade | `modules/locais`, migrations 0006 e 0007 |
 | Editar evento (nome, cor, data, situação) | `formulario-de-evento.tsx`, modo `editar` |
 | Marcar como pago/recebido, em lote e linha a linha | grades de custos e receitas |
-| Interface a 110%, pastas por categoria, faixa de cor | seção 8 |
+| Pastas por categoria, faixa de cor | seção 8 |
+| **Design system** (Noite/Lima/Violeta) em todas as telas | seção 8 |
+| Evento em `rascunho`; categoria com `uso` (evento, fixo, ambos) | migration 0008 |
+| Pagamento PARCIAL, forma de pagamento e comprovante (só a forma) | migration 0008, `custos/comprovante.ts`, `api/custos/[id]/pagamento` |
+| Canal de venda com taxa; receita com canal | migration 0008, DESAFIOS.md 1.37 |
+| Seletor de organização na barra lateral; dados e exclusão da organização | `layout/casca.tsx`, `components/organizacao/` |
 
-**Fora de escopo por decisão, não por esquecimento:** pagamento PARCIAL (exige coluna
-`valor_pago_centavos`, um terceiro status e redefinir "em aberto" — é feature, não ajuste) e
-modal para adicionar custo (o dono do produto adiou).
+**Pagamento parcial** é `valor_pago_centavos` com status binário: "Parcial" é DERIVADO (pendente
+com pago > 0) e "em aberto" é devido − pago em toda soma de pendência. **O comprovante é só a
+forma:** o nome do arquivo é gravado, a URL fica nula — upload continua fora do escopo
+(DESAFIOS.md 1.38). **A taxa do canal é informativa**: não entra no resultado (DESAFIOS.md 1.37).
+
+**Fora de escopo por decisão, não por esquecimento:** modal para adicionar custo (o dono do
+produto adiou).
 
 ### As abas do evento, e o que cada uma é
 
-Custos · Vendas externas · Receitas · Contas a pagar · Cronograma · Ponto de equilíbrio.
+Custos · Receitas · Contas a pagar · Vendas externas · Divulgação · Ponto de equilíbrio.
+"Divulgação" é o cronograma da campanha (módulo `cronograma`); o nome da aba é o do design.
 
 **Vendas externas e Receitas leem o MESMO dado** (`receita_evento`) e usam a MESMA
 chave de cache. A diferença é de FORMA: receitas é grade densa, boa para fechar número;
@@ -618,8 +595,8 @@ Estão documentados no código e em DESAFIOS.md; não "corrija" nenhum sem ler o
   explícita em `lib/api.ts` (`registrarNoSentry`), porque o `responder()` engole o erro antes
   do `onRequestError` do framework. **Falta só a conta**: definir `SENTRY_DSN` e
   `NEXT_PUBLIC_SENTRY_DSN` liga tudo, sem tocar em código.
-- Trocar de organização não tem tela. O login carimba `activeOrganizationId` com a primeira
-  organização de que a pessoa é membro; quem tiver duas fica presa na primeira.
+- Trocar de organização: o seletor da barra lateral usa `organization.setActive` do Better
+  Auth. O login ainda carimba a PRIMEIRA organização; a troca vale para a sessão.
 - O cronograma não tem versão de celular própria: a grade de sete colunas encolhe, mas fica
   apertada. Mesma família de dívida da grade de custos.
 - ESLint avisa que o plugin do Next não foi detectado no flat config; as regras de

@@ -849,6 +849,54 @@ evidência.
 
 ---
 
+### 1.37 Taxa de canal: guardada, mostrada, e ainda FORA do resultado
+
+O design system trouxe canal com tipo (`venda` / `divulgacao`) e taxa ("Ingresso online
+8%"). A coluna `canal_post.percentual_taxa` existe, a tela Canais mostra quanto cada canal
+cobrou no mês, e `receita_evento.canal_id` diz por onde cada receita entrou.
+
+O que **não** existe: a taxa descontada do resultado do evento. Foi de propósito. Descontar
+muda o número de seis lugares ao mesmo tempo (cartões do evento, Início, comparativo, CSV,
+ponto de equilíbrio, mensal — a mesma lista de 1.30), e o sistema já tem um jeito de
+representar taxa de venda: custo PERCENTUAL sobre a receita (`tipo_valor = 'percentual'`), que
+entra em todas as seis contas. Ligar a taxa do canal também ao resultado **cobraria a mesma
+taxa duas vezes** em quem já lança "taxa da plataforma" como custo — e ninguém desconfia de um
+resultado menor.
+
+Para ligar de verdade, a decisão de produto é escolher UMA das duas representações: ou a taxa
+do canal gera o custo percentual sozinha (e o lançamento manual some), ou fica só informativa.
+Até lá, o rodapé da tela Canais avisa que a taxa "ainda não é descontada" do resultado, e o
+cálculo é o de sempre.
+
+---
+
+### 1.38 O design system mudou estrutura, não só aparência
+
+O pedido foi "o design está certo; se divergir em feature ou estrutura, priorize ele". A
+migration `0008_design_system.sql` é o que isso custou no banco, e tem passos de DADO escritos
+à mão entre o `ADD` e o resto (1.28):
+
+- **`rascunho`** entrou em `status_evento`. Evento em rascunho é o que ainda não foi fechado com
+  ninguém — antes de "planejado".
+- **`categoria.uso`** (`evento` | `fixo` | `ambos`). A grade do evento só oferece categoria de
+  evento; o mensal, só de fixo. A migration INFERE o uso de quem já existia pelo que cada
+  categoria tem lançado — marcar tudo como `ambos` teria sido seguro e inútil.
+- **Paleta de identidade trocou de oito para seis cores.** Os slugs antigos foram remapeados
+  no banco (`indigo → violeta`, `turquesa → lima`, `coral → rosa`, `azul → lilas`,
+  `ardosia → neutra`) e `lib/cores.ts` mantém o mesmo mapa para qualquer valor que escape.
+- **Pagamento parcial** (resolve 2.19 a): `custo_evento.valor_pago_centavos`. O status continua
+  binário — "Parcial" é DERIVADO (pendente com pago > 0), sem terceiro valor no enum. "Em
+  aberto" passou a ser devido − pago em toda parte que soma pendência.
+- **Comprovante de pagamento: só a forma.** `comprovante_nome` e `comprovante_url` existem, o
+  seletor aceita PDF e imagem até 10 MB (`custos/comprovante.ts`), e só o NOME é gravado — a URL
+  fica nula. Upload continua fora do escopo (seção 2 da especificação); o que falta para ligar é
+  o armazenamento, não o desenho.
+- **Receita tem canal** (`receita_evento.canal_id`, `on delete set null`).
+- **Excluir evento arquiva.** O botão diz "Excluir" porque é o que a pessoa quer; o dado fica,
+  porque o comparativo precisa dele.
+
+---
+
 ## Parte 2 — Pela frente
 
 ### 2.19 O que está aberto agora, e por que cada um ficou de fora
@@ -856,12 +904,9 @@ evidência.
 Estado no fim da rodada de pedidos do dono do produto. Nenhum destes é esquecimento; os três
 primeiros têm motivo técnico, o quarto é decisão dele.
 
-**a) Pagamento PARCIAL não é representável.** `statusPagamento` é binário (pendente/pago) e
-`valorRealizadoCentavos` significa "quanto o custo FOI", não "quanto foi pago". Um modal de
-parcial escreveria num campo com outro significado e o "em aberto" da fila de pagamento passaria
-a mentir. Fazer direito pede: coluna `valor_pago_centavos`, um terceiro status, e redefinir
-"em aberto" como total menos pago — o que muda o número do Início e o da tela de contas a pagar.
-**É feature, não ajuste**, e precisa de decisão de produto antes de código.
+**a) Pagamento PARCIAL — RESOLVIDO pelo design system (ver 1.38).** O caminho foi o descrito
+aqui, menos o terceiro status: `valor_pago_centavos` e "em aberto" como devido − pago. O status
+"parcial" é derivado, o que evitou mexer no enum e em todo `where` que o lê.
 
 **b) Modal para adicionar custo: adiado pelo dono do produto.** A recomendação registrada é
 modal COM `Enter` salvando e abrindo outro em branco — modal é melhor para o primeiro custo
@@ -875,8 +920,8 @@ Truncar texto livre em grade densa é comportamento de planilha, e a célula é 
 revela o texto. **Não confunda com o caso do botão (1.35)**: dado truncado ainda se alcança,
 controle fora da tela não.
 
-**d) O que já estava aberto e continua:** teste de integração do fluxo de convite (2.18), tela
-de trocar de organização (2.18), cronograma sem versão de celular (2.18), Sentry sem DSN (2.12),
+**d) O que já estava aberto e continua:** teste de integração do fluxo de convite (2.18),
+cronograma sem versão de celular (2.18), Sentry sem DSN (2.12),
 e as pendências operacionais do dono do produto — domínio, remetente verificado no Resend,
 Vercel, Neon, texto de termos e privacidade, backup (2.9) e migração dos dados que o cliente já
 tem (2.11).

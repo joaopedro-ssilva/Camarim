@@ -10,8 +10,25 @@ export interface ReceitaVisivel {
   comprador: string | null
   /** Anotação livre e longa da venda: lista de nomes, combinado, contexto. */
   observacoes: string | null
+  /** Canal de venda por onde entrou (ingresso online, lista de promoter). */
+  canalId: string | null
   ehBilheteria: boolean
   valorPrevistoCentavos: number
   valorRealizadoCentavos: number | null
   ordem: number
+}
+
+/** Receita somada por canal de venda num período — a tela de Canais. */
+export interface ReceitaPorCanal {
+  canalId: string
+  /** Σ do recebido. Receita ainda não recebida não entra. */
+  recebidoCentavos: number
+  /** Quantos lançamentos com valor recebido. */
+  lancamentos: number
+}
+
+/** Receita recebida por categoria num período — a tela de Categorias. */
+export interface ReceitaPorCategoria {
+  categoriaId: string
+  recebidoCentavos: number
 }

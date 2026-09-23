@@ -27,23 +27,23 @@ export default function PaginaDeRecuperacao() {
 
   if (enviado) {
     return (
-      <div className="flex flex-col gap-3 border border-linha bg-elevado p-5">
-        <h1 className="text-base font-semibold text-tinta">confira seu e-mail</h1>
+      <div className="vidro flex flex-col gap-4 rounded-[var(--raio-grande)] p-7">
+        <h1 className="display text-2xl font-bold text-tinta-forte">Confira seu e-mail</h1>
         <p className="text-sm leading-relaxed text-tinta2">
-          se existe conta com <span className="text-tinta">{email}</span>, o link de redefinição
+          Se existe conta com <span className="text-tinta">{email}</span>, o link de redefinição
           já está a caminho. ele vale por uma hora.
         </p>
         <Link href="/entrar" className="text-sm text-acento underline-offset-2 hover:underline">
-          voltar para entrar
+          Voltar para entrar
         </Link>
       </div>
     )
   }
 
   return (
-    <form onSubmit={enviar} className="flex flex-col gap-4 border border-linha bg-elevado p-5">
+    <form onSubmit={enviar} className="vidro flex flex-col gap-5 rounded-[var(--raio-grande)] p-7">
       <div>
-        <h1 className="text-base font-semibold text-tinta">Recuperar senha</h1>
+        <h1 className="display text-2xl font-bold text-tinta-forte">Recuperar senha</h1>
         <p className="mt-1 text-sm text-tinta3">Mandamos um link para criar outra.</p>
       </div>
 
@@ -60,12 +60,12 @@ export default function PaginaDeRecuperacao() {
         )}
       </Campo>
 
-      <Botao type="submit" variante="primario" carregando={enviando} className="justify-center">
+      <Botao type="submit" variante="primario" carregando={enviando} className="w-full">
         Enviar link
       </Botao>
 
       <Link href="/entrar" className="text-sm text-tinta3 underline-offset-2 hover:underline">
-        voltar para entrar
+        Voltar para entrar
       </Link>
     </form>
   )

@@ -6,19 +6,21 @@ export interface MesNoGrafico {
   mes: number
   rotulo: string
   resultado: number
-  /** O mês que a tela está mostrando. Ganha o acento. */
+  /** O mês que a tela está mostrando. Ganha o gel lima. */
   atual: boolean
 }
 
 /**
- * Evolução do resultado nos últimos meses.
- *
- * Adaptador sobre `GraficoDeBarras`: traduz mês em barra e nada mais. O desenho
- * — base no zero, escala compartilhada, prejuízo em vermelho — mora na peça
- * compartilhada, que o comparativo entre eventos também usa. Duas cópias do
- * mesmo gráfico divergiriam na primeira correção.
+ * Evolução do resultado nos últimos meses — adaptador sobre `GraficoDeBarras`,
+ * que traduz mês em barra e nada mais.
  */
-export function GraficoDeMeses({ meses }: { meses: MesNoGrafico[] }) {
+export function GraficoDeMeses({
+  meses,
+  legenda = 'Últimos doze meses',
+}: {
+  meses: MesNoGrafico[]
+  legenda?: string
+}) {
   const barras: BarraDoGrafico[] = meses.map((mes) => ({
     id: `${mes.ano}-${mes.mes}`,
     rotulo: mes.rotulo,
@@ -27,5 +29,5 @@ export function GraficoDeMeses({ meses }: { meses: MesNoGrafico[] }) {
     titulo: `${mes.rotulo}/${mes.ano}: ${formatarValorCompacto(mes.resultado)}`,
   }))
 
-  return <GraficoDeBarras barras={barras} legenda="Últimos doze meses" />
+  return <GraficoDeBarras barras={barras} legenda={legenda} />
 }

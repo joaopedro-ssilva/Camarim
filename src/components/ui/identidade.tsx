@@ -36,10 +36,14 @@ export function iniciaisDoEvento(nome: string): string {
   return `${palavras[0]![0]}${palavras[1]![0]}`.toUpperCase()
 }
 
+/* Tamanhos do design: 32 na ficha, 36 na lista, 44 no card de local e 46 no
+   cabeçalho do evento. Raio acompanha — quadrado grande com raio pequeno lê
+   como botão. */
 const TAMANHOS = {
-  pequeno: 'size-6 text-2xs rounded-[var(--raio-pequeno)]',
-  normal: 'size-8 text-xs rounded-[var(--raio)]',
-  grande: 'size-10 text-sm rounded-[var(--raio)]',
+  pequeno: 'size-8 text-2xs rounded-[10px]',
+  normal: 'size-9 text-xs rounded-[10px]',
+  medio: 'size-11 text-sm rounded-[13px]',
+  grande: 'size-11.5 text-sm rounded-[13px]',
 } as const
 
 /**
@@ -66,7 +70,7 @@ export function EmblemaDeEvento({
       aria-hidden
       title={nome}
       className={cn(
-        'grid shrink-0 place-items-center font-semibold ring-1 ring-inset',
+        'grid shrink-0 place-items-center font-bold tracking-[0.02em] ring-1 ring-inset',
         TAMANHOS[tamanho],
         CLASSES_DA_COR[escolhida].emblema,
         className,
@@ -99,7 +103,7 @@ export function PontoDeCategoria({
     <span
       aria-hidden
       className={cn(
-        'inline-block size-2 shrink-0 rounded-full',
+        'inline-block size-2.5 shrink-0 rounded-[3px]',
         CLASSES_DA_COR[escolhida].ponto,
         className,
       )}

@@ -4,11 +4,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Vazio } from '@/components/ui/basicos'
 import { Botao } from '@/components/ui/botao'
-import { IconeMais } from '@/components/ui/icones'
+import { IconeChevron, IconeLapis, IconeMais, IconeMegafone } from '@/components/ui/icones'
 import { useAvisos } from '@/components/ui/avisos'
 import { atualizar, buscar, mensagemDoErro } from '@/lib/http'
 import {
   dataISODeInstante,
+  diferencaEmDias,
   formatarDataCurta,
   formatarHora,
   formatarMesAno,
@@ -29,15 +30,14 @@ import { FormularioDePost } from './formulario-de-post'
 import { JanelaDaCampanha } from './janela-da-campanha'
 
 /**
- * Cronograma de divulgação (fase 9).
+ * Divulgação do evento (design system, "Evento · Divulgação").
  *
  * Calendário desenhado à mão, como a especificação exige: uma grade de sete
- * colunas gerada a partir do domingo, com os dias fora da janela esmaecidos e
- * os posts como chips no dia. Nenhuma biblioteca de calendário — o que este
- * produto precisa é uma grade com chips, não um motor de agendamento.
+ * colunas gerada a partir do domingo, UM MÊS por vez com setas, a janela da
+ * campanha tingida de violeta e o dia da festa marcado. Nenhuma biblioteca de
+ * calendário — o que este produto precisa é uma grade com chips.
  *
- * Toda a geometria vem de `domain/calendario`, que é puro e testado. Este
- * componente só desenha e trata clique.
+ * Toda a geometria vem de `domain/calendario`, que é puro e testado.
  *
  * A campanha não existe até alguém definir a janela. Uma campanha implícita, do
  * dia da criação até a festa, encheria a tela de dias vazios que ninguém pediu.
@@ -45,6 +45,7 @@ import { JanelaDaCampanha } from './janela-da-campanha'
 export function CronogramaDoEvento({
   eventoId,
   dataDoEvento,
+  eventoCancelado = false,
   inicial,
   canais,
   timezone,
@@ -53,7 +54,9 @@ export function CronogramaDoEvento({
   eventoId: string
   /** Instante de início do evento; a régua de "faltam N dias" sai dele. */
   dataDoEvento: Date
+  eventoCancelado?: boolean
   inicial: Cronograma
+  /** Só os canais de DIVULGAÇÃO. */
   canais: CanalVisivel[]
   timezone: string
   podeEditar: boolean
@@ -64,6 +67,7 @@ export function CronogramaDoEvento({
   const [janelaAberta, setJanelaAberta] = useState(false)
   const [postEmFoco, setPostEmFoco] = useState<PostVisivel | null>(null)
   const [diaEmFoco, setDiaEmFoco] = useState<DataISO | null>(null)
+  const [indiceDoMes, setIndiceDoMes] = useState<number | null>(null)
 
   const { data: cronograma = inicial } = useQuery({
     queryKey: chaves.cronograma(eventoId),
@@ -108,10 +112,7 @@ export function CronogramaDoEvento({
               ...atual,
               posts: atual.posts.map((item) =>
                 item.id === post.id
-                  ? {
-                      ...item,
-                      status: item.status === 'publicado' ? 'planejado' : 'publicado',
-                    }
+                  ? { ...item, status: item.status === 'publicado' ? 'planejado' : 'publicado' }
                   : item,
               ),
             }
@@ -129,13 +130,14 @@ export function CronogramaDoEvento({
 
   if (!cronograma.campanha) {
     return (
-      <>
+      <section className="solido mt-5 rounded-[var(--raio-grande)]">
         <Vazio
+          icone={<IconeMegafone />}
           titulo="Nenhuma campanha definida"
           descricao="Diga em que janela a divulgação acontece e o calendário aparece aqui, pronto para receber os posts."
           acao={
             podeEditar ? (
-              <Botao variante="primario" onClick={() => setJanelaAberta(true)}>
+              <Botao variante="secundario" onClick={() => setJanelaAberta(true)}>
                 Definir a janela
               </Botao>
             ) : null
@@ -150,45 +152,63 @@ export function CronogramaDoEvento({
             aoFechar={() => setJanelaAberta(false)}
           />
         ) : null}
-      </>
+      </section>
     )
   }
 
+  const campanha = cronograma.campanha
+  const duracao = diferencaEmDias(campanha.dataInicio, campanha.dataFim) + 1
+  const diasAteAbrir = diferencaEmDias(hoje, campanha.dataInicio)
+
+  // Mês de abertura: o de hoje se estiver na janela, senão o primeiro da campanha.
+  const indicePadrao = Math.max(
+    0,
+    meses.findIndex((mes) => mes.dias.some((dia) => dia.data === hoje && dia.doMes)),
+  )
+  const indice = Math.min(indiceDoMes ?? indicePadrao, meses.length - 1)
+  const mesDaGrade = meses[indice]
   const publicados = cronograma.posts.filter((post) => post.status === 'publicado').length
 
   return (
-    <div className="py-5">
-      <header className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
+    <section className="solido mt-5 overflow-hidden rounded-[var(--raio-grande)]">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-linha px-5.5 py-5">
         <div className="min-w-0">
-          <h3 className="text-sm font-medium text-tinta">
-            {cronograma.campanha.nome ?? 'Campanha'}
-          </h3>
-          <p className="num mt-0.5 text-xs text-tinta3">
-            {formatarDataCurta(cronograma.campanha.dataInicio)}
-            <span aria-hidden className="mx-1.5 text-tinta3/60">
-              —
-            </span>
-            {formatarDataCurta(cronograma.campanha.dataFim)}
-            <span aria-hidden className="mx-1.5 text-tinta3/50">
-              ·
-            </span>
+          <span className="rotulo">Campanha</span>
+          <span className="mt-1.5 flex items-center gap-2">
+            <h3 className="text-lg font-semibold text-tinta-forte">{campanha.nome ?? 'Campanha'}</h3>
+            {podeEditar ? (
+              <button
+                type="button"
+                onClick={() => setJanelaAberta(true)}
+                aria-label="Editar a campanha"
+                className="grid size-7 place-items-center rounded-[8px] text-tinta3 hover:bg-white/[0.06] hover:text-tinta"
+              >
+                <IconeLapis className="size-3.5" />
+              </button>
+            ) : null}
+          </span>
+          <p className="num mt-1 text-xs text-tinta3">
+            {formatarDataCurta(campanha.dataInicio)} → {formatarDataCurta(campanha.dataFim)} ·{' '}
+            {plural(duracao, 'dia', 'dias')} ·{' '}
             {cronograma.posts.length === 0
-              ? 'Nenhum post'
+              ? 'nenhum post'
               : `${plural(cronograma.posts.length, 'post', 'posts')}, ${publicados} publicado${publicados === 1 ? '' : 's'}`}
           </p>
         </div>
 
         {podeEditar ? (
-          <div className="flex items-center gap-2">
-            <Botao variante="fantasma" tamanho="sm" onClick={() => setJanelaAberta(true)}>
+          <div className="flex items-center gap-2.5">
+            <Botao variante="secundario" tamanho="sm" onClick={() => setJanelaAberta(true)}>
               Ajustar janela
             </Botao>
             <Botao
-              variante="secundario"
+              variante="primario"
               tamanho="sm"
+              disabled={canais.length === 0}
+              title={canais.length === 0 ? 'Cadastre um canal de divulgação primeiro' : undefined}
               onClick={() => {
                 setPostEmFoco(null)
-                setDiaEmFoco(cronograma.campanha?.dataInicio ?? null)
+                setDiaEmFoco(hoje >= campanha.dataInicio && hoje <= campanha.dataFim ? hoje : campanha.dataInicio)
               }}
             >
               <IconeMais className="size-4" />
@@ -198,20 +218,63 @@ export function CronogramaDoEvento({
         ) : null}
       </header>
 
-      <div className="flex flex-col gap-6">
-        {meses.map((mesDaGrade) => (
-          <section key={`${mesDaGrade.ano}-${mesDaGrade.mes}`}>
-            <h4 className="mb-2 text-xs font-medium text-tinta2">
-              {formatarMesAno(mesDaGrade.ano, mesDaGrade.mes)}
-            </h4>
+      {mesDaGrade ? (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-linha px-4 py-3">
+            <span className="flex items-center gap-1">
+              <Botao
+                variante="fantasma"
+                tamanho="icone-sm"
+                aria-label="Mês anterior"
+                disabled={indice === 0}
+                onClick={() => setIndiceDoMes(indice - 1)}
+              >
+                <IconeChevron className="size-4 rotate-180" />
+              </Botao>
+              <span className="min-w-36 px-1 text-center text-sm font-semibold text-tinta-forte">
+                {formatarMesAno(mesDaGrade.ano, mesDaGrade.mes)}
+              </span>
+              <Botao
+                variante="fantasma"
+                tamanho="icone-sm"
+                aria-label="Próximo mês"
+                disabled={indice >= meses.length - 1}
+                onClick={() => setIndiceDoMes(indice + 1)}
+              >
+                <IconeChevron className="size-4" />
+              </Botao>
+            </span>
+            <span className="flex items-center gap-4 text-xs text-tinta2">
+              <span className="flex items-center gap-1.5">
+                <span aria-hidden className="size-3 rounded-[3px] border border-violeta-borda bg-violeta-suave" />
+                janela de divulgação
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span
+                  aria-hidden
+                  className={cn(
+                    'size-3 rounded-[3px] border',
+                    eventoCancelado
+                      ? 'border-critico-borda bg-critico-suave'
+                      : 'border-acento-borda bg-acento-suave',
+                  )}
+                />
+                dia da festa
+              </span>
+            </span>
+            <span className="text-xs text-tinta3">
+              {diasAteAbrir > 0
+                ? `A janela abre em ${plural(diasAteAbrir, 'dia', 'dias')}. `
+                : ''}
+              {podeEditar ? 'Passe o mouse num dia para agendar.' : ''}
+            </span>
+          </div>
 
-            <div className="overflow-hidden rounded-[var(--raio-grande)] border border-linha">
+          <div className="overflow-x-auto">
+            <div className="min-w-[44rem]">
               <div className="grid grid-cols-7 border-b border-linha bg-afundado">
                 {DIAS_DA_SEMANA.map((dia) => (
-                  <span
-                    key={dia}
-                    className="px-2 py-1.5 text-center text-2xs uppercase tracking-[0.11em] text-tinta3"
-                  >
+                  <span key={dia} className="rotulo px-3 py-3">
                     {dia}
                   </span>
                 ))}
@@ -225,9 +288,11 @@ export function CronogramaDoEvento({
                     posts={postsPorDia.get(dia.data) ?? []}
                     ehHoje={dia.data === hoje}
                     ehDoEvento={dia.data === diaDoEvento}
+                    ehAbertura={dia.data === campanha.dataInicio}
+                    eventoCancelado={eventoCancelado}
                     diasAteEvento={diasAteOEvento(dia.data, diaDoEvento)}
                     timezone={timezone}
-                    podeEditar={podeEditar}
+                    podeEditar={podeEditar && canais.length > 0}
                     aoAbrirDia={() => {
                       setPostEmFoco(null)
                       setDiaEmFoco(dia.data)
@@ -241,14 +306,14 @@ export function CronogramaDoEvento({
                 ))}
               </div>
             </div>
-          </section>
-        ))}
-      </div>
+          </div>
+        </>
+      ) : null}
 
       {diaEmFoco !== null ? (
         <FormularioDePost
           aberto
-          campanhaId={cronograma.campanha.id}
+          campanhaId={campanha.id}
           eventoId={eventoId}
           canais={canais}
           dia={diaEmFoco}
@@ -265,28 +330,26 @@ export function CronogramaDoEvento({
         <JanelaDaCampanha
           aberto
           eventoId={eventoId}
-          campanha={cronograma.campanha}
+          campanha={campanha}
           diaDoEvento={diaDoEvento}
           aoFechar={() => setJanelaAberta(false)}
         />
       ) : null}
-    </div>
+    </section>
   )
 }
 
 /**
- * Um dia da grade.
- *
- * O dia da festa ganha o acento e uma etiqueta: numa grade de 35 células
- * iguais, achar a data do evento sem marcação custa segundos toda vez. Dias
- * fora da janela ficam esmaecidos e não aceitam clique — a especificação pede
- * exatamente isso.
+ * Um dia da grade. Na janela, tingido de violeta (o que ainda vai acontecer);
+ * o dia da festa, marcado; fora do mês, esmaecido.
  */
 function Celula({
   dia,
   posts,
   ehHoje,
   ehDoEvento,
+  ehAbertura,
+  eventoCancelado,
   diasAteEvento,
   timezone,
   podeEditar,
@@ -298,6 +361,8 @@ function Celula({
   posts: PostVisivel[]
   ehHoje: boolean
   ehDoEvento: boolean
+  ehAbertura: boolean
+  eventoCancelado: boolean
   diasAteEvento: number
   timezone: string
   podeEditar: boolean
@@ -311,36 +376,29 @@ function Celula({
   return (
     <div
       className={cn(
-        'group/celula relative flex min-h-[5.5rem] flex-col gap-1 border-b border-r border-linha-sutil p-1.5',
+        'group/celula relative flex min-h-26 flex-col gap-1.5 border-b border-r border-linha-sutil p-3',
         '[&:nth-child(7n)]:border-r-0',
-        !dia.doMes && 'bg-afundado/40',
-        !dia.naJanela && 'opacity-40',
-        ehDoEvento && 'bg-acento-suave',
+        !dia.doMes && 'bg-black/20',
+        dia.naJanela && dia.doMes && 'bg-[rgba(169,139,255,0.06)]',
+        ehDoEvento && (eventoCancelado ? 'bg-[rgba(255,77,109,0.08)]' : 'bg-[rgba(188,242,63,0.07)]'),
       )}
     >
       <div className="flex items-center justify-between gap-1">
         <span
           className={cn(
-            'num text-2xs',
-            ehDoEvento
-              ? 'font-semibold text-acento'
-              : ehHoje
-                ? 'font-semibold text-tinta'
-                : dia.doMes
-                  ? 'text-tinta2'
-                  : 'text-tinta3',
+            'num text-sm',
+            ehHoje || ehDoEvento ? 'font-bold text-tinta-forte' : dia.doMes ? 'font-semibold text-tinta' : 'text-tinta4',
           )}
         >
           {numero}
         </span>
-        {ehDoEvento ? (
-          <span className="text-2xs font-medium text-acento">Festa</span>
-        ) : dia.naJanela && diasAteEvento > 0 ? (
+        {dia.naJanela && !ehDoEvento && diasAteEvento > 0 ? (
           <span className="num text-2xs text-tinta3 opacity-0 transition-opacity group-hover/celula:opacity-100">
             −{diasAteEvento}d
           </span>
         ) : null}
       </div>
+      {ehAbertura ? <span className="text-2xs font-semibold text-violeta">abre a janela</span> : null}
 
       {posts.map((post) => (
         <Chip
@@ -353,19 +411,32 @@ function Celula({
         />
       ))}
 
-      {clicavel ? (
+      {ehDoEvento ? (
+        <span
+          className={cn(
+            'mt-auto inline-flex items-center gap-1.5 self-start rounded-full border px-2.5 py-0.5 text-2xs font-semibold',
+            eventoCancelado
+              ? 'border-critico-borda bg-critico-suave text-critico'
+              : 'border-acento-borda bg-acento-suave text-acento',
+          )}
+        >
+          <span aria-hidden className="size-[5px] rounded-full bg-current" />
+          {eventoCancelado ? 'Festa · cancelada' : 'Festa'}
+        </span>
+      ) : clicavel ? (
         <button
           type="button"
           onClick={aoAbrirDia}
           aria-label={`Adicionar post em ${formatarDataCurta(dia.data)}`}
           className={cn(
-            'mt-auto self-stretch rounded-[var(--raio-pequeno)] py-0.5 text-center text-2xs',
-            'text-tinta3 opacity-0 transition-opacity duration-[var(--dur-1)]',
-            'hover:bg-realce hover:text-tinta group-hover/celula:opacity-100',
+            'mt-auto flex items-center justify-center gap-1 self-stretch rounded-[8px] border border-dashed border-acento-borda py-1.5',
+            'text-xs font-semibold text-acento opacity-0 transition-opacity duration-[var(--dur-1)]',
+            'hover:bg-acento-suave group-hover/celula:opacity-100',
             'focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-foco',
           )}
         >
-          + post
+          <IconeMais className="size-3" />
+          Post
         </button>
       ) : null}
     </div>
@@ -373,10 +444,7 @@ function Celula({
 }
 
 /**
- * O post como chip.
- *
- * Publicado fica riscado e apagado, não verde: o acento marca ação, e um post
- * já publicado é justamente o que não pede mais nada (regra 1 da seção 8).
+ * O post como chip. Publicado fica riscado e apagado: é o que já não pede nada.
  */
 function Chip({
   post,
@@ -401,17 +469,17 @@ function Chip({
         onClick={aoAbrir}
         title={`${post.canalNome} · ${formatarHora(post.dataHora, timezone)}${post.titulo ? ` · ${post.titulo}` : ''}`}
         className={cn(
-          'min-w-0 flex-1 truncate rounded-[var(--raio-pequeno)] px-1.5 py-0.5 text-left text-2xs',
-          'border transition-colors duration-[var(--dur-1)]',
+          'min-w-0 flex-1 truncate rounded-[6px] border px-1.5 py-0.5 text-left text-2xs',
+          'transition-colors duration-[var(--dur-1)]',
           'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-foco',
           publicado
             ? 'border-linha bg-transparent text-tinta3 line-through'
             : cancelado
               ? 'border-linha bg-transparent text-tinta3 opacity-60'
-              : 'border-linha-forte bg-realce text-tinta2 hover:border-acento hover:text-tinta',
+              : 'border-violeta-borda bg-violeta-suave text-previsto hover:text-tinta-forte',
         )}
       >
-        <span className="num mr-1 text-tinta3">{formatarHora(post.dataHora, timezone)}</span>
+        <span className="num mr-1 opacity-70">{formatarHora(post.dataHora, timezone)}</span>
         {post.titulo ?? post.canalNome}
       </button>
 
@@ -424,10 +492,9 @@ function Chip({
           className={cn(
             'grid size-4 shrink-0 place-items-center rounded-full border text-2xs leading-none',
             'transition-colors duration-[var(--dur-1)]',
-            'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-foco',
             publicado
-              ? 'border-pronto/50 text-pronto'
-              : 'border-linha-forte text-tinta3 hover:border-pronto/50 hover:text-pronto',
+              ? 'border-acento-borda text-acento'
+              : 'border-linha-forte text-tinta3 hover:border-acento-borda hover:text-acento',
           )}
         >
           <span aria-hidden>✓</span>
@@ -436,4 +503,3 @@ function Chip({
     </span>
   )
 }
-

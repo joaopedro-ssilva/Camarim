@@ -181,6 +181,7 @@ export interface LinhasDoEvento {
     percentual: string
     valorRealizadoCentavos: number | null
     statusPagamento: 'pendente' | 'pago'
+    valorPagoCentavos: number | null
   }>
   receitas: Array<{
     eventoId: string
@@ -206,6 +207,7 @@ export async function linhasDosEventos(
         percentual: custoEvento.percentual,
         valorRealizadoCentavos: custoEvento.valorRealizadoCentavos,
         statusPagamento: custoEvento.statusPagamento,
+        valorPagoCentavos: custoEvento.valorPagoCentavos,
       })
       .from(custoEvento)
       .where(

@@ -68,29 +68,22 @@ export type EntradaAtualizarPessoa = z.infer<typeof atualizarPessoa>
 export type FiltroPessoas = z.infer<typeof filtroPessoas>
 
 /**
- * A cor de identidade de cada tipo de pessoa.
+ * A cor de cada tipo de pessoa — a do design system (tela de Pessoas e
+ * "Marcadores e fichas"): DJ lima, promoter âmbar, equipe violeta, fornecedor
+ * neutro.
  *
- * ## Por que NAO e verde
+ * A versão anterior recusava o verde para DJ porque verde era o acento de
+ * AÇÃO. O design redefiniu o lima como marca e o trouxe para a identidade (a
+ * série "Quarta Universitária" também é lima), e o design vale.
  *
- * O pedido do dono do produto foi "a tag de cada pessoa podia ficar em verde
- * pra tela ter mais contraste". O objetivo (contraste) esta certo; o verde,
- * nao. Verde e o acento, e acento significa ACAO e ESTADO ATIVO (secao 8, regra
- * 1). Uma lista de doze pessoas com vinte chips verdes faz duas coisas ruins:
- * gasta o orcamento de 10 0e acento na tela, e faz chip de classificacao
- * parecer clicavel.
- *
- * Tipo de pessoa e classificacao — responde QUEM e, nao o que fazer. Essa
- * pergunta ja tem camada propria no sistema: a cor de identidade. Entao o chip
- * usa a paleta fechada, uma cor fixa por tipo, e o contraste vem dai.
- *
- * Cor FIXA por tipo, e nao derivada do nome: aqui o valor e categorico e
- * pequeno (cinco), entao a memoria visual funciona melhor com mapa estavel do
- * que com hash. DJ e sempre violeta.
+ * Cor FIXA por tipo, e não derivada do nome: aqui o valor é categórico e
+ * pequeno (cinco), então a memória visual funciona melhor com mapa estável do
+ * que com hash. DJ é sempre lima.
  */
 export const COR_DO_TIPO: Record<TipoPessoa, CorDeIdentidade> = {
-  dj: "violeta",
-  promoter: "azul",
-  fornecedor: "ambar",
-  equipe: "turquesa",
-  outro: "ardosia",
+  dj: 'lima',
+  promoter: 'ambar',
+  fornecedor: 'neutra',
+  equipe: 'violeta',
+  outro: 'lilas',
 }

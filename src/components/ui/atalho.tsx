@@ -152,11 +152,11 @@ export function Tecla({
     <kbd
       aria-hidden
       className={cn(
-        'inline-flex h-[17px] min-w-[17px] select-none items-center justify-center',
-        'rounded-[var(--raio-pequeno)] border px-1 text-2xs font-medium leading-none',
+        'inline-flex h-[22px] min-w-[22px] select-none items-center justify-center',
+        'rounded-[7px] px-1.5 text-2xs font-bold leading-none',
         tom === 'sobre-acento'
-          ? 'border-black/20 bg-black/10 text-[var(--sobre-acento)]/75'
-          : 'border-linha-forte bg-afundado text-tinta3',
+          ? 'bg-white/40 text-[var(--sobre-acento)] shadow-[inset_0_1px_0_rgba(255,255,255,0.7),inset_0_0_0_1px_rgba(7,6,11,0.12)]'
+          : 'border border-linha-forte bg-afundado text-tinta2',
         className,
       )}
     >

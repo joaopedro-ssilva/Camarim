@@ -5,7 +5,7 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Executor } from '@/db/escopo'
 import { categoria, custoEvento, evento, pessoa } from '@/db/schema'
 import { bpsDePercentual, percentualDeBps } from '@/lib/money'
-import type { StatusPagamento, TipoValorCusto } from '../schema'
+import type { FormaPagamento, StatusPagamento, TipoValorCusto } from '../schema'
 import type { CustoVisivel, PendenciaVisivel } from '../types'
 
 const colunas = {
@@ -24,6 +24,9 @@ const colunas = {
   statusPagamento: custoEvento.statusPagamento,
   dataVencimento: custoEvento.dataVencimento,
   dataPagamento: custoEvento.dataPagamento,
+  valorPagoCentavos: custoEvento.valorPagoCentavos,
+  formaPagamento: custoEvento.formaPagamento,
+  comprovanteNome: custoEvento.comprovanteNome,
   ordem: custoEvento.ordem,
 }
 
@@ -43,12 +46,20 @@ type LinhaCrua = {
   statusPagamento: StatusPagamento
   dataVencimento: string | null
   dataPagamento: string | null
+  valorPagoCentavos: number | null
+  formaPagamento: string | null
+  comprovanteNome: string | null
   ordem: number
 }
 
 function paraVisivel(linha: LinhaCrua): CustoVisivel {
-  const { percentual, ...resto } = linha
-  return { ...resto, percentualBps: bpsDePercentual(percentual) }
+  const { percentual, formaPagamento, ...resto } = linha
+  return {
+    ...resto,
+    // O CHECK do banco garante o conjunto; o cast só devolve o tipo estreito.
+    formaPagamento: formaPagamento as FormaPagamento | null,
+    percentualBps: bpsDePercentual(percentual),
+  }
 }
 
 export async function listarDoEvento(
@@ -123,9 +134,14 @@ export async function pendencias(
       eventoDataInicio: linha.eventoDataInicio,
       // Custo percentual só ganha valor quando há receita; a tela de contas a
       // pagar recebe esse número já resolvido pelo service.
+      // Pagamento parcial desconta do devido: "o restante continua em aberto".
       valorEmAbertoCentavos:
         visivel.tipoValor === 'fixo'
-          ? (visivel.valorRealizadoCentavos ?? visivel.valorOrcadoCentavos)
+          ? Math.max(
+              0,
+              (visivel.valorRealizadoCentavos ?? visivel.valorOrcadoCentavos) -
+                (visivel.valorPagoCentavos ?? 0),
+            )
           : 0,
     }
   })
@@ -196,6 +212,9 @@ export interface AlteracoesCusto {
   statusPagamento?: StatusPagamento
   dataVencimento?: string | null
   dataPagamento?: string | null
+  valorPagoCentavos?: number | null
+  formaPagamento?: FormaPagamento | null
+  comprovanteNome?: string | null
   ordem?: number
 }
 

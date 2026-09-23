@@ -5,8 +5,11 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/ui'
 
 /**
- * Menu de ações de linha (duplicar, arquivar, excluir).
+ * Menu de ações (duplicar, arquivar, excluir). Vidro, porque flutua.
  * Fica atrás de um botão de ícone para não gastar largura na grade.
+ *
+ * Item de perigo fica por último e separado por um divisor — é o desenho do
+ * design system, e a distância é o que evita o clique errado.
  */
 export interface ItemDeMenu {
   rotulo: string
@@ -15,16 +18,20 @@ export interface ItemDeMenu {
   desabilitado?: boolean
   /** Motivo da desabilitação, mostrado como title. */
   motivo?: string
+  icone?: ReactNode
 }
 
 export function Menu({
   gatilho,
   itens,
   alinhamento = 'end',
+  titulo,
 }: {
   gatilho: ReactNode
   itens: ItemDeMenu[]
   alinhamento?: 'start' | 'center' | 'end'
+  /** Cabeçalho em caixa alta: o nome do que o menu afeta. */
+  titulo?: string
 }) {
   return (
     <DropdownMenu.Root>
@@ -34,25 +41,36 @@ export function Menu({
           align={alinhamento}
           sideOffset={4}
           className={cn(
-            'z-50 min-w-44 rounded-[var(--raio-grande)] border border-linha-forte bg-elevado p-1',
-            'shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6)]',
+            'camada-entra z-50 min-w-48 rounded-[var(--raio-medio)] border border-[var(--vidro-borda)] p-1.5',
+            'bg-realce/90 shadow-elev2 backdrop-blur-xl',
           )}
         >
-          {itens.map((item) => (
-            <DropdownMenu.Item
-              key={item.rotulo}
-              disabled={item.desabilitado}
-              onSelect={item.aoEscolher}
-              title={item.motivo}
-              className={cn(
-                'cursor-default rounded-[var(--raio)] px-2 py-1.5 text-sm outline-none',
-                'data-[highlighted]:bg-realce',
-                'data-[disabled]:pointer-events-none data-[disabled]:opacity-40',
-                item.perigo ? 'text-negativo' : 'text-tinta',
-              )}
-            >
-              {item.rotulo}
-            </DropdownMenu.Item>
+          {titulo ? (
+            <DropdownMenu.Label className="rotulo truncate px-3 pb-1.5 pt-1.5">
+              {titulo}
+            </DropdownMenu.Label>
+          ) : null}
+          {itens.map((item, indice) => (
+            <DropdownMenu.Group key={item.rotulo}>
+              {item.perigo && indice > 0 ? (
+                <DropdownMenu.Separator className="mx-1 my-1 h-px bg-linha" />
+              ) : null}
+              <DropdownMenu.Item
+                disabled={item.desabilitado}
+                onSelect={item.aoEscolher}
+                title={item.motivo}
+                className={cn(
+                  'flex cursor-default items-center gap-2.5 rounded-[10px] px-3 py-2 text-sm font-medium outline-none',
+                  '[&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-tinta3',
+                  'data-[highlighted]:bg-white/[0.07]',
+                  'data-[disabled]:pointer-events-none data-[disabled]:opacity-40',
+                  item.perigo ? 'text-critico [&>svg]:!text-critico' : 'text-tinta',
+                )}
+              >
+                {item.icone}
+                {item.rotulo}
+              </DropdownMenu.Item>
+            </DropdownMenu.Group>
           ))}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -62,10 +80,10 @@ export function Menu({
 
 export function IconeReticencias() {
   return (
-    <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
-      <circle cx="3" cy="7" r="1.25" />
-      <circle cx="7" cy="7" r="1.25" />
-      <circle cx="11" cy="7" r="1.25" />
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="5" cy="12" r="1.7" />
+      <circle cx="12" cy="12" r="1.7" />
+      <circle cx="19" cy="12" r="1.7" />
     </svg>
   )
 }

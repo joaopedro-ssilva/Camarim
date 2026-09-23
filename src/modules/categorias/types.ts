@@ -1,4 +1,4 @@
-import type { NaturezaCategoria } from './schema'
+import type { NaturezaCategoria, UsoCategoria } from './schema'
 
 /**
  * O que sai do módulo. Nunca devolvemos a linha crua do Drizzle para a
@@ -20,6 +20,8 @@ export interface CategoriaVisivel {
    * módulo para economizar um booleano.
    */
   ehBilheteria: boolean
+  /** Só em categoria de CUSTO: evento, fixo mensal ou os dois. */
+  uso: UsoCategoria
   ordem: number
   ativo: boolean
   /** Quantas linhas de custo ou receita usam esta categoria. */

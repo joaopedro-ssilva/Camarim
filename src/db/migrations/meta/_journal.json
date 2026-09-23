@@ -57,6 +57,13 @@
       "when": 1789244608561,
       "tag": "0007_derruba_local_texto",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1789961755043,
+      "tag": "0008_design_system",
+      "breakpoints": true
     }
   ]
 }

@@ -13,39 +13,44 @@ import { Tecla } from './atalho'
  * legenda; quem escuta o teclado é o `useAtalho` de quem renderiza o botão.
  *
  * `carregando` mostra estado no próprio botão em vez de spinner de tela. A
- * regra de aceite da seção 9 proíbe indicador de carregamento em interação
- * local — este aqui é para a ação que realmente vai ao servidor, e ainda assim
- * mantém o botão no lugar, sem deslocar o layout.
+ * regra de aceite da seção 7 do CLAUDE.md proíbe indicador de carregamento em
+ * interação local — este aqui é para a ação que realmente vai ao servidor, e
+ * ainda assim mantém o botão no lugar, sem deslocar o layout.
+ *
+ * As variantes são as do design system (Componentes, seção 01):
+ *
+ * - primario: GEL LIMA. A ação principal — uma por tela, sempre.
+ * - secundario: VIDRO FINO. Toda outra ação com moldura.
+ * - fantasma: só texto, ganha um véu no hover. Ação terciária.
+ * - perigo: rosa suave em repouso e preenchimento cheio no hover.
+ * - link: texto lima sem moldura, como "Ver todos os eventos →".
  */
-export type VarianteBotao = 'primario' | 'secundario' | 'fantasma' | 'perigo'
-export type TamanhoBotao = 'md' | 'sm' | 'icone' | 'icone-sm'
+export type VarianteBotao = 'primario' | 'secundario' | 'fantasma' | 'perigo' | 'link'
+export type TamanhoBotao = 'md' | 'sm' | 'xs' | 'icone' | 'icone-sm'
 
 const VARIANTES: Record<VarianteBotao, string> = {
-  // Verde elétrico com tinta escura: 14:1 de contraste. Verde com texto branco
-  // seria ilegível, por isso a tinta do botão primário é quase-preta.
-  primario: cn(
-    'bg-acento text-sobre-acento border border-transparent font-semibold',
-    'hover:brightness-[1.08] active:brightness-95',
-  ),
+  primario: 'gel-lima',
   secundario: cn(
-    'bg-elevado text-tinta border border-linha-forte',
-    'hover:bg-realce hover:border-linha-forte active:bg-afundado',
+    'vidro-fino text-tinta',
+    'hover:[background:var(--vidro-fino-fundo-hover)] hover:text-tinta-forte',
   ),
   fantasma: cn(
     'bg-transparent text-tinta2 border border-transparent',
-    'hover:bg-realce hover:text-tinta active:bg-afundado',
+    'hover:bg-white/[0.06] hover:text-tinta-forte active:bg-white/[0.03]',
   ),
   perigo: cn(
-    'bg-transparent text-critico border border-critico/35',
-    'hover:bg-critico-suave hover:border-critico/60 active:brightness-95',
+    'bg-critico-suave text-critico border border-critico-borda',
+    'hover:bg-critico-forte hover:border-critico-forte hover:text-white',
   ),
+  link: 'bg-transparent border border-transparent text-acento hover:brightness-110',
 }
 
 const TAMANHOS: Record<TamanhoBotao, string> = {
-  md: 'h-9 px-3.5 text-sm gap-2',
-  sm: 'h-8 px-3 text-sm gap-1.5',
-  icone: 'h-9 w-9 justify-center',
-  'icone-sm': 'h-8 w-8 justify-center',
+  md: 'h-11 px-5 text-sm gap-2',
+  sm: 'h-9.5 px-3.5 text-sm gap-2',
+  xs: 'h-8 px-3 text-xs gap-1.5',
+  icone: 'h-10 w-10',
+  'icone-sm': 'h-8 w-8',
 }
 
 export interface PropsBotao extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -80,16 +85,17 @@ export const Botao = forwardRef<HTMLButtonElement, PropsBotao>(function Botao(
       disabled={disabled || carregando}
       data-carregando={carregando || undefined}
       className={cn(
-        'group/botao relative inline-flex select-none items-center whitespace-nowrap',
-        'rounded-[var(--raio)] font-medium',
-        // transform-only: nunca dispara layout, então é barato mesmo em lista.
-        'transition-[background-color,border-color,color,filter,transform]',
+        'group/botao relative inline-flex select-none items-center justify-center whitespace-nowrap',
+        'rounded-[var(--raio)] font-semibold tracking-[-0.005em]',
+        'transition-[background-color,border-color,color,filter,transform,box-shadow]',
         'duration-[var(--dur-1)] ease-[var(--ease-padrao)]',
         'active:scale-[0.985]',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco',
-        'disabled:pointer-events-none disabled:opacity-40 disabled:active:scale-100',
+        'disabled:pointer-events-none disabled:opacity-45 disabled:active:scale-100',
         VARIANTES[variante],
         TAMANHOS[tamanho],
+        variante === 'link' && 'px-1',
+        tecla && tamanho === 'md' && 'pr-3',
         className,
       )}
       {...resto}
@@ -104,10 +110,7 @@ export const Botao = forwardRef<HTMLButtonElement, PropsBotao>(function Botao(
       */}
       <Slottable>{children}</Slottable>
       {tecla && !carregando ? (
-        <Tecla
-          tom={variante === 'primario' ? 'sobre-acento' : 'neutro'}
-          className="-mr-0.5 ml-0.5"
-        >
+        <Tecla tom={variante === 'primario' ? 'sobre-acento' : 'neutro'} className="ml-0.5">
           {tecla}
         </Tecla>
       ) : null}

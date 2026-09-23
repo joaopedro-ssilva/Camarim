@@ -5,13 +5,13 @@
  *
  * Cor livre quebra o sistema de três formas, todas já vistas em produto real:
  * o usuário escolhe algo sem contraste no fundo quase-preto; escolhe algo que
- * some no tema claro; ou escolhe exatamente o verde do acento e destrói o único
- * sinal que a interface tem para "isto é clicável". Oito cores curadas resolvem
+ * some no tema claro; ou escolhe um tom que briga com os sinais (âmbar, rosa) e
+ * confunde classificação com estado. Seis cores curadas resolvem
  * as três de uma vez e ainda mantêm a tela parecendo um sistema, não um mural.
  *
  * ## Por que guardamos o SLUG, e não o hex
  *
- * O banco guarda `'indigo'`, não `'#6366f1'`. Assim a paleta pode ser reafinada
+ * O banco guarda `'violeta'`, não `'#a98bff'`. Assim a paleta pode ser reafinada
  * num arquivo só, e cada slug resolve para uma variável CSS que já tem versão
  * clara e escura — cor gravada como hex no banco só tem uma versão, e uma das
  * duas sempre fica ruim.
@@ -28,34 +28,41 @@
  *
  * Estas cores aparecem SÓ em lugares pequenos: o emblema com as iniciais, um
  * ponto antes do nome, uma régua fina. Nunca como fundo largo, nunca em botão.
- * O acento verde continua sendo a única cor que significa "ação", e as cores de
+ * O botão lima continua sendo o único lugar onde a cor significa "ação", e as de
  * sinal (âmbar pendente, vermelho vencido) continuam sendo as únicas que
  * significam estado. Identidade informa QUEM é; não informa o que fazer nem
  * como está.
  */
 
-export const CORES_DE_IDENTIDADE = [
-  'ardosia',
-  'azul',
-  'indigo',
-  'violeta',
-  'rosa',
-  'coral',
-  'ambar',
-  'turquesa',
-] as const
+/*
+ * As seis cores do seletor "Cor da série" do design system. A paleta anterior
+ * tinha oito (ardósia, azul, índigo, violeta, rosa, coral, âmbar, turquesa) e
+ * proibia o verde-amarelado por colidir com o acento; o design trouxe o lima
+ * para a identidade — a série "Quarta Universitária" é lima — e ele vale.
+ *
+ * Os slugs antigos continuam aceitos na LEITURA (ver LEGADO abaixo), e a
+ * migration 0008 reescreve os que estavam no banco.
+ */
+export const CORES_DE_IDENTIDADE = ['neutra', 'violeta', 'lima', 'rosa', 'ambar', 'lilas'] as const
 
 export type CorDeIdentidade = (typeof CORES_DE_IDENTIDADE)[number]
 
 export const ROTULO_DA_COR: Record<CorDeIdentidade, string> = {
-  ardosia: 'Ardósia',
-  azul: 'Azul',
-  indigo: 'Índigo',
+  neutra: 'Neutra',
   violeta: 'Violeta',
+  lima: 'Lima',
   rosa: 'Rosa',
-  coral: 'Coral',
   ambar: 'Âmbar',
-  turquesa: 'Turquesa',
+  lilas: 'Lilás',
+}
+
+/** Slug antigo → slug novo. Mesma tabela da migration 0008. */
+const LEGADO: Record<string, CorDeIdentidade> = {
+  ardosia: 'neutra',
+  azul: 'lilas',
+  indigo: 'violeta',
+  coral: 'rosa',
+  turquesa: 'lima',
 }
 
 export function ehCorDeIdentidade(valor: unknown): valor is CorDeIdentidade {
@@ -93,15 +100,17 @@ function indiceDoNome(texto: string): number {
 /**
  * A cor que vale: a escolhida, ou a derivada do nome.
  *
- * `ardosia` é o neutro da paleta e continua disponível para escolha explícita —
- * quem quiser um evento sem cor forte escolhe ardósia de propósito.
+ * `neutra` é o tom sem matiz da paleta e continua disponível para escolha
+ * explícita — quem quiser um evento sem cor forte escolhe neutra de propósito.
  */
 export function corDeIdentidade(
   corEscolhida: string | null | undefined,
   nome: string,
 ): CorDeIdentidade {
   if (ehCorDeIdentidade(corEscolhida)) return corEscolhida
-  return CORES_DE_IDENTIDADE[indiceDoNome(nome)] ?? 'ardosia'
+  const legado = corEscolhida ? LEGADO[corEscolhida] : undefined
+  if (legado) return legado
+  return CORES_DE_IDENTIDADE[indiceDoNome(nome)] ?? 'neutra'
 }
 
 /**
@@ -132,7 +141,7 @@ interface ClassesDeCor {
    *
    * O limite que importa continua: a faixa usa o tom suave (14% de alfa), nunca
    * a cor sólida, e o texto em cima fica em tinta neutra. Cor sólida atrás de
-   * texto exigiria calcular contraste de oito cores em dois temas, e o acento
+   * texto exigiria calcular contraste de seis cores em dois temas, e o acento
    * verde continua sendo a única cor que significa AÇÃO.
    */
   faixa: string
@@ -141,33 +150,19 @@ interface ClassesDeCor {
    *
    * O par `faixa` + `texto` é a etiqueta de classificação do sistema: fundo a
    * 14% de alfa com a mesma cor cheia na letra. Não use `texto` sozinho sobre o
-   * fundo da aplicação — várias das oito cores não têm contraste suficiente
+   * fundo da aplicação — algumas das seis cores não têm contraste suficiente
    * contra o quase-preto quando aplicadas em texto pequeno.
    */
   texto: string
 }
 
 export const CLASSES_DA_COR: Record<CorDeIdentidade, ClassesDeCor> = {
-  ardosia: {
-    emblema: 'bg-[var(--id-ardosia-suave)] text-[var(--id-ardosia)] ring-[var(--id-ardosia-borda)]',
-    ponto: 'bg-[var(--id-ardosia)]',
-    regua: 'bg-[var(--id-ardosia)]',
-    faixa: 'bg-[var(--id-ardosia-suave)]',
-    texto: 'text-[var(--id-ardosia)]',
-  },
-  azul: {
-    emblema: 'bg-[var(--id-azul-suave)] text-[var(--id-azul)] ring-[var(--id-azul-borda)]',
-    ponto: 'bg-[var(--id-azul)]',
-    regua: 'bg-[var(--id-azul)]',
-    faixa: 'bg-[var(--id-azul-suave)]',
-    texto: 'text-[var(--id-azul)]',
-  },
-  indigo: {
-    emblema: 'bg-[var(--id-indigo-suave)] text-[var(--id-indigo)] ring-[var(--id-indigo-borda)]',
-    ponto: 'bg-[var(--id-indigo)]',
-    regua: 'bg-[var(--id-indigo)]',
-    faixa: 'bg-[var(--id-indigo-suave)]',
-    texto: 'text-[var(--id-indigo)]',
+  neutra: {
+    emblema: 'bg-[var(--id-neutra-suave)] text-[var(--id-neutra)] ring-[var(--id-neutra-borda)]',
+    ponto: 'bg-[var(--id-neutra)]',
+    regua: 'bg-[var(--id-neutra)]',
+    faixa: 'bg-[var(--id-neutra-suave)]',
+    texto: 'text-[var(--id-neutra)]',
   },
   violeta: {
     emblema: 'bg-[var(--id-violeta-suave)] text-[var(--id-violeta)] ring-[var(--id-violeta-borda)]',
@@ -176,19 +171,19 @@ export const CLASSES_DA_COR: Record<CorDeIdentidade, ClassesDeCor> = {
     faixa: 'bg-[var(--id-violeta-suave)]',
     texto: 'text-[var(--id-violeta)]',
   },
+  lima: {
+    emblema: 'bg-[var(--id-lima-suave)] text-[var(--id-lima)] ring-[var(--id-lima-borda)]',
+    ponto: 'bg-[var(--id-lima)]',
+    regua: 'bg-[var(--id-lima)]',
+    faixa: 'bg-[var(--id-lima-suave)]',
+    texto: 'text-[var(--id-lima)]',
+  },
   rosa: {
     emblema: 'bg-[var(--id-rosa-suave)] text-[var(--id-rosa)] ring-[var(--id-rosa-borda)]',
     ponto: 'bg-[var(--id-rosa)]',
     regua: 'bg-[var(--id-rosa)]',
     faixa: 'bg-[var(--id-rosa-suave)]',
     texto: 'text-[var(--id-rosa)]',
-  },
-  coral: {
-    emblema: 'bg-[var(--id-coral-suave)] text-[var(--id-coral)] ring-[var(--id-coral-borda)]',
-    ponto: 'bg-[var(--id-coral)]',
-    regua: 'bg-[var(--id-coral)]',
-    faixa: 'bg-[var(--id-coral-suave)]',
-    texto: 'text-[var(--id-coral)]',
   },
   ambar: {
     emblema: 'bg-[var(--id-ambar-suave)] text-[var(--id-ambar)] ring-[var(--id-ambar-borda)]',
@@ -197,12 +192,11 @@ export const CLASSES_DA_COR: Record<CorDeIdentidade, ClassesDeCor> = {
     faixa: 'bg-[var(--id-ambar-suave)]',
     texto: 'text-[var(--id-ambar)]',
   },
-  turquesa: {
-    emblema:
-      'bg-[var(--id-turquesa-suave)] text-[var(--id-turquesa)] ring-[var(--id-turquesa-borda)]',
-    ponto: 'bg-[var(--id-turquesa)]',
-    regua: 'bg-[var(--id-turquesa)]',
-    faixa: 'bg-[var(--id-turquesa-suave)]',
-    texto: 'text-[var(--id-turquesa)]',
+  lilas: {
+    emblema: 'bg-[var(--id-lilas-suave)] text-[var(--id-lilas)] ring-[var(--id-lilas-borda)]',
+    ponto: 'bg-[var(--id-lilas)]',
+    regua: 'bg-[var(--id-lilas)]',
+    faixa: 'bg-[var(--id-lilas-suave)]',
+    texto: 'text-[var(--id-lilas)]',
   },
 }

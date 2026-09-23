@@ -18,7 +18,7 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core'
-import { categoria, local, pessoa } from './cadastros'
+import { canalPost, categoria, local, pessoa } from './cadastros'
 import {
   colunaOrganizacao,
   colunasAuditoria,
@@ -105,6 +105,25 @@ export const custoEvento = pgTable(
     statusPagamento: statusPagamentoEnum('status_pagamento').notNull().default('pendente'),
     dataVencimento: date('data_vencimento'),
     dataPagamento: date('data_pagamento'),
+    /**
+     * Registro de pagamento (design: Contas a pagar → "Registrar pagamento").
+     *
+     * `valor_pago_centavos` é o que JÁ SAIU do caixa enquanto a conta ainda está
+     * pendente — o pagamento parcial. "Pagou só uma parte? O restante continua
+     * em aberto nesta mesma conta." Quando o pago alcança o devido, a conta
+     * vira `pago` e esta coluna guarda o total. null = nada pago ainda.
+     */
+    valorPagoCentavos: bigint('valor_pago_centavos', { mode: 'number' }),
+    /** 'pix' | 'transferencia' | 'dinheiro' | 'cartao' | 'boleto'. CHECK em constraints.sql. */
+    formaPagamento: text('forma_pagamento'),
+    /**
+     * Comprovante (PDF ou foto) — PRÉ-ESTRUTURA. Upload de arquivo está fora do
+     * MVP (seção 2 da especificação); o design pediu o campo, então a coluna
+     * existe e a tela registra o NOME do arquivo escolhido. `comprovante_url`
+     * fica null até existir armazenamento (ver custos/comprovante.ts).
+     */
+    comprovanteNome: text('comprovante_nome'),
+    comprovanteUrl: text('comprovante_url'),
     ordem: integer('ordem').notNull().default(0),
     ...colunasTempo(),
     ...colunasAuditoria(),
@@ -152,6 +171,11 @@ export const receitaEvento = pgTable(
      */
     comprador: text('comprador'),
     observacoes: text('observacoes'),
+    /**
+     * Por qual canal de venda entrou (ingresso online, lista de promoter...).
+     * set null: apagar o canal não pode apagar dinheiro que já entrou.
+     */
+    canalId: uuid('canal_id').references(() => canalPost.id, { onDelete: 'set null' }),
     /** Só o que é bilheteria entra no ticket médio. */
     valorPrevistoCentavos: bigint('valor_previsto_centavos', { mode: 'number' })
       .notNull()

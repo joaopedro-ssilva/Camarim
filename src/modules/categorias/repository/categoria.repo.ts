@@ -15,7 +15,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import type { Executor } from '@/db/escopo'
 import { categoria, custoEvento, receitaEvento } from '@/db/schema'
 import type { CategoriaVisivel } from '../types'
-import type { NaturezaCategoria } from '../schema'
+import type { NaturezaCategoria, UsoCategoria } from '../schema'
 
 interface FiltroListagem {
   natureza?: NaturezaCategoria | undefined
@@ -43,6 +43,7 @@ export async function listar(
       natureza: categoria.natureza,
       cor: categoria.cor,
       ehBilheteria: categoria.ehBilheteria,
+      uso: sql<UsoCategoria>`${categoria.uso}`,
       ordem: categoria.ordem,
       ativo: categoria.ativo,
       emUso: contagemDeUso,
@@ -64,6 +65,7 @@ export async function porId(
       natureza: categoria.natureza,
       cor: categoria.cor,
       ehBilheteria: categoria.ehBilheteria,
+      uso: sql<UsoCategoria>`${categoria.uso}`,
       ordem: categoria.ordem,
       ativo: categoria.ativo,
       emUso: contagemDeUso,
@@ -95,6 +97,7 @@ export async function inserir(
     natureza: NaturezaCategoria
     cor?: string | null
     ehBilheteria?: boolean
+    uso?: UsoCategoria
     ordem: number
     criadoPor: string
   },
@@ -107,6 +110,7 @@ export async function inserir(
       natureza: dados.natureza,
       cor: dados.cor ?? null,
       ehBilheteria: dados.ehBilheteria ?? false,
+      uso: dados.uso ?? 'evento',
       ordem: dados.ordem,
       criadoPor: dados.criadoPor,
       atualizadoPor: dados.criadoPor,
@@ -125,6 +129,7 @@ export async function atualizar(
     nome?: string | undefined
     cor?: string | null | undefined
     ehBilheteria?: boolean | undefined
+    uso?: UsoCategoria | undefined
     ativo?: boolean | undefined
     atualizadoPor: string
   },
@@ -135,6 +140,7 @@ export async function atualizar(
       ...(dados.nome !== undefined && { nome: dados.nome }),
       ...(dados.cor !== undefined && { cor: dados.cor }),
       ...(dados.ehBilheteria !== undefined && { ehBilheteria: dados.ehBilheteria }),
+      ...(dados.uso !== undefined && { uso: dados.uso }),
       ...(dados.ativo !== undefined && { ativo: dados.ativo }),
       atualizadoPor: dados.atualizadoPor,
     })

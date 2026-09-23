@@ -1,6 +1,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { Botao } from '@/components/ui/botao'
 import { Campo, Entrada, EntradaValor, LinhaDeCampos } from '@/components/ui/campo'
@@ -8,16 +9,18 @@ import { Modal } from '@/components/ui/modal'
 import { useAvisos } from '@/components/ui/avisos'
 import { atualizar, buscar, criar, mensagemDoErro, ErroDeRequisicao } from '@/lib/http'
 import { chaves } from '@/lib/query'
-import { plural } from '@/lib/ui'
+import { cn, plural } from '@/lib/ui'
+import { Selo } from '@/components/ui/basicos'
+import { IconeLixeira, IconeLocal } from '@/components/ui/icones'
 import { EmblemaDeEvento } from '@/components/ui/identidade'
-import { SeletorDeCor } from '@/components/ui/seletor-de-cor'
+import { SeletorDeCorEmLinha } from '@/components/ui/seletor-de-cor'
 import type { LocalVisivel } from '@/modules/locais/types'
-import { FiltroSimples } from '@/components/ui/selecao'
+import { Selecao } from '@/components/ui/selecao'
 import { ROTULO_STATUS, type StatusEvento } from '@/modules/eventos/schema'
 import { ehCorDeIdentidade, type CorDeIdentidade } from '@/lib/cores'
 import { TIMEZONE_PADRAO, utcParaInputLocal } from '@/lib/dates'
 import { percentualDeBps } from '@/lib/money'
-import { deslocarDataHoraLocal } from '@/modules/eventos/domain/evento'
+import { DESCRICAO_STATUS, deslocarDataHoraLocal } from '@/modules/eventos/domain/evento'
 import type { EventoNaLista } from '@/modules/eventos/types'
 import {
   reidratarEventoDetalhado,
@@ -72,6 +75,7 @@ export function FormularioDeEvento({
   origem,
   modo = origem ? 'duplicar' : 'criar',
   timezone = TIMEZONE_PADRAO,
+  aoArquivar,
 }: {
   aberto: boolean
   aoFechar: () => void
@@ -91,6 +95,8 @@ export function FormularioDeEvento({
   modo?: 'criar' | 'duplicar' | 'editar'
   /** Necessário só em 'editar', para converter o instante salvo em hora local. */
   timezone?: string
+  /** Só em 'editar': o "Excluir evento" do rodapé, que arquiva. */
+  aoArquivar?: () => void
 }) {
   /*
    * Os locais cadastrados, para o seletor.
@@ -142,7 +148,7 @@ export function FormularioDeEvento({
       dataInicioLocal: utcParaInputLocal(origem.dataInicio, timezone),
       dataFimLocal: utcParaInputLocal(origem.dataFim, timezone),
       capacidade: origem.capacidade === null ? '' : String(origem.capacidade),
-      percentualImposto: percentualDeBps(origem.percentualImpostoBps),
+      percentualImposto: percentualNoCampo(percentualDeBps(origem.percentualImpostoBps)),
     })
     setErros({})
   }, [editando, origem, aberto, timezone])
@@ -161,7 +167,7 @@ export function FormularioDeEvento({
       dataInicioLocal: doServidor.dataInicioLocal,
       dataFimLocal: doServidor.dataFimLocal,
       capacidade: doServidor.capacidade === null ? '' : String(doServidor.capacidade),
-      percentualImposto: doServidor.percentualImposto,
+      percentualImposto: percentualNoCampo(doServidor.percentualImposto),
     })
   }, [doServidor])
 
@@ -212,12 +218,12 @@ export function FormularioDeEvento({
     onSuccess: ({ evento, copiados }) => {
       clienteDeQuery.invalidateQueries({ queryKey: chaves.eventos() })
       if (editando) {
-        avisos.avisar({ tipo: 'neutro', titulo: 'evento atualizado' })
+        avisos.avisar({ tipo: 'neutro', titulo: 'Evento atualizado' })
       }
       if (copiados > 0) {
         avisos.avisar({
           tipo: 'neutro',
-          titulo: 'evento duplicado',
+          titulo: 'Evento duplicado',
           detalhe: `${plural(copiados, 'linha copiada', 'linhas copiadas')}, com os realizados zerados.`,
         })
       }
@@ -253,6 +259,9 @@ export function FormularioDeEvento({
   }
 
   const erro = (chave: string): string | undefined => erros[chave]?.[0]
+  const nomeParaCor = rascunho.nome || 'Evento'
+  const duracao = descreverDuracao(rascunho.dataInicioLocal, rascunho.dataFimLocal)
+  const localEscolhido = locais.find((item) => item.id === rascunho.localId)
 
   return (
     <Modal
@@ -262,185 +271,197 @@ export function FormularioDeEvento({
       }}
       titulo={editando ? 'Editar evento' : duplicando ? 'Duplicar evento' : 'Criar evento'}
       descricao={
-        duplicando && doServidor
-          ? `leva junto ${plural(doServidor.totalDeCustos, 'custo', 'custos')} e ${plural(
-              doServidor.totalDeReceitas,
-              'receita',
-              'receitas',
-            )}, com os realizados zerados.`
-          : undefined
+        editando && origem
+          ? origem.nome
+          : duplicando && doServidor
+            ? `Leva junto ${plural(doServidor.totalDeCustos, 'custo', 'custos')} e ${plural(
+                doServidor.totalDeReceitas,
+                'receita',
+                'receitas',
+              )}, com os realizados zerados.`
+            : undefined
       }
       rodape={
         <>
+          {editando && aoArquivar ? (
+            <button
+              type="button"
+              onClick={aoArquivar}
+              title="Sai de todas as listas e somas; o histórico fica guardado."
+              className="mr-auto inline-flex items-center gap-2 rounded-[var(--raio)] px-2 py-2 text-sm font-semibold text-critico hover:bg-critico-suave"
+            >
+              <IconeLixeira className="size-4" />
+              Excluir evento
+            </button>
+          ) : null}
           <Botao variante="fantasma" onClick={aoFechar}>
             Cancelar
           </Botao>
-          <Botao
-            variante="primario"
-            carregando={salvar.isPending}
-            onClick={() => salvar.mutate()}
-          >
+          <Botao variante="primario" carregando={salvar.isPending} onClick={() => salvar.mutate()}>
             {editando ? 'Salvar alterações' : duplicando ? 'Duplicar evento' : 'Salvar evento'}
           </Botao>
         </>
       }
     >
       <form
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-5"
         onSubmit={(evento) => {
           evento.preventDefault()
           salvar.mutate()
         }}
       >
         {/*
-          A cor fica COLADA no nome, e não num campo próprio lá embaixo, porque
-          é dele que ela deriva: o emblema mostra o resultado enquanto se digita,
-          e clicar nele troca a cor. Um campo "Cor" separado obrigaria a olhar
-          para dois lugares para entender uma coisa só.
+          O emblema fica COLADO no nome: é dele que a cor e as iniciais derivam,
+          e ele muda enquanto se digita — o mesmo desenho que vai aparecer nas
+          listas. A cor se troca logo abaixo, nas seis amostras da série.
+        */}
+        <div className="flex flex-col gap-3">
+          <Campo rotulo="Nome" obrigatorio erro={erro('nome')}>
+            {(props) => (
+              <span className="flex items-center gap-2.5">
+                <EmblemaDeEvento nome={nomeParaCor} cor={rascunho.cor} tamanho="grande" />
+                <Entrada
+                  {...props}
+                  {...campo('nome')}
+                  autoFocus
+                  // Seleciona tudo ao focar: na duplicação semanal, o nome muda
+                  // inteiro ("Sexta 12" vira "Sexta 19").
+                  onFocus={(evento) => evento.currentTarget.select()}
+                  placeholder="Sexta Baile"
+                />
+              </span>
+            )}
+          </Campo>
+          <SeletorDeCorEmLinha
+            nome={nomeParaCor}
+            cor={rascunho.cor}
+            aoEscolher={(cor) => setRascunho((atual) => ({ ...atual, cor }))}
+          />
+        </div>
 
-          Não há upload de foto — armazenamento de arquivo está fora do escopo
-          (seção 2). As iniciais em bloco de cor não são substituto temporário:
-          num grid denso, logo em 32px vira borrão e duas letras não.
+        {/*
+          Local é cadastro. Escolher um com capacidade preenche a do evento
+          quando ela está VAZIA — nunca sobrescreve: a lotação do evento pode
+          ser menor que a da casa.
         */}
         <Campo
-          rotulo="Nome"
-          obrigatorio
-          ajuda="Clique no bloco colorido para trocar a cor da festa"
-          erro={erro('nome')}
+          rotulo="Local"
+          ajuda={
+            <>
+              Faltou a casa? Cadastre em{' '}
+              <Link href="/cadastros/locais" className="font-semibold text-acento hover:underline">
+                Cadastros · Locais
+              </Link>
+              .
+            </>
+          }
         >
           {(props) => (
-            <span className="flex items-center gap-2">
-              <SeletorDeCor
-                nome={rascunho.nome || 'Evento'}
-                cor={rascunho.cor}
-                aoEscolher={(cor) => setRascunho((atual) => ({ ...atual, cor }))}
-                conteudo={
-                  <EmblemaDeEvento
-                    nome={rascunho.nome || 'Evento'}
-                    cor={rascunho.cor}
-                    tamanho="grande"
-                  />
-                }
-              />
-              <Entrada
+            <span className="relative flex">
+              <IconeLocal className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-tinta3" />
+              <Selecao
                 {...props}
-                {...campo('nome')}
-                autoFocus
-                // Seleciona tudo ao focar: na duplicação semanal, o nome muda
-                // inteiro ("Sexta 12" vira "Sexta 19") e apagar letra por letra é
-                // o que faz a tarefa passar de um minuto.
-                onFocus={(evento) => evento.currentTarget.select()}
-                placeholder="Sexta Baile"
+                valor={rascunho.localId || 'sem-local'}
+                aoMudar={(valor) => {
+                  const localId = valor === 'sem-local' ? '' : valor
+                  const escolhido = locais.find((item) => item.id === localId)
+                  setRascunho((atual) => ({
+                    ...atual,
+                    localId,
+                    ...(atual.capacidade === '' && escolhido?.capacidade
+                      ? { capacidade: String(escolhido.capacidade) }
+                      : {}),
+                  }))
+                }}
+                opcoes={[
+                  { valor: 'sem-local', rotulo: 'Sem local definido' },
+                  ...locais.map((item) => ({
+                    valor: item.id,
+                    rotulo: item.capacidade
+                      ? `${item.nome} · ${item.capacidade.toLocaleString('pt-BR')} lugares`
+                      : item.nome,
+                  })),
+                ]}
+                className="pl-10"
               />
             </span>
           )}
         </Campo>
-        {/*
-          O local deixou de ser texto livre e virou seleção do cadastro.
 
-          Era "Campo livre; não vira cadastro" — decisão revista pelo dono do
-          produto, e com razão: a mesma casa se repete em dezenas de eventos, e
-          redigitar contraria o valor central do produto. Pior, "Galpão 7" e
-          "Galpão 07" viravam dois lugares para qualquer agrupamento futuro.
-
-          Escolher um local com capacidade preenche a capacidade do evento
-          quando ela está VAZIA. Nunca sobrescreve: a lotação do evento pode ser
-          menor que a da casa (meia casa, área VIP fechada), e apagar um número
-          que o usuário digitou é a forma mais rápida de perder a confiança dele.
-        */}
-        <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-medium text-tinta2">Local</span>
-          <FiltroSimples
-            rotulo="Local do evento"
-            valor={rascunho.localId}
-            aoMudar={(valor) => {
-              const escolhido = locais.find((item) => item.id === valor)
-              setRascunho((atual) => ({
-                ...atual,
-                localId: valor,
-                ...(atual.capacidade === '' && escolhido?.capacidade
-                  ? { capacidade: String(escolhido.capacidade) }
-                  : {}),
-              }))
-            }}
-            opcoes={[
-              { valor: '', rotulo: 'Sem local definido' },
-              ...locais.map((item) => ({ valor: item.id, rotulo: item.nome })),
-            ]}
-            className="w-full"
-          />
-          <span className="text-2xs text-tinta3">
-            Cadastre casas e galpões em Cadastros · Locais
-          </span>
-        </label>
-
-        <LinhaDeCampos>
-          <Campo rotulo="Início" obrigatorio erro={erro('dataInicioLocal')}>
-            {(props) => (
-              <Entrada {...props} type="datetime-local" {...campo('dataInicioLocal')} />
-            )}
-          </Campo>
-          <Campo
-            rotulo="Fim"
-            obrigatorio
-            ajuda="Pode virar o dia"
-            erro={erro('dataFimLocal')}
-          >
-            {(props) => <Entrada {...props} type="datetime-local" {...campo('dataFimLocal')} />}
-          </Campo>
-        </LinhaDeCampos>
+        <div className="flex flex-col gap-2">
+          <LinhaDeCampos>
+            <Campo rotulo="Início" obrigatorio erro={erro('dataInicioLocal')}>
+              {(props) => (
+                <Entrada {...props} type="datetime-local" {...campo('dataInicioLocal')} className="num" />
+              )}
+            </Campo>
+            <Campo
+              rotulo="Fim"
+              obrigatorio
+              detalhe={duracao && duracao.diasAMais > 0 ? <Selo tom="violeta">+{plural(duracao.diasAMais, 'dia', 'dias')}</Selo> : null}
+              erro={erro('dataFimLocal')}
+            >
+              {(props) => (
+                <Entrada {...props} type="datetime-local" {...campo('dataFimLocal')} className="num" />
+              )}
+            </Campo>
+          </LinhaDeCampos>
+          {duracao ? <p className="text-xs text-tinta3">{duracao.frase}</p> : null}
+        </div>
 
         {/*
-          O status só aparece ao EDITAR, e é aqui que ele mora porque é aqui que
-          o produtor vem quando a festa muda de situação — confirmar depois do
-          contrato assinado, marcar realizada na segunda de manhã, cancelar
-          quando cai.
-
-          Cancelado e arquivado ficam fora de toda agregação (seção 7), então
-          trocar para cancelado aqui tira o evento das somas do Início e do
-          comparativo sem apagar nada. É por isso que cancelar é um status, e não
-          um botão de excluir.
+          A situação só aparece ao EDITAR: criar pede uma decisão que ainda não
+          foi tomada. Cancelado sai das somas sem apagar nada — por isso cancelar
+          é um status, e não um botão de excluir.
         */}
         {editando ? (
-          <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-tinta2">Situação</span>
-            <FiltroSimples
-              rotulo="Situação do evento"
-              valor={rascunho.status}
-              aoMudar={(valor) =>
-                setRascunho((atual) => ({ ...atual, status: valor as StatusEvento }))
-              }
-              opcoes={Object.entries(ROTULO_STATUS).map(([valor, rotulo]) => ({
-                valor,
-                rotulo,
-              }))}
-              className="w-full"
-            />
-            <span className="text-2xs text-tinta3">
-              Cancelado sai das somas do Início e do comparativo, sem apagar o evento
-            </span>
-          </label>
+          <div className="flex flex-col gap-2">
+            <span className="rotulo">Situação</span>
+            <div role="radiogroup" aria-label="Situação do evento" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {(Object.keys(ROTULO_STATUS) as StatusEvento[]).map((status) => {
+                const escolhido = rascunho.status === status
+                return (
+                  <button
+                    key={status}
+                    type="button"
+                    role="radio"
+                    aria-checked={escolhido}
+                    onClick={() => setRascunho((atual) => ({ ...atual, status }))}
+                    className={cn(
+                      'flex h-11 items-center justify-center gap-2 rounded-[var(--raio)] border text-sm font-medium transition-colors',
+                      escolhido
+                        ? COR_DA_SITUACAO[status]
+                        : 'border-linha-forte text-tinta2 hover:border-[color-mix(in_oklab,var(--linha-forte)_60%,white)] hover:text-tinta',
+                    )}
+                  >
+                    <span aria-hidden className={cn('size-[6px] rounded-full', PONTO_DA_SITUACAO[status])} />
+                    {ROTULO_STATUS[status]}
+                  </button>
+                )
+              })}
+            </div>
+            <p className="text-xs text-tinta3">
+              {rascunho.status === 'cancelado'
+                ? 'Cancelado sai das somas do Início e do Comparativo, sem apagar o evento nem as contas.'
+                : DESCRICAO_STATUS[rascunho.status]}
+            </p>
+          </div>
         ) : null}
 
         <LinhaDeCampos>
-          <Campo rotulo="Capacidade" erro={erro('capacidade')}>
+          <Campo rotulo="Capacidade" ajuda="Usada no ponto de equilíbrio." erro={erro('capacidade')}>
             {(props) => (
-              <Entrada
+              <EntradaValor
                 {...props}
-                type="number"
+                sufixo="pessoas"
                 inputMode="numeric"
-                min={0}
                 {...campo('capacidade')}
-                className="num text-right"
+                placeholder={localEscolhido?.capacidade ? String(localEscolhido.capacidade) : '0'}
               />
             )}
           </Campo>
-          <Campo
-            rotulo="Imposto (%)"
-            ajuda="Sobre a receita bruta"
-            erro={erro('percentualImposto')}
-          >
-            {(props) => <EntradaValor {...props} {...campo('percentualImposto')} />}
+          <Campo rotulo="Imposto" ajuda="Sobre a receita bruta." erro={erro('percentualImposto')}>
+            {(props) => <EntradaValor {...props} sufixo="%" {...campo('percentualImposto')} />}
           </Campo>
         </LinhaDeCampos>
 
@@ -449,6 +470,72 @@ export function FormularioDeEvento({
       </form>
     </Modal>
   )
+}
+
+const COR_DA_SITUACAO: Record<StatusEvento, string> = {
+  rascunho: 'border-[rgba(143,138,172,0.5)] bg-[rgba(143,138,172,0.12)] text-tinta',
+  planejado: 'border-atencao-borda bg-atencao-suave text-atencao',
+  confirmado: 'border-violeta-borda bg-violeta-suave text-violeta',
+  realizado: 'border-acento-borda bg-acento-suave text-acento',
+  cancelado: 'border-critico-borda bg-critico-suave text-critico',
+}
+
+const PONTO_DA_SITUACAO: Record<StatusEvento, string> = {
+  rascunho: 'bg-tinta3',
+  planejado: 'bg-atencao',
+  confirmado: 'bg-violeta',
+  realizado: 'bg-acento',
+  cancelado: 'bg-critico',
+}
+
+const DIAS_POR_EXTENSO = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
+const MESES_POR_EXTENSO = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+]
+
+/**
+ * "Dura 7 horas. Como vira o dia, a festa conta no sábado, 17 de outubro."
+ *
+ * Aritmética sobre a HORA DE PAREDE digitada ('2026-10-17T23:00'), sem fuso: a
+ * duração entre dois horários locais é a mesma em qualquer fuso, e o dia em que
+ * a festa conta é o do início (lib/dates.ts). Nada aqui decide fuso.
+ */
+function descreverDuracao(
+  inicio: string,
+  fim: string,
+): { frase: string; diasAMais: number } | null {
+  const [diaInicio, horaInicio] = inicio.split('T')
+  const [diaFim, horaFim] = fim.split('T')
+  if (!diaInicio || !horaInicio || !diaFim || !horaFim) return null
+  const paraMinutos = (dia: string, hora: string) => {
+    const [ano, mes, d] = dia.split('-').map(Number)
+    const [h, m] = hora.split(':').map(Number)
+    return Date.UTC(ano ?? 0, (mes ?? 1) - 1, d ?? 1, h ?? 0, m ?? 0) / 60_000
+  }
+  const minutos = paraMinutos(diaFim, horaFim) - paraMinutos(diaInicio, horaInicio)
+  if (minutos <= 0) return null
+  const diasAMais = Math.round((paraMinutos(diaFim, '00:00') - paraMinutos(diaInicio, '00:00')) / 1440)
+  const horas = Math.floor(minutos / 60)
+  const resto = minutos % 60
+  const duracao = `Dura ${plural(horas, 'hora', 'horas')}${resto ? ` e ${resto} min` : ''}.`
+  if (diasAMais === 0) return { frase: duracao, diasAMais }
+  const [ano, mes, dia] = diaInicio.split('-').map(Number)
+  const semana = new Date(Date.UTC(ano ?? 0, (mes ?? 1) - 1, dia ?? 1)).getUTCDay()
+  return {
+    frase: `${duracao} Como vira o dia, a festa conta ${semana === 0 || semana === 6 ? 'no' : 'na'} ${DIAS_POR_EXTENSO[semana]}, ${dia} de ${MESES_POR_EXTENSO[(mes ?? 1) - 1]}.`,
+    diasAMais,
+  }
 }
 
 /**
@@ -475,4 +562,12 @@ function rascunhoInicial(): Rascunho {
     capacidade: '',
     percentualImposto: '0',
   }
+}
+
+/**
+ * "8.00" (formato do banco) vira "8", e "8.50" vira "8,5": o campo mostra o
+ * número como a pessoa escreveria. O contrato aceita vírgula e ponto.
+ */
+function percentualNoCampo(doBanco: string): string {
+  return doBanco.replace(/\.?0+$/, '').replace('.', ',')
 }

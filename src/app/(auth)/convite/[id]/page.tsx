@@ -27,7 +27,7 @@ export default async function PaginaDeConvite({ params }: Contexto) {
   if (!convite || convite.status !== 'pending' || convite.expirado) {
     return (
       <div className="flex flex-col gap-3">
-        <h1 className="text-base font-semibold text-tinta">Convite indisponível</h1>
+        <h1 className="display text-2xl font-bold text-tinta-forte">Convite indisponível</h1>
         <p className="text-sm leading-relaxed text-tinta3">
           {!convite
             ? 'Este link não corresponde a nenhum convite.'
