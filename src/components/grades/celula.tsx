@@ -42,10 +42,10 @@ function focarProximaLinha(atual: Coordenada) {
 }
 
 const CLASSE_CELULA = cn(
-  'w-full bg-transparent px-2.5 py-1.5 text-sm text-tinta outline-none',
-  'border border-transparent',
-  'hover:border-linha',
-  'focus:border-acento focus:bg-afundado',
+  'w-full rounded-[8px] bg-transparent px-2.5 py-2 text-sm text-tinta outline-none',
+  'border border-transparent transition-[border-color,background-color] duration-[var(--dur-1)]',
+  'hover:border-linha-forte',
+  'focus:border-[rgba(188,242,63,0.5)] focus:bg-afundado focus:shadow-[0_0_0_2px_rgba(188,242,63,0.12)]',
   'disabled:cursor-default disabled:text-tinta2 disabled:hover:border-transparent',
 )
 
@@ -313,8 +313,8 @@ export function CelulaCalculada({
       tabIndex={0}
       title={titulo}
       className={cn(
-        'num px-2.5 py-1.5 text-right text-sm text-tinta2 outline-none',
-        'border border-transparent focus:border-acento',
+        'num rounded-[8px] px-2.5 py-2 text-right text-sm text-tinta2 outline-none',
+        'border border-transparent focus:border-[rgba(188,242,63,0.5)]',
         className,
       )}
     >

@@ -1,89 +1,177 @@
 import Link from 'next/link'
-import { CabecalhoDePagina, Conteudo } from '@/components/layout/cabecalho'
-import { Painel, RotuloMetrica } from '@/components/ui/basicos'
+import { CabecalhoDePagina, Rota } from '@/components/layout/cabecalho'
+import { Etiqueta, Painel, Vidro } from '@/components/ui/basicos'
+import { IconeCalendario, IconeDocumento, IconeEscudo, IconePessoas, IconeRelogio, IconeSetaExterna } from '@/components/ui/icones'
+import { DadosDaOrganizacao } from '@/components/organizacao/dados-da-organizacao'
 import { Equipe } from '@/components/organizacao/equipe'
-import { DESCRICAO_PAPEL, ROTULO_PAPEL } from '@/lib/papeis'
+import { ZonaDePerigo } from '@/components/organizacao/zona-de-perigo'
+import { formatarMesCurto, partesNoTimezone } from '@/lib/dates'
+import { DESCRICAO_PAPEL, podeExecutar, ROTULO_PAPEL } from '@/lib/papeis'
 import { getContextoOrg } from '@/lib/tenant'
 import { VERSAO_DOS_TERMOS } from '@/lib/termos'
+import { iniciais, plural } from '@/lib/ui'
+import { rotuloCurtoDoFuso } from '@/modules/organizacao/schema'
 import * as servico from '@/modules/organizacao/service/organizacao.service'
 
 export const runtime = 'nodejs'
 export const metadata = { title: 'Configurações' }
 
 /**
- * Configurações da organização.
+ * Configurações da organização (design system, tela Configurações).
  *
- * Leitura do perfil e gestão da equipe. Convidar e remover membro passam pelo
- * plugin de organização do Better Auth; esta tela só faz a leitura e a
- * chamada — token e e-mail são dele.
+ * Em cima, o cartão de vidro com a conta e o seu acesso. Embaixo, em sólido, o
+ * que se edita: dados da organização, membros, termos e — só para o dono — a
+ * zona de perigo. Convidar e remover membro passam pelo plugin de organização
+ * do Better Auth; token e e-mail são dele.
  */
 export default async function PaginaDeConfiguracoes() {
   const contexto = await getContextoOrg()
   const [perfil, equipe] = await Promise.all([servico.obterPerfil(), servico.equipe()])
 
+  const desde = perfil.criadoEm ? partesNoTimezone(perfil.criadoEm, contexto.timezone) : null
+  const ehDono = contexto.papel === 'owner'
+
   return (
-    <>
-      <CabecalhoDePagina titulo="Configurações" apoio={contexto.nomeOrganizacao} />
+    <Rota>
+      <CabecalhoDePagina titulo="Configurações" apoio="O que vale para a organização inteira" />
 
-      <Conteudo className="grid max-w-3xl gap-4">
-        <Painel titulo="Organização">
-          <dl className="divide-y divide-[var(--linha)]">
-            <Linha rotulo="Nome">{contexto.nomeOrganizacao}</Linha>
-            <Linha rotulo="Nome fantasia">{perfil.nomeFantasia ?? '—'}</Linha>
-            <Linha rotulo="Fuso horário">
-              <span className="num">{perfil.timezone}</span>
-            </Linha>
-          </dl>
-        </Painel>
+      <Vidro className="grid overflow-hidden lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex flex-col gap-5 px-7 py-7 sm:flex-row sm:items-center">
+          <span
+            aria-hidden
+            className="display grid size-21 shrink-0 place-items-center rounded-[var(--raio-grande)] border border-acento-borda bg-[rgba(188,242,63,0.1)] text-2xl font-extrabold text-acento shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_28px_-14px_rgba(188,242,63,0.6)]"
+          >
+            {iniciais(contexto.nomeOrganizacao)}
+          </span>
+          <div className="flex min-w-0 flex-col gap-3">
+            <span className="rotulo">Organização</span>
+            <h2 className="display truncate text-2xl font-extrabold leading-none text-tinta-forte">
+              {contexto.nomeOrganizacao}
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              <Pilula icone={<IconeRelogio />}>{rotuloCurtoDoFuso(perfil.timezone)}</Pilula>
+              <Pilula icone={<span className="text-2xs font-bold">R$</span>}>Real brasileiro</Pilula>
+              {desde ? (
+                <Pilula icone={<IconeCalendario />}>
+                  Desde {formatarMesCurto(desde.ano, desde.mes).replace('/', ' 20')}
+                </Pilula>
+              ) : null}
+              <Pilula icone={<IconePessoas />}>
+                {plural(equipe.membros.length, 'membro', 'membros')}
+              </Pilula>
+            </div>
+          </div>
+        </div>
 
-        <Painel titulo="Seu acesso">
-          <dl className="divide-y divide-[var(--linha)]">
-            <Linha rotulo="Conta">{contexto.emailUsuario}</Linha>
-            <Linha rotulo="Papel">
-              {ROTULO_PAPEL[contexto.papel]}
-              <span className="ml-2 text-xs text-tinta3">
-                {DESCRICAO_PAPEL[contexto.papel]}
+        <div className="flex flex-col gap-3.5 border-t border-dashed border-white/[0.12] bg-white/[0.02] px-7 py-7 lg:border-l lg:border-t-0">
+          <span className="rotulo">Seu acesso</span>
+          <span className="flex items-center gap-3">
+            <span
+              aria-hidden
+              className="grid size-10 shrink-0 place-items-center rounded-full border border-linha-forte bg-realce text-xs font-semibold text-tinta"
+            >
+              {iniciais(contexto.nomeUsuario)}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-base font-semibold text-tinta-forte">
+                {contexto.nomeUsuario}
               </span>
-            </Linha>
-          </dl>
-        </Painel>
+              <span className="block truncate text-xs text-tinta3">{contexto.emailUsuario}</span>
+            </span>
+          </span>
+          <span className="flex flex-wrap items-center gap-2.5">
+            <Etiqueta tom={ehDono ? 'acento' : 'neutro'} comPonto>
+              {ROTULO_PAPEL[contexto.papel]}
+            </Etiqueta>
+            <span className="text-xs text-tinta2">
+              {ehDono ? 'acesso total' : DESCRICAO_PAPEL[contexto.papel]}
+            </span>
+          </span>
+        </div>
+      </Vidro>
 
-        <Painel titulo="Membros" className="scroll-mt-4">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-6">
+          <DadosDaOrganizacao
+            inicial={{
+              nome: contexto.nomeOrganizacao,
+              nomeFantasia: perfil.nomeFantasia,
+              timezone: perfil.timezone,
+            }}
+            podeEditar={podeExecutar(contexto.papel, 'gerenciar_cadastros')}
+          />
+
+          <Painel titulo="Legal" apoio="Os termos que você aceitou ao entrar.">
+            <ul className="border-t border-linha">
+              <LinhaLegal
+                href="/termos"
+                icone={<IconeDocumento />}
+                titulo="Termos de uso"
+                apoio={`versão ${VERSAO_DOS_TERMOS}`}
+              />
+              <LinhaLegal
+                href="/privacidade"
+                icone={<IconeEscudo />}
+                titulo="Política de privacidade"
+                apoio="como os dados da produtora são tratados"
+              />
+            </ul>
+          </Painel>
+        </div>
+
+        <div className="flex flex-col gap-6">
           <Equipe
             inicial={equipe}
             papelDoUsuario={contexto.papel}
             emailDoUsuario={contexto.emailUsuario}
           />
-        </Painel>
-
-        <Painel titulo="Legal">
-          <dl className="divide-y divide-[var(--linha)]">
-            <Linha rotulo="Versão dos termos">
-              <span className="num">{VERSAO_DOS_TERMOS}</span>
-            </Linha>
-            <Linha rotulo="Documentos">
-              <Link href="/termos" className="text-acento hover:underline">
-                termos de uso
-              </Link>
-              <span className="mx-2 text-tinta3">·</span>
-              <Link href="/privacidade" className="text-acento hover:underline">
-                política de privacidade
-              </Link>
-            </Linha>
-          </dl>
-        </Painel>
-      </Conteudo>
-    </>
+          {ehDono ? <ZonaDePerigo
+              nomeDaOrganizacao={contexto.nomeOrganizacao}
+              organizacaoId={contexto.organizacaoId}
+            /> : null}
+        </div>
+      </div>
+    </Rota>
   )
 }
 
-function Linha({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+function Pilula({ icone, children }: { icone: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 py-2">
-      <dt className="w-32 shrink-0">
-        <RotuloMetrica>{rotulo}</RotuloMetrica>
-      </dt>
-      <dd className="min-w-0 flex-1 text-sm text-tinta">{children}</dd>
-    </div>
+    <span className="vidro-fino inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium text-tinta [&>span>svg]:size-3.5">
+      <span className="flex text-tinta2">{icone}</span>
+      {children}
+    </span>
+  )
+}
+
+function LinhaLegal({
+  href,
+  icone,
+  titulo,
+  apoio,
+}: {
+  href: string
+  icone: React.ReactNode
+  titulo: string
+  apoio: string
+}) {
+  return (
+    <li className="border-b border-linha-sutil last:border-0">
+      <Link
+        href={href}
+        className="flex items-center gap-4 px-6 py-4 transition-colors hover:bg-white/[0.02]"
+      >
+        <span className="grid size-10 shrink-0 place-items-center rounded-[11px] border border-linha-forte bg-realce text-tinta2 [&>svg]:size-[18px]">
+          {icone}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-tinta-forte">{titulo}</span>
+          <span className="block text-xs text-tinta3">{apoio}</span>
+        </span>
+        <span className="flex items-center gap-1 text-xs font-semibold text-acento">
+          Ler <IconeSetaExterna className="size-3.5" />
+        </span>
+      </Link>
+    </li>
   )
 }

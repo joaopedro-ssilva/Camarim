@@ -1,10 +1,10 @@
 /**
  * Único lugar do módulo que fala Drizzle. `organizacaoId` primeiro, sempre.
  */
-import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import type { Executor } from '@/db/escopo'
-import { categoria, receitaEvento } from '@/db/schema'
-import type { ReceitaVisivel } from '../types'
+import { categoria, evento, receitaEvento } from '@/db/schema'
+import type { ReceitaPorCanal, ReceitaPorCategoria, ReceitaVisivel } from '../types'
 
 const colunas = {
   id: receitaEvento.id,
@@ -15,6 +15,7 @@ const colunas = {
   descricao: receitaEvento.descricao,
   comprador: receitaEvento.comprador,
   observacoes: receitaEvento.observacoes,
+  canalId: receitaEvento.canalId,
   // Vem da CATEGORIA, não da linha: a marca mudou de lugar para não ter de
   // ser repetida em todo lançamento. O join com categoria já existia.
   ehBilheteria: categoria.ehBilheteria,
@@ -72,6 +73,7 @@ export interface DadosReceita {
   descricao: string
   comprador?: string | null
   observacoes?: string | null
+  canalId?: string | null
   valorPrevistoCentavos: number
   valorRealizadoCentavos?: number | null
 }
@@ -90,6 +92,7 @@ export async function inserir(
       descricao: dados.descricao,
       comprador: dados.comprador ?? null,
       observacoes: dados.observacoes ?? null,
+      canalId: dados.canalId ?? null,
       valorPrevistoCentavos: dados.valorPrevistoCentavos,
       valorRealizadoCentavos: dados.valorRealizadoCentavos ?? null,
       ordem: dados.ordem,
@@ -107,6 +110,7 @@ export interface AlteracoesReceita {
   descricao?: string
   comprador?: string | null
   observacoes?: string | null
+  canalId?: string | null
   valorPrevistoCentavos?: number
   valorRealizadoCentavos?: number | null
   ordem?: number
@@ -183,4 +187,83 @@ export async function contarIdsDoEvento(
       ),
     )
   return linhas[0]?.total ?? 0
+}
+
+/**
+ * Recebido por canal de venda, dos eventos que começam no intervalo.
+ *
+ * Evento cancelado e arquivado ficam fora, como em toda agregação (a mesma
+ * regra de `eventos/domain.entraNasAgregacoes`, repetida em SQL porque aqui a
+ * soma é feita no banco).
+ */
+export async function recebidoPorCanal(
+  organizacaoId: string,
+  executor: Executor,
+  intervalo: { inicio: Date; fim: Date },
+): Promise<ReceitaPorCanal[]> {
+  const linhas = await executor
+    .select({
+      canalId: receitaEvento.canalId,
+      recebidoCentavos: sql<string>`coalesce(sum(${receitaEvento.valorRealizadoCentavos}), 0)`,
+      lancamentos: sql<number>`count(${receitaEvento.valorRealizadoCentavos})::int`,
+    })
+    .from(receitaEvento)
+    .innerJoin(evento, eq(evento.id, receitaEvento.eventoId))
+    .where(
+      and(
+        eq(receitaEvento.organizacaoId, organizacaoId),
+        isNotNull(receitaEvento.canalId),
+        isNull(evento.arquivadoEm),
+        sql`${evento.status} <> 'cancelado'`,
+        gte(evento.dataInicio, intervalo.inicio),
+        lt(evento.dataInicio, intervalo.fim),
+      ),
+    )
+    .groupBy(receitaEvento.canalId)
+
+  return linhas.flatMap((linha) =>
+    linha.canalId
+      ? [
+          {
+            canalId: linha.canalId,
+            // sum de bigint chega como string do driver.
+            recebidoCentavos: Number(linha.recebidoCentavos),
+            lancamentos: linha.lancamentos,
+          },
+        ]
+      : [],
+  )
+}
+
+/**
+ * Recebido por categoria, dos eventos que começam no intervalo. Mesmas regras
+ * de agregação de `recebidoPorCanal`.
+ */
+export async function recebidoPorCategoria(
+  organizacaoId: string,
+  executor: Executor,
+  intervalo: { inicio: Date; fim: Date },
+): Promise<ReceitaPorCategoria[]> {
+  const linhas = await executor
+    .select({
+      categoriaId: receitaEvento.categoriaId,
+      recebidoCentavos: sql<string>`coalesce(sum(${receitaEvento.valorRealizadoCentavos}), 0)`,
+    })
+    .from(receitaEvento)
+    .innerJoin(evento, eq(evento.id, receitaEvento.eventoId))
+    .where(
+      and(
+        eq(receitaEvento.organizacaoId, organizacaoId),
+        isNull(evento.arquivadoEm),
+        sql`${evento.status} <> 'cancelado'`,
+        gte(evento.dataInicio, intervalo.inicio),
+        lt(evento.dataInicio, intervalo.fim),
+      ),
+    )
+    .groupBy(receitaEvento.categoriaId)
+
+  return linhas.map((linha) => ({
+    categoriaId: linha.categoriaId,
+    recebidoCentavos: Number(linha.recebidoCentavos),
+  }))
 }

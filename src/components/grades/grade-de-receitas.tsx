@@ -2,11 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { Valor, Vazio } from '@/components/ui/basicos'
+import { Barra, Contador, Etiqueta, Valor, Vazio } from '@/components/ui/basicos'
 import { Botao } from '@/components/ui/botao'
 import { useAvisos } from '@/components/ui/avisos'
 import { atualizar, buscar, criar, mensagemDoErro, remover, substituir } from '@/lib/http'
-import { somarLista } from '@/lib/money'
+import { aplicarBps, formatarPercentual, somarLista } from '@/lib/money'
 import { chaves } from '@/lib/query'
 import { cn, plural } from '@/lib/ui'
 import { ROTULO_CENARIO_RECEITA, type EntradaAtualizarReceita } from '@/modules/receitas/schema'
@@ -16,7 +16,17 @@ import { CampoDoCartao, SetasDeOrdem } from './cartao'
 import { useEhCompacto } from './usar-largura'
 import { CelulaSelecao, CelulaTexto, CelulaValor } from './celula'
 import { useGrupos, useRecolhidas } from './agrupar'
-import { IconeChevron } from '@/components/ui/icones'
+import {
+  IconeChevron,
+  IconeConfere,
+  IconeInfo,
+  IconeIngresso,
+  IconeLixeira,
+  IconeMais,
+  IconeSetaExterna,
+} from '@/components/ui/icones'
+import { ControleSegmentado } from '@/components/ui/segmentado'
+import { NOME_CATEGORIA_VENDA_EXTERNA } from '@/modules/categorias/schema'
 import { PontoDeCategoria } from '@/components/ui/identidade'
 
 /**
@@ -36,12 +46,18 @@ export function GradeDeReceitas({
   eventoId,
   inicial,
   categorias,
+  impostoBps = 0,
   podeEditar,
+  aoIrParaVendas,
 }: {
   eventoId: string
   inicial: ReceitaVisivel[]
   categorias: CategoriaVisivel[]
+  /** Para a nota do imposto no rodapé. */
+  impostoBps?: number
   podeEditar: boolean
+  /** Leva à aba de vendas externas, pela linha fixa de vendas. */
+  aoIrParaVendas?: () => void
 }) {
   const clienteDeQuery = useQueryClient()
   const avisos = useAvisos()
@@ -253,329 +269,419 @@ export function GradeDeReceitas({
     aplicarOrdem(reordenados)
   }
 
+  const aReceber = Math.max(0, totais.previsto - totais.realizado)
+  const temGrupoDeVendas = grupos.some((grupo) => grupo.nome === NOME_CATEGORIA_VENDA_EXTERNA)
+
+  function adicionarReceita() {
+    adicionar.mutate()
+  }
+
   if (receitas.length === 0) {
     return (
-      <Vazio
-        titulo="Nenhuma receita lançada"
-        descricao="Comece pela bilheteria prevista. Bar, camarote e patrocínio entram como linhas separadas."
-        acao={
-          podeEditar ? (
-            <Botao variante="primario" onClick={() => adicionar.mutate()}>
-              Adicionar receita
-            </Botao>
-          ) : null
-        }
-      />
+      <section className="solido mt-5 rounded-[var(--raio-grande)]">
+        <Vazio
+          icone={<IconeIngresso />}
+          titulo="Nenhuma receita lançada"
+          descricao="Comece pela bilheteria prevista. Bar, camarote e patrocínio entram como linhas separadas."
+          acao={
+            podeEditar ? (
+              <Botao variante="secundario" onClick={adicionarReceita}>
+                <IconeMais className="size-4" />
+                Adicionar receita
+              </Botao>
+            ) : null
+          }
+        />
+      </section>
     )
   }
 
   return (
-    <div className="flex flex-col">
-      {/* A barra da grade: modo de leitura à esquerda, ações à direita. */}
+    <section className="solido mt-5 rounded-[var(--raio-grande)]">
+      {/* A barra da grade: modo de leitura à esquerda, totais e ações à direita. */}
       {!ehCompacto ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-2 pt-2">
-          <span className="flex items-center gap-1">
-            <Botao
-              variante={agrupado ? 'secundario' : 'fantasma'}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-linha px-4 py-3.5">
+          <div className="vidro-fino rounded-[14px] p-1">
+            <ControleSegmentado
+              rotulo="Modo da grade"
               tamanho="sm"
-              onClick={() => setAgrupado(true)}
-            >
-              Por categoria
-            </Botao>
-            <Botao
-              variante={agrupado ? 'fantasma' : 'secundario'}
-              tamanho="sm"
-              onClick={() => setAgrupado(false)}
-            >
-              Lista
-            </Botao>
-          </span>
+              valor={agrupado ? 'categoria' : 'lista'}
+              aoMudar={(valor) => setAgrupado(valor === 'categoria')}
+              opcoes={[
+                { valor: 'categoria', rotulo: 'Por categoria' },
+                { valor: 'lista', rotulo: 'Lista' },
+              ]}
+            />
+          </div>
 
-          <span className="flex items-center gap-1">
+          <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-3">
+            <dl className="flex items-end gap-5">
+              <Total rotulo={ROTULO_CENARIO_RECEITA.orcado}>
+                <Valor centavos={totais.previsto} className="text-sm font-semibold text-tinta-forte" />
+              </Total>
+              <Total rotulo={ROTULO_CENARIO_RECEITA.realizado}>
+                <Valor centavos={totais.realizado} className="text-sm font-semibold text-tinta2" />
+              </Total>
+              <Total rotulo="A receber">
+                <Valor centavos={aReceber} className="text-sm font-semibold text-previsto" />
+              </Total>
+            </dl>
+            <span aria-hidden className="hidden h-8 w-px bg-linha lg:block" />
             {podeEditar && semRecebido.length > 0 ? (
               <Botao variante="fantasma" tamanho="sm" onClick={repetirEsperado}>
-                Marcar {plural(semRecebido.length, 'receita', 'receitas')} como{' '}
-                {semRecebido.length === 1 ? 'recebida' : 'recebidas'}
+                Marcar {semRecebido.length === 1 ? 'a receita como recebida' : 'todas recebidas'}
               </Botao>
             ) : null}
-            {agrupado ? (
-              <Botao
-                variante="fantasma"
-                tamanho="sm"
-                onClick={() =>
-                  pastas.recolhidas.size > 0
-                    ? pastas.abrirTodas()
-                    : pastas.fecharTodas(grupos.map((grupo) => grupo.categoriaId))
-                }
-              >
-                {pastas.recolhidas.size > 0 ? 'Abrir todas' : 'Fechar todas'}
+            {podeEditar ? (
+              <Botao variante="primario" tamanho="sm" onClick={adicionarReceita}>
+                <IconeMais className="size-4" />
+                Adicionar receita
               </Botao>
             ) : null}
-          </span>
+          </div>
         </div>
       ) : null}
 
       {/* Celular: cartões. Mesmo dado, mesmas células, mesma edição otimista. */}
       {ehCompacto ? (
-      <ul className="flex flex-col gap-2 p-2">
-        {receitas.map((receita, indice) => (
-          <CartaoDeReceita
-            key={receita.id}
-            receita={receita}
-            indice={indice}
-            total={receitas.length}
-            podeEditar={podeEditar}
-            opcoesDeCategoria={opcoesDeCategoria}
-            aoEditar={(mudanca) => editar.mutate({ id: receita.id, mudanca })}
-            aoExcluir={() => excluir.mutate(receita.id)}
-            aoMover={(direcao) => mover(indice, direcao)}
-          />
-        ))}
-
-        <li className="flex items-center justify-between border-t border-linha-forte px-2 pt-3 text-sm">
-          <span className="font-medium text-tinta2">
-            Total · {plural(receitas.length, 'linha', 'linhas')}
-          </span>
-          <span className="text-right">
+        <>
+          <ul className="flex flex-col gap-2 p-2">
+            {receitas.map((receita, indice) => (
+              <CartaoDeReceita
+                key={receita.id}
+                receita={receita}
+                indice={indice}
+                total={receitas.length}
+                podeEditar={podeEditar}
+                opcoesDeCategoria={opcoesDeCategoria}
+                aoEditar={(mudanca) => editar.mutate({ id: receita.id, mudanca })}
+                aoExcluir={() => excluir.mutate(receita.id)}
+                aoMover={(direcao) => mover(indice, direcao)}
+              />
+            ))}
+          </ul>
+          <div className="flex items-center justify-between border-t border-linha px-4 py-3 text-sm">
+            <span className="font-medium text-tinta2">
+              Total · {plural(receitas.length, 'linha', 'linhas')}
+            </span>
             <Valor centavos={totais.previsto} destacado />
-            <span className="block text-2xs text-tinta3">previsto</span>
-          </span>
-        </li>
-      </ul>
+          </div>
+          {podeEditar ? (
+            <div className="border-t border-linha px-3 py-3">
+              <Botao variante="primario" tamanho="sm" className="w-full" onClick={adicionarReceita}>
+                <IconeMais className="size-4" />
+                Adicionar receita
+              </Botao>
+            </div>
+          ) : null}
+        </>
       ) : (
-      <div className="overflow-x-auto">
-        <table className="grade-densa w-full min-w-[38rem]">
-          <thead>
-            <tr>
-              <th className="w-6" />
-              {/* Agrupado, o nome da categoria já está na faixa do grupo. Repetir
-                  em cada linha foi a primeira coisa que o dono do produto
-                  reclamou na grade de custos; a coluna encolhe e guarda só a
-                  ação de mover de categoria. */}
-              <th className={agrupado ? 'w-16' : 'w-28'}>
-                {agrupado ? <span className="sr-only">Mover de categoria</span> : 'Categoria'}
-              </th>
-              <th className="w-48">Descrição</th>
-              <th className="w-24 text-right">{ROTULO_CENARIO_RECEITA.orcado}</th>
-              <th className="w-24 text-right">{ROTULO_CENARIO_RECEITA.realizado}</th>
-              {/* Sem largura: absorve a sobra, para os dados ficarem juntos à esquerda. */}
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {linhas.map((linha) => {
-              if (linha.tipo === 'grupo') {
-                const grupo = linha.grupo
-                const recolhida = pastas.estaRecolhida(grupo.categoriaId)
-                return (
-                  <tr key={`grupo-${grupo.categoriaId}`}>
-                    <td colSpan={3} className={cn(grupo.faixa, 'px-2.5 py-1.5')}>
-                      <button
-                        type="button"
-                        onClick={() => pastas.alternar(grupo.categoriaId)}
-                        aria-expanded={!recolhida}
-                        className={cn(
-                          'flex w-full items-center gap-2 text-left text-sm font-medium text-tinta',
-                          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco',
-                        )}
-                      >
-                        <IconeChevron
-                          className={cn(
-                            'size-3.5 shrink-0 text-tinta3 transition-transform duration-[var(--dur-1)]',
-                            recolhida ? '-rotate-90' : 'rotate-0',
-                          )}
-                        />
-                        <PontoDeCategoria nome={grupo.nome} cor={grupo.cor} />
-                        {grupo.nome}
-                        <span className="num text-2xs font-normal text-tinta3">
-                          {grupo.itens.length}
+        <div className="overflow-x-auto">
+          <table className="grade-densa w-full min-w-[68rem]">
+            <thead>
+              <tr>
+                <th className="w-9" />
+                <th className="w-[16rem] !pl-2.5">{agrupado ? 'Categoria · descrição' : 'Descrição'}</th>
+                {agrupado ? null : <th className="w-36">Categoria</th>}
+                <th className="w-44">Parte da receita</th>
+                <th className="w-32 text-right">{ROTULO_CENARIO_RECEITA.orcado}</th>
+                <th className="w-28 text-right">{ROTULO_CENARIO_RECEITA.realizado}</th>
+                <th className="w-32">Situação</th>
+                {/* Sem largura: absorve a sobra, para os dados ficarem juntos à esquerda. */}
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {linhas.map((linha) => {
+                if (linha.tipo === 'grupo') {
+                  const grupo = linha.grupo
+                  const recolhida = pastas.estaRecolhida(grupo.categoriaId)
+                  const parte = totais.previsto > 0 ? linha.previsto / totais.previsto : 0
+                  const tudoRecebido = grupo.itens.every(({ item }) => item.valorRealizadoCentavos !== null)
+                  return (
+                    <tr key={`grupo-${grupo.categoriaId}`} className="bg-white/[0.025] hover:!bg-white/[0.04]">
+                      <td className="text-center">
+                        <button
+                          type="button"
+                          onClick={() => pastas.alternar(grupo.categoriaId)}
+                          aria-expanded={!recolhida}
+                          aria-label={`${recolhida ? 'Abrir' : 'Fechar'} ${grupo.nome}`}
+                          className="grid size-7 place-items-center rounded-[8px] text-tinta3 hover:bg-white/[0.06] hover:text-tinta"
+                        >
+                          <IconeChevron
+                            className={cn(
+                              'size-4 transition-transform duration-[var(--dur-1)]',
+                              recolhida ? 'rotate-0' : 'rotate-90',
+                            )}
+                          />
+                        </button>
+                      </td>
+                      <td className="py-3 !pl-2.5">
+                        <button
+                          type="button"
+                          onClick={() => pastas.alternar(grupo.categoriaId)}
+                          className="flex items-center gap-2.5 text-left"
+                        >
+                          <PontoDeCategoria nome={grupo.nome} cor={grupo.cor} />
+                          <span className="text-base font-semibold text-tinta-forte">{grupo.nome}</span>
+                          <Contador valor={grupo.itens.length} />
+                        </button>
+                      </td>
+                      <td className="px-2.5">
+                        <span className="flex items-center gap-3">
+                          <Barra fracao={parte} altura="sm" className="flex-1" />
+                          <span className="num w-12 text-right text-xs text-tinta2">
+                            {formatarPercentual(Math.round(parte * 10_000), 1)}
+                          </span>
                         </span>
-                      </button>
+                      </td>
+                      <td className="px-2.5 text-right">
+                        <Valor centavos={linha.previsto} semSimbolo className="text-sm font-semibold text-tinta-forte" />
+                      </td>
+                      <td className="px-2.5 text-right">
+                        <Valor centavos={linha.recebido} semSimbolo className="text-sm text-tinta2" />
+                      </td>
+                      <td className="px-2.5 text-xs font-medium">
+                        {tudoRecebido ? (
+                          <span className="text-acento">Recebido</span>
+                        ) : (
+                          <span className="text-previsto">A receber</span>
+                        )}
+                      </td>
+                      <td />
+                    </tr>
+                  )
+                }
+
+                const receita = linha.receita
+                const indice = linha.indice
+                // Nome da linha para o leitor de tela; posição quando ainda não há
+                // descrição, porque "linha 3" referencia melhor que vazio.
+                const daLinha = receita.descricao.trim() || `linha ${indice + 1}`
+                const recebida = receita.valorRealizadoCentavos !== null
+                return (
+                  <tr
+                    key={receita.id}
+                    draggable={podeEditar && !agrupado}
+                    onDragStart={() => setArrastando(indice)}
+                    onDragOver={(evento) => evento.preventDefault()}
+                    onDrop={() => soltarEm(indice)}
+                    className={cn('group', arrastando === indice && 'opacity-40')}
+                  >
+                    <td className="text-center">
+                      {agrupado ? null : (
+                        <span
+                          aria-hidden
+                          className={cn(
+                            'select-none text-tinta3',
+                            podeEditar ? 'cursor-grab active:cursor-grabbing' : 'opacity-0',
+                          )}
+                        >
+                          ⠿
+                        </span>
+                      )}
                     </td>
-                    <td className={cn(grupo.faixa, 'px-2.5 py-1.5 text-right')}>
-                      <Valor centavos={linha.previsto} semSimbolo className="text-sm text-tinta2" />
+                    <td className={agrupado ? 'pl-4' : undefined}>
+                      <CelulaTexto
+                        linha={indice}
+                        coluna="descricao-receita"
+                        rotulo={`Descrição de ${daLinha}`}
+                        desabilitada={!podeEditar}
+                        valor={receita.descricao}
+                        placeholder="Descreva a receita"
+                        aoGravar={(valor) =>
+                          valor && editar.mutate({ id: receita.id, mudanca: { descricao: valor } })
+                        }
+                        className="font-medium text-tinta-forte"
+                      />
                     </td>
-                    <td className={cn(grupo.faixa, 'px-2.5 py-1.5 text-right')}>
-                      <Valor centavos={linha.recebido} semSimbolo className="text-sm text-tinta2" />
+                    {agrupado ? null : (
+                      <td>
+                        <CelulaSelecao
+                          linha={indice}
+                          coluna="categoria-receita"
+                          rotulo={`Categoria de ${daLinha}`}
+                          desabilitada={!podeEditar}
+                          valor={receita.categoriaId}
+                          opcoes={opcoesDeCategoria}
+                          aoGravar={(valor) =>
+                            valor && editar.mutate({ id: receita.id, mudanca: { categoriaId: valor } })
+                          }
+                        />
+                      </td>
+                    )}
+                    <td />
+                    <td>
+                      <CelulaValor
+                        linha={indice}
+                        coluna="previsto"
+                        rotulo={`Esperado de ${daLinha}`}
+                        desabilitada={!podeEditar}
+                        centavos={receita.valorPrevistoCentavos}
+                        aoGravar={(valor) =>
+                          editar.mutate({ id: receita.id, mudanca: { valorPrevistoCentavos: valor ?? 0 } })
+                        }
+                        className="font-semibold text-tinta-forte"
+                      />
                     </td>
-                    <td className={grupo.faixa} />
+                    <td>
+                      <CelulaValor
+                        linha={indice}
+                        coluna="realizado-receita"
+                        rotulo={`${ROTULO_CENARIO_RECEITA.realizado} de ${daLinha}`}
+                        desabilitada={!podeEditar}
+                        centavos={receita.valorRealizadoCentavos}
+                        permiteVazio
+                        aoGravar={(valor) =>
+                          editar.mutate({ id: receita.id, mudanca: { valorRealizadoCentavos: valor } })
+                        }
+                        className={recebida ? 'font-semibold text-apurado' : 'text-tinta2'}
+                      />
+                    </td>
+                    <td className="px-2.5">
+                      {recebida ? (
+                        <Etiqueta tom="acento" comPonto>
+                          Recebido
+                        </Etiqueta>
+                      ) : (
+                        <Etiqueta tom="violeta" comPonto>
+                          A receber
+                        </Etiqueta>
+                      )}
+                    </td>
+                    <td className="pr-2">
+                      <span className="flex items-center justify-end gap-1">
+                        {/*
+                          Receber confirma o esperado num clique; o campo
+                          continua ali para quem recebeu valor diferente. Só
+                          aparece quando o recebido está VAZIO.
+                        */}
+                        {podeEditar && !recebida ? (
+                          <Botao
+                            variante="secundario"
+                            tamanho="xs"
+                            onClick={() =>
+                              editar.mutate({
+                                id: receita.id,
+                                mudanca: { valorRealizadoCentavos: receita.valorPrevistoCentavos },
+                              })
+                            }
+                            title={`Recebi o esperado de ${daLinha}`}
+                          >
+                            <IconeConfere className="size-3.5" />
+                            Receber
+                          </Botao>
+                        ) : null}
+                        {podeEditar && agrupado ? (
+                          <span className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                            <CelulaSelecao
+                              linha={indice}
+                              coluna="categoria-receita"
+                              rotulo={`Mover ${daLinha} para outra categoria`}
+                              valor={null}
+                              placeholder="Mover…"
+                              opcoes={opcoesDeCategoria}
+                              aoGravar={(valor) =>
+                                valor && editar.mutate({ id: receita.id, mudanca: { categoriaId: valor } })
+                              }
+                              className="!w-24 text-xs text-tinta3"
+                            />
+                          </span>
+                        ) : null}
+                        {podeEditar ? (
+                          <button
+                            type="button"
+                            onClick={() => excluir.mutate(receita.id)}
+                            aria-label={`Excluir ${daLinha}`}
+                            className="grid size-7 place-items-center rounded-[8px] text-tinta3 opacity-0 hover:bg-critico-suave hover:text-critico group-hover:opacity-100 focus:opacity-100"
+                          >
+                            <IconeLixeira className="size-4" />
+                          </button>
+                        ) : null}
+                      </span>
+                    </td>
                   </tr>
                 )
-              }
+              })}
 
-              const receita = linha.receita
-              const indice = linha.indice
-              // Nome da linha para o leitor de tela; posição quando ainda não há
-              // descrição, porque "linha 3" referencia melhor que vazio.
-              const daLinha = receita.descricao.trim() || `linha ${indice + 1}`
-              return (
-              <tr
-                key={receita.id}
-                draggable={podeEditar}
-                onDragStart={() => setArrastando(indice)}
-                onDragOver={(evento) => evento.preventDefault()}
-                onDrop={() => soltarEm(indice)}
-                className={cn('group', arrastando === indice && 'opacity-40')}
-              >
-                <td className="text-center">
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'select-none text-tinta3',
-                      podeEditar ? 'cursor-grab active:cursor-grabbing' : 'opacity-0',
-                    )}
-                  >
-                    ⠿
-                  </span>
-                </td>
-                <td>
-                  {/* Mesma decisão da grade de custos: dentro da pasta a célula
-                      mostra a AÇÃO, não o valor, e fica invisível até o hover. O
-                      cabeçalho do grupo já diz a categoria. */}
-                  <CelulaSelecao
-                    linha={indice}
-                    coluna="categoria-receita"
-                    rotulo={
-                      agrupado ? `Mover ${daLinha} para outra categoria` : `Categoria de ${daLinha}`
-                    }
-                    desabilitada={!podeEditar}
-                    valor={agrupado ? null : receita.categoriaId}
-                    {...(agrupado ? { placeholder: 'Mover…' } : {})}
-                    opcoes={opcoesDeCategoria}
-                    aoGravar={(valor) =>
-                      valor && editar.mutate({ id: receita.id, mudanca: { categoriaId: valor } })
-                    }
-                    className={cn(agrupado && 'text-transparent group-hover:text-tinta3 focus:text-tinta3')}
-                  />
-                </td>
-                <td>
-                  <CelulaTexto
-                    linha={indice}
-                    coluna="descricao-receita"
-                    rotulo={`Descrição de ${daLinha}`}
-                    desabilitada={!podeEditar}
-                    valor={receita.descricao}
-                    placeholder="Descreva a receita"
-                    aoGravar={(valor) =>
-                      valor && editar.mutate({ id: receita.id, mudanca: { descricao: valor } })
-                    }
-                  />
-                </td>
-                <td>
-                  <CelulaValor
-                    linha={indice}
-                    coluna="previsto"
-                    rotulo={`Previsto de ${daLinha}`}
-                    desabilitada={!podeEditar}
-                    centavos={receita.valorPrevistoCentavos}
-                    aoGravar={(valor) =>
-                      editar.mutate({
-                        id: receita.id,
-                        mudanca: { valorPrevistoCentavos: valor ?? 0 },
-                      })
-                    }
-                  />
-                </td>
-                <td>
-                  {/*
-                    A caixa confirma o esperado num clique; o campo continua ali
-                    para quem recebeu valor diferente.
-
-                    Duas coisas de propósito: a caixa só aparece quando o campo
-                    está VAZIO (marcada, ela viraria ruído em toda linha já
-                    fechada), e desmarcar não existe — para zerar, apaga-se o
-                    campo, que é o gesto que já existia.
-                  */}
-                  <span className="flex items-center gap-1.5">
-                    {podeEditar && receita.valorRealizadoCentavos === null ? (
+              {/*
+                Vendas externas também são receita, e entram aqui sozinhas — a
+                linha fixa diz isso e leva para a aba onde se registra uma.
+              */}
+              {agrupado && !temGrupoDeVendas ? (
+                <tr>
+                  <td />
+                  <td className="py-3 !pl-2.5">
+                    <span className="flex items-center gap-2.5">
+                      <span aria-hidden className="size-2.5 rounded-[3px] bg-tinta4" />
+                      <span className="text-base font-semibold text-tinta2">
+                        {NOME_CATEGORIA_VENDA_EXTERNA}
+                      </span>
+                      <Contador valor={0} />
+                    </span>
+                  </td>
+                  <td className="px-2.5 text-xs text-tinta3">entram sozinhas daqui</td>
+                  <td className="num px-2.5 text-right text-sm text-tinta3">0,00</td>
+                  <td className="px-2.5 text-right text-tinta3">—</td>
+                  <td className="px-2.5 text-xs text-tinta3">nenhuma salva</td>
+                  <td className="pr-4 text-right">
+                    {aoIrParaVendas ? (
                       <button
                         type="button"
-                        onClick={() =>
-                          editar.mutate({
-                            id: receita.id,
-                            mudanca: { valorRealizadoCentavos: receita.valorPrevistoCentavos },
-                          })
-                        }
-                        title={`Recebi o esperado de ${daLinha}`}
-                        aria-label={`Marcar como recebido o esperado de ${daLinha}`}
-                        className={cn(
-                          'alvo-de-toque grid size-4 shrink-0 place-items-center rounded-[var(--raio-pequeno)]',
-                          'border border-linha text-transparent',
-                          'hover:border-acento hover:text-acento',
-                          'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-foco',
-                        )}
+                        onClick={aoIrParaVendas}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-acento hover:underline"
                       >
-                        <span aria-hidden className="text-2xs leading-none">
-                          ✓
-                        </span>
+                        Registrar venda <IconeSetaExterna className="size-3.5" />
                       </button>
                     ) : null}
-                    <CelulaValor
-                      linha={indice}
-                      coluna="realizado-receita"
-                      rotulo={`${ROTULO_CENARIO_RECEITA.realizado} de ${daLinha}`}
-                      desabilitada={!podeEditar}
-                      centavos={receita.valorRealizadoCentavos}
-                      permiteVazio
-                      aoGravar={(valor) =>
-                        editar.mutate({
-                          id: receita.id,
-                          mudanca: { valorRealizadoCentavos: valor },
-                        })
-                      }
-                    />
-                  </span>
-                </td>
-                <td className="px-1 text-right">
-                  {podeEditar ? (
-                    <button
-                      type="button"
-                      onClick={() => excluir.mutate(receita.id)}
-                      aria-label={`Excluir ${receita.descricao}`}
-                      className="alvo-de-toque px-1.5 text-tinta3 opacity-0 hover:text-negativo group-hover:opacity-100 focus:opacity-100"
-                    >
-                      ×
-                    </button>
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+            <tfoot>
+              <tr className="bg-afundado">
+                <td />
+                <td colSpan={agrupado ? 2 : 3} className="px-2.5 py-3 text-sm font-semibold text-tinta2">
+                  Total · {plural(receitas.length, 'linha', 'linhas')}
+                  {totais.bilheteria > 0 ? (
+                    <span className="ml-2 font-normal text-tinta3">
+                      bilheteria <Valor centavos={totais.bilheteria} semSimbolo />
+                    </span>
                   ) : null}
                 </td>
+                <td className="px-2.5 py-3 text-right">
+                  <Valor centavos={totais.previsto} destacado semSimbolo className="text-tinta-forte" />
+                </td>
+                <td className="px-2.5 py-3 text-right">
+                  <Valor centavos={totais.realizado} destacado semSimbolo className="text-tinta2" />
+                </td>
+                <td colSpan={2} />
               </tr>
-              )
-            })}
-          </tbody>
-          <tfoot>
-            <tr className="border-t border-linha-forte bg-afundado">
-              {/* 3, e não 4: a coluna Bilheteria saiu quando a marca virou
-                  propriedade da categoria, e este colSpan ficou para trás — o
-                  rodapé somava sete células numa tabela de seis e os totais
-                  escorregavam uma coluna para a direita. */}
-              <td colSpan={3} className="px-2.5 py-2 text-sm font-medium text-tinta2">
-                Total · {plural(receitas.length, 'linha', 'linhas')}
-                {totais.bilheteria > 0 ? (
-                  <span className="ml-2 text-tinta3">
-                    bilheteria <Valor centavos={totais.bilheteria} semSimbolo />
-                  </span>
-                ) : null}
-              </td>
-              <td className="px-2.5 py-2 text-right">
-                <Valor centavos={totais.previsto} destacado semSimbolo />
-              </td>
-              <td className="px-2.5 py-2 text-right">
-                <Valor centavos={totais.realizado} destacado semSimbolo />
-              </td>
-              <td />
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+            </tfoot>
+          </table>
+        </div>
       )}
 
-      {podeEditar ? (
-        <div className="border-t border-linha px-2 py-2">
-          <Botao variante="fantasma" tamanho="sm" onClick={() => adicionar.mutate()}>
-            + Adicionar receita
-          </Botao>
-        </div>
+      {impostoBps > 0 ? (
+        <p className="flex items-center gap-2 border-t border-linha-sutil px-5 py-4 text-xs text-tinta3">
+          <IconeInfo className="size-4 shrink-0" />
+          <span>
+            O imposto de {formatarPercentual(impostoBps, impostoBps % 100 === 0 ? 0 : 1)} é calculado
+            sobre o total esperado:{' '}
+            <Valor centavos={aplicarBps(totais.previsto, impostoBps)} className="font-semibold text-tinta" />
+            . Ele já está descontado do resultado previsto lá em cima.
+          </span>
+        </p>
       ) : null}
+    </section>
+  )
+}
+
+function Total({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col items-end gap-0.5">
+      <dt className="text-2xs text-tinta3">{rotulo}</dt>
+      <dd>{children}</dd>
     </div>
   )
 }
@@ -606,7 +712,7 @@ function CartaoDeReceita({
   const daLinha = receita.descricao.trim() || `linha ${indice + 1}`
 
   return (
-    <li className="rounded-[var(--raio-grande)] border border-linha bg-elevado p-3">
+    <li className="rounded-[var(--raio-medio)] border border-linha bg-afundado p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
         {/*
           Legenda, não caixa: a marca é da categoria e se edita em Cadastros.

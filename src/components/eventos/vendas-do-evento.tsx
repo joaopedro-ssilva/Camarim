@@ -2,90 +2,67 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { Valor, Vazio } from '@/components/ui/basicos'
+import { Etiqueta, Valor } from '@/components/ui/basicos'
 import { Botao } from '@/components/ui/botao'
-import { Entrada } from '@/components/ui/campo'
+import { AreaDeTexto, Campo, Entrada, EntradaValor } from '@/components/ui/campo'
+import { IconeFechar, IconeInfo, IconeIngresso, IconeLixeira, IconeSetaExterna } from '@/components/ui/icones'
+import { Selecao } from '@/components/ui/selecao'
 import { useAvisos } from '@/components/ui/avisos'
-import { ReguaDeCor } from '@/components/ui/identidade'
 import { atualizar, buscar, criar, mensagemDoErro, remover } from '@/lib/http'
 import { centavosDeTexto, formatarValor, somarLista } from '@/lib/money'
 import { chaves } from '@/lib/query'
 import { cn, plural } from '@/lib/ui'
+import type { CanalVisivel } from '@/modules/canais/types'
 import type { CategoriaVisivel } from '@/modules/categorias/types'
 import type { ReceitaVisivel } from '@/modules/receitas/types'
 
 /**
- * Vendas externas do evento.
+ * Vendas externas do evento (design system, "Evento · Vendas externas").
  *
  * ## O que é
  *
- * Venda feita FORA de plataforma de ingresso: pix, direct, WhatsApp. Camarote,
- * pacote de aniversário, combo adiantado. O produtor precisa registrar quem
- * comprou, o quê, quanto, e — o pedido explícito — **anotar contexto**: a lista
- * de quem vai no camarote, o combinado que foi feito.
+ * Venda feita FORA da bilheteria: camarote por lista, combo no pix, mesa
+ * vendida pelo promoter. O produtor registra o que foi vendido, quem comprou,
+ * por qual canal, quanto — e anota o contexto (a lista do camarote, o
+ * combinado).
  *
  * ## Por que isto NÃO é uma tabela nova
  *
- * Venda externa é receita. Numa tabela separada, ela teria de ser somada à
- * receita do evento em seis lugares (cartões do evento, comparativo, Início,
- * exportação CSV, ponto de equilíbrio e apuração mensal), e esquecer um significa
- * dinheiro que não aparece — ou que aparece duas vezes. São duas colunas em
- * `receita_evento` (`comprador` e `observacoes`), e o dinheiro entra em todas as
- * contas sem uma linha de cálculo nova.
+ * Venda externa é receita. Numa tabela separada, teria de ser somada em seis
+ * lugares (cartões do evento, comparativo, Início, CSV, ponto de equilíbrio e
+ * mensal), e esquecer um esconde dinheiro. São colunas em `receita_evento`
+ * (`comprador`, `observacoes`, `canal_id`) na categoria fixa "Vendas externas",
+ * e o dinheiro entra em todas as contas sem uma linha de cálculo nova
+ * (DESAFIOS.md 1.30).
  *
- * A diferença entre esta aba e a aba Receitas é de FORMA, não de dado: lá é
- * grade densa, uma linha por lançamento, boa para fechar números; aqui é cartão
- * com espaço para texto longo, bom para registrar uma venda com história. O
- * mesmo registro aparece nas duas.
+ * ## Rascunho antes de salvar
  *
- * ## Onde a venda é lançada
- *
- * Numa categoria de receita FIXA, "Vendas externas", criada sob demanda na
- * primeira venda registrada. Antes, a aba escolhia "a primeira categoria que não
- * é bilheteria" — o que jogava camarote dentro de "Bar" se Bar viesse primeiro,
- * e obrigava a corrigir depois. Com categoria própria, a venda nasce no lugar
- * certo sem ninguém escolher nada.
- *
- * Sob demanda, e não semeada: cadastro que nasce cheio de linha que ninguém
- * pediu é cadastro que o usuário aprende a ignorar.
- *
- * ## O que conta como venda externa, e como eu errei isso primeiro
- *
- * A primeira versão filtrava por CATEGORIA, com padrão na primeira que não era
- * bilheteria. O resultado apareceu na primeira captura: caiu em "Bar", e
- * "consumo de bar — R$ 50.440" surgiu listado como venda externa. Não é: é
- * receita agregada do bar da festa.
- *
- * O que separa uma venda externa não é a categoria, é **ter dono**. Camarote
- * vendido no direct tem comprador e tem anotação; consumo de bar não tem nem
- * um nem outro. Então a aba mostra as receitas com `comprador` ou
- * `observacoes` preenchidos — e isso se define sozinho, sem mais um booleano
- * por categoria e sem adivinhar pelo nome.
- *
- * Linha recém-criada nasce com os dois vazios, então ela não passaria no
- * próprio filtro e desapareceria no instante em que fosse criada.
- * `recemCriadas` a mantém visível até ganhar conteúdo.
+ * A nova venda nasce como RASCUNHO local — nada vai ao servidor até "Salvar
+ * venda", e só com valor maior que zero. A versão anterior criava uma linha
+ * vazia no banco no clique e precisava de um estado paralelo para ela não
+ * sumir do próprio filtro; com o rascunho, receita sem valor nunca existe.
  */
 export function VendasDoEvento({
   eventoId,
   inicial,
+  canais,
   podeEditar,
+  aoVerReceitas,
 }: {
   eventoId: string
   inicial: ReceitaVisivel[]
+  /** Só os canais de VENDA ativos. */
+  canais: CanalVisivel[]
   podeEditar: boolean
+  aoVerReceitas?: () => void
 }) {
   const clienteDeQuery = useQueryClient()
   const avisos = useAvisos()
   const chave = chaves.receitasDoEvento(eventoId)
 
   /*
-   * A MESMA chave de cache da grade de receitas.
-   *
-   * Não é economia de request: é o que faz uma venda registrada aqui aparecer na
-   * aba Receitas no mesmo quadro, sem recarregar. Duas chaves diferentes para o
-   * mesmo recurso produziriam duas verdades na mesma tela — o bug clássico de
-   * "salvei e a outra aba não sabe".
+   * A MESMA chave de cache da grade de receitas: uma venda salva aqui aparece na
+   * aba Receitas no mesmo quadro, sem recarregar.
    */
   const { data: receitas = inicial } = useQuery({
     queryKey: chave,
@@ -94,13 +71,8 @@ export function VendasDoEvento({
   })
 
   /**
-   * A categoria fixa, garantida no servidor.
-   *
-   * Roda uma vez quando a aba monta. É POST porque escreve na primeira chamada
-   * (ver o comentário da rota), e é idempotente, então voltar à aba não duplica.
-   *
-   * Enquanto não responde, o botão de registrar fica desabilitado em vez de
-   * sumir: sumir e reaparecer é pior que ficar um instante inativo.
+   * A categoria fixa, garantida no servidor. POST porque escreve na primeira
+   * chamada; é idempotente, então voltar à aba não duplica.
    */
   const { data: categoriaDeVendas } = useQuery({
     queryKey: ['categoria-vendas-externas'],
@@ -109,259 +81,384 @@ export function VendasDoEvento({
   })
 
   /*
-   * Ids criados nesta sessão, para a linha nova não sumir antes de ser
-   * preenchida. É estado de interface e não precisa sobreviver a recarga: depois
-   * de recarregar, uma linha sem comprador e sem anotação de fato não é uma
-   * venda registrada — é uma linha de receita, e ela está na aba Receitas.
+   * O que conta como venda externa: estar na categoria de vendas, ou ter DONO
+   * (comprador ou anotação). Consumo de bar não tem nem um nem outro, e não
+   * aparece aqui mesmo que caia numa categoria parecida.
    */
-  const [recemCriadas, setRecemCriadas] = useState<Set<string>>(() => new Set())
-
   const vendas = useMemo(
     () =>
       receitas.filter(
         (receita) =>
+          receita.categoriaId === categoriaDeVendas?.id ||
           receita.comprador !== null ||
-          receita.observacoes !== null ||
-          recemCriadas.has(receita.id),
+          receita.observacoes !== null,
       ),
-    [receitas, recemCriadas],
+    [receitas, categoriaDeVendas],
   )
 
-  const total = useMemo(
-    () =>
-      somarLista(
-        vendas.map((venda) => venda.valorRealizadoCentavos ?? venda.valorPrevistoCentavos),
-      ),
-    [vendas],
+  const total = somarLista(
+    vendas.map((venda) => venda.valorRealizadoCentavos ?? venda.valorPrevistoCentavos),
   )
 
   function invalidar() {
     clienteDeQuery.invalidateQueries({ queryKey: chave })
-    // A tela do evento recalcula os cartões a partir desta lista, então o mesmo
-    // invalidate já move receita, resultado e margem.
   }
-
-  const adicionar = useMutation({
-    mutationFn: () =>
-      criar<ReceitaVisivel>('/api/receitas', {
-        eventoId,
-        categoriaId: categoriaDeVendas!.id,
-        descricao: 'nova venda',
-        valorPrevistoCentavos: 0,
-      }),
-    onSuccess: (criada) => {
-      setRecemCriadas((atuais) => new Set(atuais).add(criada.id))
-      invalidar()
-    },
-    onError: (erro) => avisos.falhou('não consegui adicionar', mensagemDoErro(erro)),
-  })
 
   const editar = useMutation({
     mutationFn: ({ id, mudanca }: { id: string; mudanca: Record<string, unknown> }) =>
       atualizar<ReceitaVisivel>(`/api/receitas/${id}`, mudanca),
     onSuccess: invalidar,
-    onError: (erro) => avisos.falhou('não consegui salvar', mensagemDoErro(erro)),
+    onError: (erro) => avisos.falhou('Não consegui salvar', mensagemDoErro(erro)),
   })
 
   const excluir = useMutation({
     mutationFn: (id: string) => remover(`/api/receitas/${id}`),
     onSuccess: invalidar,
-    onError: (erro) => avisos.falhou('não consegui excluir', mensagemDoErro(erro)),
+    onError: (erro) => avisos.falhou('Não consegui excluir', mensagemDoErro(erro)),
   })
 
-  return (
-    <div className="flex flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-linha px-3 py-2.5 sm:px-4">
-        {/* O seletor de categoria saiu: agora só existe um destino possível. */}
-        <span className="text-sm text-tinta2">
-          {plural(vendas.length, 'venda registrada', 'vendas registradas')}
-        </span>
+  const nomeDoCanal = (id: string | null) => canais.find((canal) => canal.id === id)?.nome ?? null
 
-        <span className="flex items-baseline gap-2">
-          <span className="text-xs text-tinta3">Total</span>
-          <Valor centavos={total} destacado className="text-md" />
+  return (
+    <div className="mt-5 flex flex-col gap-5">
+      <div className="solido flex flex-wrap items-center gap-4 rounded-[var(--raio-grande)] px-5 py-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-[11px] border border-acento-borda bg-acento-suave text-acento [&>svg]:size-[18px]">
+          <IconeIngresso />
         </span>
+        <p className="min-w-0 flex-1 basis-80 text-sm leading-relaxed text-tinta2">
+          <span className="font-semibold text-tinta-forte">Venda feita fora da bilheteria.</span>{' '}
+          Camarote por lista, combo no pix, mesa vendida pelo promoter. Cada venda salva entra
+          sozinha em Receitas — não precisa lançar duas vezes.
+        </p>
+        {aoVerReceitas ? (
+          <button
+            type="button"
+            onClick={aoVerReceitas}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-acento hover:underline"
+          >
+            Ver em Receitas <IconeSetaExterna className="size-3.5" />
+          </button>
+        ) : null}
       </div>
 
-      {/*
-        O aviso de que isto não é um caderno à parte.
-
-        Sem ele, a aba parece um bloco de anotações e o produtor fica na dúvida
-        se precisa lançar a venda "de novo" em Receitas — que é exatamente o
-        digitar duas vezes que o produto existe para evitar. Uma linha, em voz
-        baixa, logo abaixo do total: é informação de contexto, não alerta.
-      */}
-      <p className="border-b border-linha px-3 py-1.5 text-2xs text-tinta3 sm:px-4">
-        Toda venda registrada aqui entra automaticamente na receita do evento —
-        não precisa lançar de novo na aba Receitas.
-      </p>
-
-      {vendas.length === 0 ? (
-        <Vazio
-          titulo="Nenhuma venda registrada"
-          descricao="Registre aqui o que foi vendido por fora: camarote fechado no direct, pacote de aniversário adiantado no pix. O valor entra na receita do evento."
-          acao={
-            podeEditar ? (
-              <Botao variante="primario" disabled={!categoriaDeVendas}
-              onClick={() => adicionar.mutate()}>
-                Registrar venda
-              </Botao>
-            ) : null
-          }
+      {podeEditar ? (
+        <NovaVenda
+          eventoId={eventoId}
+          categoriaId={categoriaDeVendas?.id ?? null}
+          canais={canais}
+          aoSalvar={invalidar}
         />
-      ) : (
-        <ul className="flex flex-col gap-2 p-2 sm:p-3">
-          {vendas.map((venda) => (
-            <CartaoDeVenda
-              key={venda.id}
-              venda={venda}
-              podeEditar={podeEditar}
-              aoEditar={(mudanca) => editar.mutate({ id: venda.id, mudanca })}
-              aoExcluir={() => excluir.mutate(venda.id)}
-            />
-          ))}
-        </ul>
-      )}
-
-      {podeEditar && vendas.length > 0 ? (
-        <div className="border-t border-linha px-2 py-2 sm:px-3">
-          <Botao variante="fantasma" tamanho="sm" disabled={!categoriaDeVendas}
-              onClick={() => adicionar.mutate()}>
-            + Registrar venda
-          </Botao>
-        </div>
       ) : null}
+
+      <section className="flex flex-col gap-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="rotulo !text-tinta2">Vendas salvas</h3>
+          <span className="text-xs text-tinta3">
+            {plural(vendas.length, 'venda', 'vendas')} · <Valor centavos={total} />
+          </span>
+        </div>
+
+        {vendas.length === 0 ? (
+          <div className="flex items-center gap-4 rounded-[var(--raio-grande)] border border-dashed border-linha-forte px-6 py-6">
+            <span className="grid size-12 shrink-0 place-items-center rounded-[13px] border border-linha-forte bg-realce text-tinta3 [&>svg]:size-5">
+              <IconeIngresso />
+            </span>
+            <span>
+              <span className="block text-sm font-semibold text-tinta-forte">
+                Nenhuma venda salva neste evento
+              </span>
+              <span className="block text-xs text-tinta3">
+                Quando salvar a venda acima, ela aparece aqui e em Receitas, dentro de Vendas
+                externas.
+              </span>
+            </span>
+          </div>
+        ) : (
+          <ul className="flex flex-col gap-2.5">
+            {vendas.map((venda) => (
+              <CartaoDeVenda
+                key={venda.id}
+                venda={venda}
+                canal={nomeDoCanal(venda.canalId)}
+                canais={canais}
+                podeEditar={podeEditar}
+                aoEditar={(mudanca) => editar.mutate({ id: venda.id, mudanca })}
+                aoExcluir={() => excluir.mutate(venda.id)}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   )
 }
 
 /**
- * Um cartão por venda.
- *
- * Cartão e não linha de tabela: o campo de observação é o motivo desta aba
- * existir, e texto de três linhas não cabe numa célula de grade densa sem
- * esticar a linha inteira e quebrar o alinhamento das outras.
- *
- * Todos os campos gravam ao SAIR do campo, nunca a cada tecla — digitar uma
- * lista de dez nomes disparia dezenas de PATCH.
+ * O formulário de nova venda, em rascunho local. Só vai ao servidor em
+ * "Salvar venda", e só com valor maior que zero.
+ */
+function NovaVenda({
+  eventoId,
+  categoriaId,
+  canais,
+  aoSalvar,
+}: {
+  eventoId: string
+  categoriaId: string | null
+  canais: CanalVisivel[]
+  aoSalvar: () => void
+}) {
+  const avisos = useAvisos()
+  const [descricao, setDescricao] = useState('')
+  const [comprador, setComprador] = useState('')
+  const [canalId, setCanalId] = useState<string | null>(null)
+  const [valor, setValor] = useState('')
+  const [observacoes, setObservacoes] = useState('')
+  const [erro, setErro] = useState<{ descricao?: string; valor?: string }>({})
+
+  const centavos = centavosDeTexto(valor)
+  const temRascunho = [descricao, comprador, valor, observacoes].some((campo) => campo.trim() !== '')
+
+  function descartar() {
+    setDescricao('')
+    setComprador('')
+    setCanalId(null)
+    setValor('')
+    setObservacoes('')
+    setErro({})
+  }
+
+  const salvar = useMutation({
+    mutationFn: () =>
+      criar<ReceitaVisivel>('/api/receitas', {
+        eventoId,
+        categoriaId,
+        descricao: descricao.trim(),
+        comprador: comprador.trim() || null,
+        observacoes: observacoes.trim() || null,
+        canalId,
+        // A venda já entrou: esperado e recebido são o mesmo número, e a linha
+        // não aparece como "a receber" na grade de receitas.
+        valorPrevistoCentavos: centavos ?? 0,
+        valorRealizadoCentavos: centavos ?? 0,
+      }),
+    onSuccess: () => {
+      descartar()
+      aoSalvar()
+    },
+    onError: (falha) => avisos.falhou('Não consegui salvar a venda', mensagemDoErro(falha)),
+  })
+
+  function tentarSalvar() {
+    const erros: typeof erro = {}
+    if (!descricao.trim()) erros.descricao = 'diga o que foi vendido'
+    if (centavos === null || centavos <= 0) erros.valor = 'o valor precisa ser maior que zero'
+    setErro(erros)
+    if (Object.keys(erros).length === 0 && categoriaId) salvar.mutate()
+  }
+
+  return (
+    <section className="solido rounded-[var(--raio-grande)]">
+      <header className="flex items-center justify-between gap-3 px-6 pb-2 pt-5">
+        <span className="flex items-center gap-2.5">
+          <h3 className="text-lg font-semibold text-tinta-forte">Nova venda</h3>
+          {temRascunho ? (
+            <Etiqueta tom="neutro" comPonto>
+              Rascunho
+            </Etiqueta>
+          ) : null}
+        </span>
+        {temRascunho ? (
+          <Botao variante="fantasma" tamanho="icone-sm" aria-label="Descartar rascunho" onClick={descartar}>
+            <IconeFechar className="size-4" />
+          </Botao>
+        ) : null}
+      </header>
+
+      <div className="grid gap-x-4 gap-y-5 px-6 pb-5 pt-3 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.65fr)]">
+        <Campo rotulo="O que foi vendido" erro={erro.descricao}>
+          {(props) => (
+            <Entrada
+              {...props}
+              value={descricao}
+              onChange={(evento) => setDescricao(evento.target.value)}
+              placeholder="Ex.: camarote para 4 com combo"
+            />
+          )}
+        </Campo>
+        <Campo rotulo="Quem comprou">
+          {(props) => (
+            <Entrada
+              {...props}
+              value={comprador}
+              onChange={(evento) => setComprador(evento.target.value)}
+              placeholder="Ana Prado"
+            />
+          )}
+        </Campo>
+        <Campo rotulo="Canal">
+          {(props) => (
+            <Selecao
+              {...props}
+              valor={canalId}
+              aoMudar={setCanalId}
+              placeholder={canais.length === 0 ? 'Sem canal de venda' : 'Escolher'}
+              desabilitado={canais.length === 0}
+              opcoes={canais.map((canal) => ({ valor: canal.id, rotulo: canal.nome }))}
+            />
+          )}
+        </Campo>
+        <Campo rotulo="Valor" erro={erro.valor}>
+          {(props) => (
+            <EntradaValor
+              {...props}
+              prefixo="R$"
+              value={valor}
+              placeholder="0,00"
+              onChange={(evento) => setValor(evento.target.value)}
+            />
+          )}
+        </Campo>
+        <Campo
+          rotulo="Observação"
+          detalhe="lista de nomes, combinado, o que precisar lembrar"
+          className="md:col-span-4"
+        >
+          {(props) => (
+            <AreaDeTexto
+              {...props}
+              rows={3}
+              value={observacoes}
+              onChange={(evento) => setObservacoes(evento.target.value)}
+              placeholder="Lista do camarote: Ana, Léo, +2. Levou combo junto, adiantado no pix."
+            />
+          )}
+        </Campo>
+      </div>
+
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-linha px-6 py-4">
+        <span className="flex items-center gap-2 text-xs text-tinta3">
+          <IconeInfo className="size-4 shrink-0" />
+          Só entra na receita depois de salva, e com valor maior que zero.
+        </span>
+        <span className="flex items-center gap-2">
+          <Botao variante="fantasma" disabled={!temRascunho} onClick={descartar}>
+            Descartar
+          </Botao>
+          <Botao
+            variante="primario"
+            disabled={!categoriaId}
+            carregando={salvar.isPending}
+            onClick={tentarSalvar}
+          >
+            Salvar venda
+          </Botao>
+        </span>
+      </footer>
+    </section>
+  )
+}
+
+/**
+ * Uma venda salva. Os campos gravam ao SAIR do campo, nunca a cada tecla —
+ * digitar uma lista de dez nomes dispararia dezenas de PATCH.
  */
 function CartaoDeVenda({
   venda,
+  canal,
+  canais,
   podeEditar,
   aoEditar,
   aoExcluir,
 }: {
   venda: ReceitaVisivel
+  canal: string | null
+  canais: CanalVisivel[]
   podeEditar: boolean
   aoEditar: (mudanca: Record<string, unknown>) => void
   aoExcluir: () => void
 }) {
-  /*
-   * O valor que vale: recebido, se houver; esperado, senão.
-   *
-   * Venda externa quase sempre já entrou (foi paga no pix antes da festa), então
-   * o campo de dinheiro do cartão grava o REALIZADO. Deixar só o previsto aqui
-   * obrigaria a abrir a aba Receitas para confirmar cada venda — exatamente o
-   * "digitar duas vezes" que o produto existe para evitar.
-   */
   const valor = venda.valorRealizadoCentavos ?? venda.valorPrevistoCentavos
+  const classeCampo =
+    'w-full rounded-[8px] border border-transparent bg-transparent px-2 py-1.5 text-sm outline-none hover:border-linha-forte focus:border-[rgba(188,242,63,0.5)] focus:bg-afundado disabled:opacity-70'
 
   return (
-    <li className="flex gap-2.5 rounded-[var(--raio-grande)] border border-linha bg-elevado p-3">
-      <ReguaDeCor
-        nome={venda.categoriaNome}
-        cor={venda.categoriaCor}
-        className="self-stretch"
-      />
-
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="flex flex-wrap items-start gap-2">
-          <label className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="text-2xs text-tinta3">O que foi vendido</span>
-            <Entrada
-              key={`d-${venda.id}-${venda.descricao}`}
-              defaultValue={venda.descricao}
-              disabled={!podeEditar}
-              placeholder="Camarote 4 pessoas"
-              onBlur={(evento) => {
-                const novo = evento.target.value.trim()
-                if (novo && novo !== venda.descricao) aoEditar({ descricao: novo })
-              }}
-              className="h-8 text-sm"
-            />
-          </label>
-
-          <label className="flex w-full flex-col gap-1 sm:w-48">
-            <span className="text-2xs text-tinta3">Quem comprou</span>
-            <Entrada
-              key={`c-${venda.id}-${venda.comprador ?? ''}`}
-              defaultValue={venda.comprador ?? ''}
-              disabled={!podeEditar}
-              placeholder="Ana Prado"
-              onBlur={(evento) => {
-                const novo = evento.target.value.trim()
-                if (novo !== (venda.comprador ?? '')) aoEditar({ comprador: novo || null })
-              }}
-              className="h-8 text-sm"
-            />
-          </label>
-
-          <label className="flex w-full flex-col gap-1 sm:w-36">
-            <span className="text-2xs text-tinta3">Valor</span>
-            <Entrada
-              key={`v-${venda.id}-${valor}`}
-              defaultValue={valor === 0 ? '' : formatarValor(valor)}
-              disabled={!podeEditar}
-              inputMode="decimal"
-              placeholder="0,00"
-              onBlur={(evento) => {
-                const centavos = centavosDeTexto(evento.target.value)
-                if (centavos !== null && centavos !== valor) {
-                  // Grava nos DOIS: a venda já entrou, então esperado e recebido
-                  // são o mesmo número, e a linha não aparece como pendente na
-                  // grade de receitas.
-                  aoEditar({
-                    valorPrevistoCentavos: centavos,
-                    valorRealizadoCentavos: centavos,
-                  })
-                }
-              }}
-              className={cn('num h-8 text-right text-sm')}
-            />
-          </label>
-        </div>
-
-        <label className="flex flex-col gap-1">
-          <span className="text-2xs text-tinta3">
-            Observação — lista de nomes, combinado, o que precisar lembrar
-          </span>
-          <textarea
-            key={`o-${venda.id}-${venda.observacoes ?? ''}`}
-            defaultValue={venda.observacoes ?? ''}
-            disabled={!podeEditar}
-            rows={2}
-            placeholder="Lista do camarote: Ana, Léo, +2. Levou combo junto, adiantado no pix."
-            onBlur={(evento) => {
-              const novo = evento.target.value.trim()
-              if (novo !== (venda.observacoes ?? '')) aoEditar({ observacoes: novo || null })
-            }}
-            className={cn(
-              'w-full resize-y rounded-[var(--raio)] border border-linha bg-fundo px-2.5 py-1.5',
-              'text-sm text-tinta outline-none placeholder:text-tinta3/60',
-              'focus:border-acento disabled:opacity-60',
-            )}
-          />
-        </label>
+    <li className="solido group flex gap-3 rounded-[var(--raio-medio)] px-4 py-3.5">
+      <div className="grid min-w-0 flex-1 gap-x-3 gap-y-1 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.8fr)_8rem]">
+        <input
+          key={`d-${venda.id}-${venda.descricao}`}
+          defaultValue={venda.descricao}
+          disabled={!podeEditar}
+          aria-label="O que foi vendido"
+          onBlur={(evento) => {
+            const novo = evento.target.value.trim()
+            if (novo && novo !== venda.descricao) aoEditar({ descricao: novo })
+          }}
+          className={cn(classeCampo, 'font-semibold text-tinta-forte')}
+        />
+        <input
+          key={`c-${venda.id}-${venda.comprador ?? ''}`}
+          defaultValue={venda.comprador ?? ''}
+          disabled={!podeEditar}
+          aria-label="Quem comprou"
+          placeholder="quem comprou"
+          onBlur={(evento) => {
+            const novo = evento.target.value.trim()
+            if (novo !== (venda.comprador ?? '')) aoEditar({ comprador: novo || null })
+          }}
+          className={cn(classeCampo, 'text-tinta2 placeholder:text-tinta4')}
+        />
+        <select
+          value={venda.canalId ?? ''}
+          disabled={!podeEditar}
+          aria-label="Canal da venda"
+          onChange={(evento) => aoEditar({ canalId: evento.target.value || null })}
+          className={cn(classeCampo, 'appearance-none text-tinta2 [&>option]:bg-realce')}
+        >
+          <option value="">{canal ?? 'sem canal'}</option>
+          {canais.map((opcao) => (
+            <option key={opcao.id} value={opcao.id}>
+              {opcao.nome}
+            </option>
+          ))}
+        </select>
+        <input
+          key={`v-${venda.id}-${valor}`}
+          defaultValue={valor === 0 ? '' : formatarValor(valor)}
+          disabled={!podeEditar}
+          inputMode="decimal"
+          aria-label="Valor"
+          placeholder="0,00"
+          onBlur={(evento) => {
+            const centavos = centavosDeTexto(evento.target.value)
+            if (centavos !== null && centavos !== valor) {
+              aoEditar({ valorPrevistoCentavos: centavos, valorRealizadoCentavos: centavos })
+            }
+          }}
+          className={cn(classeCampo, 'num text-right font-semibold text-apurado')}
+        />
+        <textarea
+          key={`o-${venda.id}-${venda.observacoes ?? ''}`}
+          defaultValue={venda.observacoes ?? ''}
+          disabled={!podeEditar}
+          rows={1}
+          aria-label="Observação"
+          placeholder="observação"
+          onBlur={(evento) => {
+            const novo = evento.target.value.trim()
+            if (novo !== (venda.observacoes ?? '')) aoEditar({ observacoes: novo || null })
+          }}
+          className={cn(classeCampo, 'resize-y text-xs text-tinta3 placeholder:text-tinta4 md:col-span-4')}
+        />
       </div>
-
       {podeEditar ? (
         <button
           type="button"
           onClick={aoExcluir}
           aria-label={`Excluir a venda ${venda.descricao}`}
-          className="alvo-de-toque self-start px-1 text-tinta3 hover:text-negativo"
+          className="grid size-8 shrink-0 place-items-center self-start rounded-[8px] text-tinta3 opacity-0 hover:bg-critico-suave hover:text-critico group-hover:opacity-100 focus:opacity-100"
         >
-          ×
+          <IconeLixeira className="size-4" />
         </button>
       ) : null}
     </li>

@@ -1,4 +1,4 @@
-import type { StatusPagamento, TipoValorCusto } from './schema'
+import type { FormaPagamento, StatusPagamento, TipoValorCusto } from './schema'
 
 /**
  * Linha de custo como a grade a consome.
@@ -25,6 +25,11 @@ export interface CustoVisivel {
   statusPagamento: StatusPagamento
   dataVencimento: string | null
   dataPagamento: string | null
+  /** O que já saiu do caixa. Numa conta pendente, é o pagamento parcial. */
+  valorPagoCentavos: number | null
+  formaPagamento: FormaPagamento | null
+  /** Nome do comprovante anexado (pré-estrutura: o arquivo ainda não sobe). */
+  comprovanteNome: string | null
   ordem: number
 }
 

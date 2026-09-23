@@ -49,11 +49,12 @@ export function Selecao({
         id={id}
         {...aria}
         className={cn(
-          'flex h-9 w-full items-center justify-between gap-2 rounded-[var(--raio)]',
-          'border border-linha-forte bg-afundado px-3 text-sm text-tinta',
-          'transition-colors duration-75 hover:border-linha-forte',
+          'flex h-11.5 w-full items-center justify-between gap-2 rounded-[var(--raio)]',
+          'border border-linha-forte bg-afundado px-3.5 text-sm text-tinta',
+          'transition-[border-color,box-shadow] duration-[var(--dur-1)]',
+          'focus:border-[rgba(188,242,63,0.5)] focus:shadow-[0_0_0_3px_rgba(188,242,63,0.14)] focus:outline-none',
           'data-[placeholder]:text-tinta3',
-          'aria-[invalid=true]:border-negativo',
+          'aria-[invalid=true]:border-[rgba(255,77,109,0.55)]',
           'disabled:cursor-not-allowed disabled:opacity-50',
           className,
         )}
@@ -70,20 +71,20 @@ export function Selecao({
           sideOffset={4}
           className={cn(
             'z-50 max-h-72 min-w-(--radix-select-trigger-width) overflow-hidden',
-            'rounded-[var(--raio-grande)] border border-linha-forte bg-elevado',
-            'shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6)]',
+            'camada-entra rounded-[var(--raio-medio)] border border-[var(--vidro-borda)] bg-realce/95',
+            'shadow-elev2 backdrop-blur-xl',
           )}
         >
-          <Select.Viewport className="p-1">
+          <Select.Viewport className="p-1.5">
             {opcoes.map((opcao) => (
               <Select.Item
                 key={opcao.valor}
                 value={opcao.valor}
                 disabled={opcao.desabilitada}
                 className={cn(
-                  'relative flex cursor-default select-none flex-col rounded-[var(--raio)]',
-                  'px-2 py-1.5 pr-7 text-sm text-tinta outline-none',
-                  'data-[highlighted]:bg-realce',
+                  'relative flex cursor-default select-none flex-col rounded-[10px]',
+                  'px-2.5 py-2 pr-8 text-sm text-tinta outline-none',
+                  'data-[highlighted]:bg-white/[0.07] data-[highlighted]:text-tinta-forte',
                   'data-[disabled]:pointer-events-none data-[disabled]:opacity-40',
                 )}
               >
@@ -91,7 +92,7 @@ export function Selecao({
                 {opcao.detalhe ? (
                   <span className="num text-xs text-tinta3">{opcao.detalhe}</span>
                 ) : null}
-                <Select.ItemIndicator className="absolute right-2 top-1.5 text-acento">
+                <Select.ItemIndicator className="absolute right-2.5 top-2.5 text-acento">
                   <Confere />
                 </Select.ItemIndicator>
               </Select.Item>
@@ -129,8 +130,8 @@ export function FiltroSimples({
       value={valor}
       onChange={(evento) => aoMudar(evento.target.value)}
       className={cn(
-        'h-9 rounded-[var(--raio)] border border-linha bg-elevado px-2.5 text-sm text-tinta2',
-        'hover:border-linha-forte hover:text-tinta',
+        'vidro-fino h-11 rounded-[10px] px-3 text-sm font-medium text-tinta',
+        'hover:text-tinta-forte [&>option]:bg-realce [&>option]:text-tinta',
         className,
       )}
     >

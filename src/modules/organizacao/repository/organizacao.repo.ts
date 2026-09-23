@@ -10,11 +10,12 @@ import type { ConviteVisivel, MembroVisivel } from '../types'
 export async function obterPerfil(
   organizacaoId: string,
   executor: Executor,
-): Promise<{ nomeFantasia: string | null; timezone: string } | null> {
+): Promise<{ nomeFantasia: string | null; timezone: string; criadoEm: Date } | null> {
   const linhas = await executor
     .select({
       nomeFantasia: perfilOrganizacao.nomeFantasia,
       timezone: perfilOrganizacao.timezone,
+      criadoEm: perfilOrganizacao.criadoEm,
     })
     .from(perfilOrganizacao)
     .where(eq(perfilOrganizacao.organizacaoId, organizacaoId))
@@ -46,6 +47,23 @@ export async function atualizarPerfil(
       ...(dados.timezone !== undefined && { timezone: dados.timezone }),
     })
     .where(eq(perfilOrganizacao.organizacaoId, organizacaoId))
+}
+
+/**
+ * Renomeia a organização. `organization` é do Better Auth e não tem RLS (ver
+ * abaixo): o `where` por id é a proteção inteira, e o id vem da sessão.
+ */
+export async function renomear(
+  organizacaoId: string,
+  executor: Executor,
+  nome: string,
+): Promise<boolean> {
+  const linhas = await executor
+    .update(organization)
+    .set({ name: nome })
+    .where(eq(organization.id, organizacaoId))
+    .returning({ id: organization.id })
+  return linhas.length > 0
 }
 
 /**

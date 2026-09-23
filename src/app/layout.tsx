@@ -1,23 +1,41 @@
 import type { Metadata, Viewport } from 'next'
-import { Archivo } from 'next/font/google'
+import { Archivo, Instrument_Serif, Syne } from 'next/font/google'
 import { Provedores } from '@/components/providers/provedores'
 import { NOME_DO_PRODUTO, TITULO_COMPLETO } from '@/lib/marca'
 import { CHAVE_TEMA } from '@/lib/tema'
 import './globals.css'
 
 /**
- * Archivo: um grotesco desenhado para dados e sinalização, com figuras
- * tabulares de verdade e eixo de largura. A hierarquia sai de peso e largura
- * DENTRO da mesma família — a cifra dominante usa 112% de largura, o corpo usa
- * 100%. Uma família, duas personalidades, um arquivo baixado.
+ * Três famílias, com papéis que não se cruzam (design system, seção Tipografia):
  *
- * Inter seria o default de todo mundo; a escolha aqui é deliberada.
+ * - **Syne** é a VOZ: marca, título de página e frase de abertura. Largura de
+ *   letra incomum, então nunca abaixo de 18px e nunca em parágrafo corrido.
+ * - **Archivo** é o DADO: todo o resto. Algarismos tabulares em tabela, card
+ *   de indicador e gráfico — coluna de valor nunca dança. Condensada (wdth 66),
+ *   é também a voz do CARTAZ — por isso o eixo de largura vem inteiro.
+ * - **Instrument Serif** é a PORTA: só a frase de abertura das telas de
+ *   entrada. Um peso, com itálico.
  */
 const archivo = Archivo({
   subsets: ['latin'],
   variable: '--fonte-ui',
   display: 'swap',
   axes: ['wdth'],
+})
+
+const syne = Syne({
+  subsets: ['latin'],
+  variable: '--fonte-display',
+  display: 'swap',
+  weight: ['600', '700', '800'],
+})
+
+const instrumentSerif = Instrument_Serif({
+  subsets: ['latin'],
+  variable: '--fonte-serifada',
+  display: 'swap',
+  weight: '400',
+  style: ['normal', 'italic'],
 })
 
 /**
@@ -50,7 +68,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#0a0b0d',
+  themeColor: '#0b0a11',
   width: 'device-width',
   initialScale: 1,
   // Grade financeira no celular precisa de zoom: não travar em 1.
@@ -75,7 +93,7 @@ const SCRIPT_TEMA = `
 
 export default function LayoutRaiz({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" data-tema="escuro" className={archivo.variable} suppressHydrationWarning>
+    <html lang="pt-BR" data-tema="escuro" className={`${archivo.variable} ${syne.variable} ${instrumentSerif.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
       </head>

@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useState, type FormEvent } from 'react'
+import { CartaoDeEntrada, Destaque } from '@/components/layout/cartao-de-entrada'
 import { Botao } from '@/components/ui/botao'
 import { Campo, Entrada } from '@/components/ui/campo'
 import { mensagemDeAuth, resetPassword } from '@/lib/auth-client'
@@ -49,42 +50,47 @@ function FormularioDeRedefinicao() {
   }
 
   return (
-    <form onSubmit={enviar} className="flex flex-col gap-4 border border-linha bg-elevado p-5">
-      <div>
-        <h1 className="text-base font-semibold text-tinta">Nova senha</h1>
-        <p className="mt-1 text-sm text-tinta3">Escolha uma senha que você lembre.</p>
-      </div>
+    <CartaoDeEntrada
+      titulo={
+        <>
+          Escolha uma <Destaque>senha nova.</Destaque>
+        </>
+      }
+      apoio="Uma que você lembre — e que ninguém da equipe adivinhe."
+    >
+      <form onSubmit={enviar} className="flex flex-col gap-5">
 
-      <Campo rotulo="Nova senha" ajuda="mínimo de 8 caracteres">
-        {(props) => (
-          <Entrada
-            {...props}
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={8}
-            value={senha}
-            onChange={(evento) => setSenha(evento.target.value)}
-          />
-        )}
-      </Campo>
+        <Campo rotulo="Nova senha" ajuda="Mínimo de 8 caracteres.">
+          {(props) => (
+            <Entrada
+              {...props}
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={8}
+              value={senha}
+              onChange={(evento) => setSenha(evento.target.value)}
+            />
+          )}
+        </Campo>
 
-      {erro ? (
-        <p role="alert" className="text-sm text-negativo">
-          {erro}
-        </p>
-      ) : null}
+        {erro ? (
+          <p role="alert" className="text-sm text-critico first-letter:uppercase">
+            {erro}
+          </p>
+        ) : null}
 
-      <Botao type="submit" variante="primario" carregando={enviando} className="justify-center">
-        Salvar senha
-      </Botao>
+        <Botao type="submit" variante="primario" carregando={enviando} className="w-full">
+          Salvar senha
+        </Botao>
 
-      <Link
-        href="/recuperar-senha"
-        className="text-sm text-tinta3 underline-offset-2 hover:underline"
-      >
-        pedir outro link
-      </Link>
-    </form>
+        <Link
+          href="/recuperar-senha"
+          className="text-sm text-tinta3 underline-offset-2 hover:underline"
+        >
+          Pedir outro link
+        </Link>
+      </form>
+    </CartaoDeEntrada>
   )
 }

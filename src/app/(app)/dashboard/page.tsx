@@ -1,12 +1,13 @@
 import { AcoesDoInicio } from '@/components/inicio/acoes-do-inicio'
 import { Agenda } from '@/components/inicio/agenda'
-import { FilaDeAtencao, type ItemDeAtencao } from '@/components/inicio/fila-de-atencao'
+import { AvisosDoInicio } from '@/components/inicio/avisos-do-inicio'
 import type { MesNoGrafico } from '@/components/inicio/grafico-de-meses'
 import { Indicadores } from '@/components/inicio/indicadores'
 import { ResultadoDoMes } from '@/components/inicio/resultado-do-mes'
-import { RodapeDeContexto } from '@/components/inicio/rodape-de-contexto'
+import { CabecalhoDePagina, Rota } from '@/components/layout/cabecalho'
 import {
   dataISODeInstante,
+  diaDaSemana,
   diferencaEmDias,
   formatarMesAno,
   formatarMesCurto,
@@ -134,27 +135,14 @@ export default async function PaginaDeInicio() {
         })
       : null
 
-  const itensDeAtencao: ItemDeAtencao[] = [
-    ...vencidas.slice(0, 4).map<ItemDeAtencao>((conta) => ({
-      tipo: 'conta-vencida',
-      id: `conta-${conta.id}`,
-      custoId: conta.id,
-      descricao: conta.descricao,
-      eventoId: conta.eventoId,
-      eventoNome: conta.eventoNome,
-      valorCentavos: conta.valorEmAbertoCentavos,
-      dataVencimento: conta.dataVencimento as string,
-    })),
-    ...doMes
-      .filter((evento) => evento.status === 'realizado' && !evento.temRealizado)
-      .slice(0, 3)
-      .map<ItemDeAtencao>((evento) => ({
-        tipo: 'sem-apuracao',
-        id: `apurar-${evento.id}`,
-        eventoId: evento.id,
-        eventoNome: evento.nome,
-      })),
-  ]
+  /*
+   * Os avisos do design system ("Vazio e avisos"): contas vencidas e festas que
+   * já aconteceram sem apuração. Agregados em uma faixa cada — uma lista de
+   * sete linhas repetindo "vencida" competiria com a agenda.
+   */
+  const semApuracao = doMes.filter((evento) => evento.status === 'realizado' && !evento.temRealizado)
+  const eventosComVencida = new Set(vencidas.map((conta) => conta.eventoId))
+  const primeiraVencida = vencidas[0]
 
   // Futuro primeiro, passado recente depois: a ordenação decrescente por data
   // já entrega isso sem precisar de dois grupos visuais.
@@ -164,25 +152,15 @@ export default async function PaginaDeInicio() {
 
   const podeEditar = podeExecutar(contexto.papel, 'editar_dados')
 
+  const nomeDoDia = DIAS_DA_SEMANA[diaDaSemana(hoje)] ?? ''
+
   return (
-    /*
-     * Largura máxima CENTRALIZADA.
-     *
-     * Encostada à esquerda, num monitor grande a tela abria com meio metro de
-     * vazio à direita e parecia recuada. O teto mantém a linha da agenda legível
-     * de ponta a ponta; o `mx-auto` mantém a composição no meio do campo de
-     * visão, que é onde o olho já está.
-     */
-    <div className="mx-auto w-full max-w-rota">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-linha px-4 py-4 sm:px-6">
-        <div className="min-w-0">
-          <h1 className="text-lg font-semibold tracking-tight text-tinta">Início</h1>
-          {/* Sem repetir o nome da organização: ele já está na barra lateral,
-              e o que muda de contexto aqui é o mês. */}
-          <p className="mt-0.5 text-xs text-tinta3">{formatarMesAno(agora.ano, agora.mes)}</p>
-        </div>
-        <AcoesDoInicio podeEditar={podeEditar} />
-      </header>
+    <Rota>
+      <CabecalhoDePagina
+        titulo="Início"
+        apoio={`${formatarMesAno(agora.ano, agora.mes)} · ${nomeDoDia}, ${agora.dia}`}
+        acoes={<AcoesDoInicio podeEditar={podeEditar} />}
+      />
 
       <ResultadoDoMes
         resultado={resultado}
@@ -202,14 +180,26 @@ export default async function PaginaDeInicio() {
         proximo={proximo}
         diasAteProximo={diasAteProximo}
         equilibrio={equilibrio}
+        ticketDeReferenciaCentavos={referenciaDeTicket?.centavos ?? null}
         timezone={contexto.timezone}
       />
 
-      <Agenda eventos={agenda} timezone={contexto.timezone} podeEditar={podeEditar} />
+      <AvisosDoInicio
+        vencidas={{
+          quantidade: vencidas.length,
+          centavos: somarLista(vencidas.map((conta) => conta.valorEmAbertoCentavos)),
+          eventos: eventosComVencida.size,
+          destino: primeiraVencida ? `/eventos/${primeiraVencida.eventoId}` : '/eventos',
+        }}
+        semApuracao={{
+          quantidade: semApuracao.length,
+          destino: semApuracao[0] ? `/eventos/${semApuracao[0].id}` : '/eventos',
+        }}
+      />
 
-      <FilaDeAtencao itens={itensDeAtencao} hoje={hoje} podeEditar={podeEditar} />
-
-      <RodapeDeContexto timezone={contexto.timezone} />
-    </div>
+      <Agenda eventos={agenda} timezone={contexto.timezone} hoje={hoje} podeEditar={podeEditar} />
+    </Rota>
   )
 }
+
+const DIAS_DA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']

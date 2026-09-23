@@ -1,15 +1,22 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { Painel, RotuloMetrica, Valor } from '@/components/ui/basicos'
+import { useMemo, useState, type ReactNode } from 'react'
+import { Valor, Vidro } from '@/components/ui/basicos'
 import { Campo, EntradaValor } from '@/components/ui/campo'
+import { FaixaDeAviso } from '@/components/ui/faixa-de-aviso'
+import { IconeAlerta, IconeConfere } from '@/components/ui/icones'
+import { Interruptor } from '@/components/ui/interruptor'
 import {
+  aplicarBps,
   centavosDeTexto,
+  formatarBRL,
   formatarPercentual,
+  formatarValor,
+  subtrair,
   textoDeCentavos,
   type Centavos,
 } from '@/lib/money'
-import { cn } from '@/lib/ui'
+import { cn, plural } from '@/lib/ui'
 import type { CustoVisivel } from '@/modules/custos/types'
 import type { ReceitaVisivel } from '@/modules/receitas/types'
 import {
@@ -20,18 +27,19 @@ import {
 } from '@/modules/relatorios/domain/calculos'
 
 /**
- * Simulador de ponto de equilíbrio (seções 7 e 8).
+ * Simulador de ponto de equilíbrio (design system, "Evento · Ponto de
+ * equilíbrio").
  *
- * "A tela é um simulador: ticket médio e outras receitas são campos ajustáveis,
- * e o resultado recalcula NO CLIENTE, sem ida ao servidor."
+ * "Mexa nos números e o equilíbrio muda na hora": ticket médio e o interruptor
+ * de outras receitas recalculam NO CLIENTE, com `calcularPontoDeEquilibrio` —
+ * a mesma função pura do servidor. Cada tecla refaz a conta em memória.
  *
- * Isso é possível porque `calcularPontoDeEquilibrio` é função pura, sem I/O, no
- * mesmo módulo de domínio que o servidor usa. Cada tecla digitada refaz a conta
- * inteira em memória — não há requisição, não há indicador de carregamento, não
- * há como divergir do número que o servidor calcularia.
+ * Por padrão a pergunta é a mais dura: quantos pagantes para zerar SÓ COM
+ * BILHETERIA. Ligar "Contar outras receitas" abate bar, camarote e patrocínio
+ * do custo antes — e às vezes a festa se paga antes do primeiro ingresso.
  *
  * O custo fixo e os percentuais vêm das linhas VIVAS de custo: editar um cachê
- * na aba ao lado move o ponto de equilíbrio aqui, no mesmo quadro.
+ * na aba ao lado move o equilíbrio aqui, no mesmo quadro.
  */
 export function PontoDeEquilibrio({
   custos,
@@ -58,10 +66,7 @@ export function PontoDeEquilibrio({
     [custos],
   )
 
-  const custoFixoCentavos = useMemo(
-    () => custoFixo(linhasDeCusto, 'orcado'),
-    [linhasDeCusto],
-  )
+  const custoFixoCentavos = useMemo(() => custoFixo(linhasDeCusto, 'orcado'), [linhasDeCusto])
   const percentuaisBps = useMemo(() => somaDosPercentuais(linhasDeCusto), [linhasDeCusto])
 
   /** Receitas previstas que NÃO são bilheteria: abatem o custo fixo. */
@@ -72,12 +77,6 @@ export function PontoDeEquilibrio({
         .reduce((soma, receita) => soma + receita.valorPrevistoCentavos, 0),
     [receitas],
   )
-
-  /**
-   * Palpite inicial do ticket: o do último evento apurado. Sem referência, cai
-   * na bilheteria prevista dividida pela capacidade — que é o que o orçamento
-   * do próprio evento já está assumindo, mesmo sem dizer.
-   */
   const bilheteriaPrevista = useMemo(
     () =>
       receitas
@@ -86,6 +85,11 @@ export function PontoDeEquilibrio({
     [receitas],
   )
 
+  /**
+   * Palpite inicial do ticket: o do último evento apurado. Sem referência, cai
+   * na bilheteria prevista dividida pela capacidade — que é o que o orçamento
+   * do próprio evento já assume, mesmo sem dizer.
+   */
   const ticketInicial: Centavos =
     referencia?.centavos ??
     (capacidade && capacidade > 0 && bilheteriaPrevista > 0
@@ -93,10 +97,10 @@ export function PontoDeEquilibrio({
       : 5000)
 
   const [ticketTexto, setTicketTexto] = useState(() => textoDeCentavos(ticketInicial))
-  const [outrasTexto, setOutrasTexto] = useState(() => textoDeCentavos(outrasReceitasPrevistas))
+  const [contarOutras, setContarOutras] = useState(false)
 
   const ticketMedioCentavos = centavosDeTexto(ticketTexto) ?? 0
-  const outrasReceitasCentavos = centavosDeTexto(outrasTexto) ?? 0
+  const outrasReceitasCentavos = contarOutras ? outrasReceitasPrevistas : 0
 
   const resultado = useMemo(
     () =>
@@ -107,38 +111,61 @@ export function PontoDeEquilibrio({
         impostoBps,
         percentuaisVariaveisBps: percentuaisBps,
       }),
-    [
-      ticketMedioCentavos,
-      outrasReceitasCentavos,
-      custoFixoCentavos,
-      impostoBps,
-      percentuaisBps,
-    ],
+    [ticketMedioCentavos, outrasReceitasCentavos, custoFixoCentavos, impostoBps, percentuaisBps],
   )
 
-  const ocupacaoNecessaria =
-    resultado.viavel && capacidade && capacidade > 0
-      ? Math.round((resultado.pagantesNecessarios / capacidade) * 10_000)
+  // Quantos pagantes a bilheteria ESPERADA do orçamento representa.
+  const pagantesEsperados =
+    ticketMedioCentavos > 0 && bilheteriaPrevista > 0
+      ? Math.round(bilheteriaPrevista / ticketMedioCentavos)
+      : null
+  const folga =
+    resultado.viavel && pagantesEsperados !== null
+      ? pagantesEsperados - resultado.pagantesNecessarios
       : null
 
+  const escala = Math.max(
+    capacidade ?? 0,
+    resultado.viavel ? resultado.pagantesNecessarios : 0,
+    pagantesEsperados ?? 0,
+    1,
+  )
   const acimaDaCapacidade =
     resultado.viavel && capacidade !== null && resultado.pagantesNecessarios > capacidade
+  const outrasSemImposto = subtrair(outrasReceitasPrevistas, aplicarBps(outrasReceitasPrevistas, impostoBps))
 
   return (
-    <div className="grid gap-5 py-5 lg:grid-cols-[22rem_1fr]">
-      <Painel titulo="Simulação">
-        <div className="flex flex-col gap-3 p-3">
+    <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,25rem)_1fr]">
+      <section className="solido flex flex-col rounded-[var(--raio-grande)]">
+        <header className="px-5.5 pb-2 pt-5">
+          <h3 className="text-lg font-semibold text-tinta-forte">Simulação</h3>
+          <p className="mt-0.5 text-xs text-tinta3">Mexa nos números e o equilíbrio muda na hora.</p>
+        </header>
+
+        <div className="flex flex-col gap-4 px-5.5 pb-5 pt-3">
           <Campo
             rotulo="Ticket médio"
             ajuda={
-              referencia
-                ? `${formatarValorCurto(referencia.centavos)} em ${referencia.eventoNome}`
-                : 'Quanto cada pagante deixa na bilheteria'
+              referencia ? (
+                <>
+                  Ticket de {referencia.eventoNome}.{' '}
+                  <button
+                    type="button"
+                    onClick={() => setTicketTexto(textoDeCentavos(referencia.centavos))}
+                    className="font-semibold text-acento hover:underline"
+                  >
+                    Usar este de novo
+                  </button>
+                </>
+              ) : (
+                'Quanto cada pagante deixa na bilheteria.'
+              )
             }
           >
             {(props) => (
               <EntradaValor
                 {...props}
+                prefixo="R$"
                 value={ticketTexto}
                 onChange={(evento) => setTicketTexto(evento.target.value)}
                 onFocus={(evento) => evento.currentTarget.select()}
@@ -146,143 +173,252 @@ export function PontoDeEquilibrio({
             )}
           </Campo>
 
-          <Campo
-            rotulo="Outras receitas"
-            ajuda="Bar, camarote, patrocínio — tudo que não é bilheteria"
-          >
-            {(props) => (
-              <EntradaValor
-                {...props}
-                value={outrasTexto}
-                onChange={(evento) => setOutrasTexto(evento.target.value)}
-                onFocus={(evento) => evento.currentTarget.select()}
-              />
-            )}
-          </Campo>
-
-          {referencia ? (
-            <button
-              type="button"
-              onClick={() => setTicketTexto(textoDeCentavos(referencia.centavos))}
-              className="self-start text-xs text-acento underline-offset-2 hover:underline"
-            >
-              Usar o ticket do último evento
-            </button>
-          ) : null}
+          <label className="flex items-center justify-between gap-4 rounded-[var(--raio-medio)] border border-linha px-4 py-3.5">
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-tinta-forte">Contar outras receitas</span>
+              <span className="mt-0.5 block text-xs leading-relaxed text-tinta3">
+                <Valor centavos={outrasReceitasPrevistas} /> lançados em bar, camarote, patrocínio e
+                mesas
+              </span>
+            </span>
+            <Interruptor ligado={contarOutras} aoMudar={setContarOutras} rotulo="Contar outras receitas" />
+          </label>
         </div>
 
-        <dl className="divide-y divide-[var(--linha)] border-t border-linha">
-          <LinhaDeApoio rotulo="Custo fixo orçado">
-            <Valor centavos={custoFixoCentavos} />
+        <dl className="border-t border-linha">
+          <LinhaDeApoio rotulo="Custos previstos">
+            <Valor centavos={custoFixoCentavos} className="font-semibold text-tinta-forte" />
           </LinhaDeApoio>
           <LinhaDeApoio rotulo="Imposto">
-            <span className="num text-tinta2">{formatarPercentual(impostoBps)}</span>
+            <span className="num font-semibold text-tinta-forte">
+              {formatarPercentual(impostoBps, impostoBps % 100 === 0 ? 0 : 1)}
+            </span>
           </LinhaDeApoio>
-          <LinhaDeApoio rotulo="Custos percentuais">
-            <span className="num text-tinta2">{formatarPercentual(percentuaisBps)}</span>
+          <LinhaDeApoio rotulo="Custos percentuais" apoio="taxas de canal e comissões">
+            <span className="num font-semibold text-tinta-forte">
+              {formatarPercentual(percentuaisBps, percentuaisBps % 100 === 0 ? 0 : 1)}
+            </span>
           </LinhaDeApoio>
         </dl>
-      </Painel>
+      </section>
 
-      <div className="flex flex-col gap-4">
+      <Vidro className="flex flex-col gap-5 px-7 py-6">
+        <span className="rotulo">
+          {contarOutras ? 'Pagantes para zerar' : 'Pagantes para zerar só com bilheteria'}
+        </span>
+
         {resultado.viavel ? (
-          <Painel>
-            <div className="px-4 py-5">
-              <RotuloMetrica>Pagantes necessários para zerar</RotuloMetrica>
-              <p
+          <>
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
+              <span
                 className={cn(
-                  'num mt-1 text-4xl font-semibold tracking-tight',
-                  acimaDaCapacidade ? 'valor-negativo' : 'text-tinta',
+                  'cifra text-4xl',
+                  acimaDaCapacidade ? 'text-critico' : 'text-tinta-forte',
                 )}
               >
-                {resultado.pagantesNecessarios}
-              </p>
-
-              {ocupacaoNecessaria !== null ? (
-                <p className="mt-1.5 text-sm text-tinta2">
-                  <span className="num">{formatarPercentual(ocupacaoNecessaria, 0)}</span> da
-                  capacidade de <span className="num">{capacidade}</span>
-                  {acimaDaCapacidade ? (
-                    <span className="ml-1.5 text-negativo">
-                      — não cabe: o evento não fecha nem lotado
-                    </span>
-                  ) : null}
-                </p>
-              ) : null}
-
-              {/* Barra de ocupação: só existe quando há capacidade cadastrada. */}
-              {ocupacaoNecessaria !== null ? (
-                <div className="mt-3 h-1.5 w-full max-w-md overflow-hidden rounded-full bg-realce">
-                  <div
-                    className={cn('h-full', acimaDaCapacidade ? 'bg-negativo' : 'bg-acento')}
-                    style={{ width: `${Math.min(ocupacaoNecessaria / 100, 100)}%` }}
-                  />
-                </div>
-              ) : null}
+                {resultado.pagantesNecessarios.toLocaleString('pt-BR')}
+              </span>
+              <span className="pb-2">
+                <span className="block text-md font-semibold text-tinta-forte">
+                  {resultado.pagantesNecessarios === 1 ? 'pagante' : 'pagantes'}
+                </span>
+                <span className="block text-xs text-tinta2">
+                  {capacidade
+                    ? `${Math.round((resultado.pagantesNecessarios / capacidade) * 100)}% da capacidade de ${capacidade.toLocaleString('pt-BR')}`
+                    : 'sem capacidade cadastrada'}
+                </span>
+              </span>
             </div>
 
-            <dl className="grid grid-cols-2 gap-px border-t border-linha bg-linha">
+            <BarraDeEquilibrio
+              necessarios={resultado.pagantesNecessarios}
+              esperados={pagantesEsperados}
+              capacidade={capacidade}
+              escala={escala}
+            />
+
+            {pagantesEsperados !== null && folga !== null && folga < 0 ? (
+              <FaixaDeAviso tom="atencao" icone={<IconeAlerta />}>
+                A bilheteria esperada — {plural(pagantesEsperados, 'pagante', 'pagantes')} a{' '}
+                {formatarBRL(ticketMedioCentavos)} — fica{' '}
+                <span className="font-semibold text-atencao">
+                  {plural(Math.abs(folga), 'pagante abaixo', 'pagantes abaixo')}
+                </span>{' '}
+                do equilíbrio.
+              </FaixaDeAviso>
+            ) : null}
+
+            {!contarOutras && outrasReceitasPrevistas > 0 ? (
+              <OutrasReceitas
+                outrasSemImposto={outrasSemImposto}
+                custoFixo={custoFixoCentavos}
+              />
+            ) : null}
+
+            <dl className="grid gap-5 border-t border-white/[0.08] pt-5 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-white/[0.08]">
               <Metrica rotulo="Contribuição por pagante">
                 <Valor centavos={resultado.contribuicaoPorPaganteCentavos} />
               </Metrica>
-              <Metrica rotulo="Falta cobrir">
+              <Metrica rotulo="Custos a cobrir">
                 <Valor centavos={resultado.faltaCobrirCentavos} />
               </Metrica>
+              <Metrica rotulo="Folga da bilheteria">
+                {folga === null ? (
+                  <span className="text-tinta3">—</span>
+                ) : (
+                  <span className={folga < 0 ? 'text-critico' : 'text-apurado'}>
+                    {folga < 0 ? '−' : '+'}
+                    {plural(Math.abs(folga), 'pagante', 'pagantes')}
+                  </span>
+                )}
+              </Metrica>
             </dl>
-          </Painel>
-        ) : (
-          <Painel>
-            <div className="px-4 py-6">
-              <p className="text-sm font-medium text-negativo">Não há ponto de equilíbrio</p>
-              <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-tinta2">
-                {resultado.motivo}
-              </p>
-              {resultado.contribuicaoPorPaganteCentavos <= 0 &&
-              ticketMedioCentavos > 0 ? (
-                <p className="mt-3 text-xs text-tinta3">
-                  Imposto ({formatarPercentual(impostoBps)}) mais custos percentuais (
-                  {formatarPercentual(percentuaisBps)}) consomem{' '}
-                  {formatarPercentual(impostoBps + percentuaisBps)} de cada ingresso.
-                </p>
-              ) : null}
-            </div>
-          </Painel>
-        )}
 
-        <p className="max-w-lg text-xs leading-relaxed text-tinta3">
-          A conta usa o custo fixo <strong className="font-medium">orçado</strong> deste evento e
-          os percentuais das linhas de custo variáveis. Editar um custo na aba ao lado muda este
-          número na hora.
-        </p>
+            <p className="num flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--raio)] border border-white/[0.08] bg-black/20 px-4 py-3 text-xs text-tinta2">
+              <span className="rotulo">Como calculamos</span>
+              <span>
+                {formatarValor(resultado.faltaCobrirCentavos)} ÷ ({formatarValor(ticketMedioCentavos)} ×
+                (1 − {formatarPercentual(impostoBps, 0)} − {formatarPercentual(percentuaisBps, 0)})) ={' '}
+                {resultado.contribuicaoPorPaganteCentavos > 0
+                  ? (resultado.faltaCobrirCentavos / resultado.contribuicaoPorPaganteCentavos)
+                      .toFixed(1)
+                      .replace('.', ',')
+                  : '—'}{' '}
+                →{' '}
+                <span className="font-semibold text-tinta-forte">
+                  {plural(resultado.pagantesNecessarios, 'pagante', 'pagantes')}
+                </span>
+              </span>
+            </p>
+          </>
+        ) : (
+          <div className="flex flex-col gap-2 py-4">
+            <p className="text-lg font-semibold text-critico">Não há ponto de equilíbrio</p>
+            <p className="max-w-lg text-sm leading-relaxed text-tinta2">{resultado.motivo}</p>
+            {resultado.contribuicaoPorPaganteCentavos <= 0 && ticketMedioCentavos > 0 ? (
+              <p className="text-xs text-tinta3">
+                Imposto ({formatarPercentual(impostoBps)}) mais custos percentuais (
+                {formatarPercentual(percentuaisBps)}) consomem{' '}
+                {formatarPercentual(impostoBps + percentuaisBps)} de cada ingresso.
+              </p>
+            ) : null}
+          </div>
+        )}
+      </Vidro>
+    </div>
+  )
+}
+
+/**
+ * A régua de lotação: violeta até o equilíbrio (o que ainda precisa
+ * acontecer), marca lima na bilheteria esperada, escala até a capacidade.
+ */
+function BarraDeEquilibrio({
+  necessarios,
+  esperados,
+  capacidade,
+  escala,
+}: {
+  necessarios: number
+  esperados: number | null
+  capacidade: number | null
+  escala: number
+}) {
+  const pos = (valor: number) => `${Math.min(100, (valor / escala) * 100)}%`
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="relative h-5">
+        <span
+          className="num absolute -translate-x-1/2 whitespace-nowrap text-2xs font-semibold text-violeta"
+          style={{ left: pos(necessarios) }}
+        >
+          equilíbrio · {necessarios.toLocaleString('pt-BR')}
+        </span>
+      </div>
+      <div className="trilho relative h-6 rounded-full">
+        <span
+          className="preenchimento-violeta absolute inset-y-0 left-0 rounded-full"
+          style={{ width: pos(necessarios) }}
+        />
+        <span
+          aria-hidden
+          className="absolute inset-y-[-3px] w-[3px] -translate-x-1/2 rounded-full bg-tinta-forte"
+          style={{ left: pos(necessarios) }}
+        />
+        {esperados !== null ? (
+          <span
+            aria-hidden
+            className="absolute inset-y-[-3px] w-[3px] -translate-x-1/2 rounded-full bg-acento"
+            style={{ left: pos(esperados) }}
+          />
+        ) : null}
+      </div>
+      <div className="relative h-5">
+        {esperados !== null ? (
+          <span
+            className="num absolute -translate-x-1/2 whitespace-nowrap text-2xs font-semibold text-acento"
+            style={{ left: pos(esperados) }}
+          >
+            bilheteria esperada · {esperados.toLocaleString('pt-BR')}
+          </span>
+        ) : null}
+      </div>
+      <div className="num flex justify-between text-2xs text-tinta3">
+        <span>0</span>
+        <span>{Math.round(escala / 2).toLocaleString('pt-BR')}</span>
+        <span>
+          {escala.toLocaleString('pt-BR')} {capacidade && escala === capacidade ? 'lugares' : 'pagantes'}
+        </span>
       </div>
     </div>
   )
 }
 
-function LinhaDeApoio({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+function OutrasReceitas({
+  outrasSemImposto,
+  custoFixo,
+}: {
+  outrasSemImposto: number
+  custoFixo: number
+}) {
+  const pagaSozinha = outrasSemImposto >= custoFixo
   return (
-    <div className="flex items-baseline justify-between gap-3 px-3 py-1.5">
+    <FaixaDeAviso tom="acento" icone={<IconeConfere />}>
+      Contando as outras receitas (
+      <span className="font-semibold text-acento">{formatarBRL(outrasSemImposto)}</span> já sem
+      imposto),{' '}
+      {pagaSozinha
+        ? 'a festa se paga antes do primeiro ingresso vendido.'
+        : `faltariam ${formatarBRL(custoFixo - outrasSemImposto)} para a bilheteria cobrir. Ligue o interruptor para ver quantos pagantes.`}
+    </FaixaDeAviso>
+  )
+}
+
+function LinhaDeApoio({
+  rotulo,
+  apoio,
+  children,
+}: {
+  rotulo: string
+  apoio?: string
+  children: ReactNode
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-linha-sutil px-5.5 py-3.5 last:border-0">
       <dt>
-        <RotuloMetrica>{rotulo}</RotuloMetrica>
+        <span className="block text-sm text-tinta2">{rotulo}</span>
+        {apoio ? <span className="block text-2xs text-tinta3">{apoio}</span> : null}
       </dt>
       <dd className="text-sm">{children}</dd>
     </div>
   )
 }
 
-function Metrica({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+function Metrica({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return (
-    <div className="bg-elevado px-4 py-2.5">
-      <RotuloMetrica>{rotulo}</RotuloMetrica>
-      <div className="mt-0.5 text-md">{children}</div>
+    <div className="flex flex-col gap-1 sm:px-5 sm:first:pl-0 sm:last:pr-0">
+      <dt className="text-xs text-tinta2">{rotulo}</dt>
+      <dd className="cifra text-xl text-tinta-forte">{children}</dd>
     </div>
   )
-}
-
-/** 'R$ 58,00' sem depender do componente, para caber na linha de ajuda. */
-function formatarValorCurto(centavos: number): string {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(centavos / 100)
 }

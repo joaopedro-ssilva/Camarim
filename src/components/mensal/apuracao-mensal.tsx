@@ -2,27 +2,31 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { BarraDeFiltros, CabecalhoDePagina } from '@/components/layout/cabecalho'
-import { Etiqueta, Valor, Vazio } from '@/components/ui/basicos'
+import { CabecalhoDePagina, Rota } from '@/components/layout/cabecalho'
+import { Etiqueta, Painel, Selo, Valor, Vazio, Vidro } from '@/components/ui/basicos'
 import { Botao } from '@/components/ui/botao'
 import { GraficoDeBarras, type BarraDoGrafico } from '@/components/ui/grafico-de-barras'
-import { IconeMais } from '@/components/ui/icones'
+import { IconeChevron, IconeMais, IconeMensal } from '@/components/ui/icones'
 import { IconeReticencias, Menu } from '@/components/ui/menu'
-import { FiltroSimples } from '@/components/ui/selecao'
+import { BarraDeVidro, DivisorDeBarra } from '@/components/ui/segmentado'
 import { useAvisos } from '@/components/ui/avisos'
 import { atualizar as requisitarAtualizacao, buscar, mensagemDoErro, remover } from '@/lib/http'
-import { formatarDataCurta, formatarMesAno, formatarMesCurto, partesNoTimezone } from '@/lib/dates'
-import { formatarValorCompacto } from '@/lib/money'
+import {
+  diferencaEmDias,
+  formatarDataCurta,
+  formatarMesAno,
+  formatarMesCurto,
+  hojeISO,
+  partesNoTimezone,
+} from '@/lib/dates'
+import { CLASSES_DA_COR, corDeIdentidade } from '@/lib/cores'
+import { formatarValorCompacto, razaoEmBps, somarLista, formatarPercentual } from '@/lib/money'
 import { chaves } from '@/lib/query'
 import { cn, plural } from '@/lib/ui'
 import type { CategoriaVisivel } from '@/modules/categorias/types'
 import type { EventoNaLista } from '@/modules/eventos/types'
 import { apurarMes } from '@/modules/relatorios/domain/calculos'
-import {
-  descreverVigencia,
-  vencimentoNoMes,
-  vigenteNoMes,
-} from '@/modules/recorrentes/domain/recorrente'
+import { vencimentoNoMes, vigenteNoMes } from '@/modules/recorrentes/domain/recorrente'
 import type { CustoRecorrenteVisivel } from '@/modules/recorrentes/types'
 import { FormularioDeRecorrente } from './formulario-de-recorrente'
 
@@ -32,16 +36,15 @@ export interface MesDaJanela {
 }
 
 /**
- * Apuração mensal (fase 8).
+ * Apuração mensal (design system, tela Mensal).
  *
- * Dois blocos: o resultado do mês depois dos custos fixos, e a lista dos custos
- * fixos que o produziram. Eles ficam na mesma tela de propósito — a lista de
- * custos recorrentes não tem sentido sozinha, e separá-la em outra rota
- * obrigaria a navegar para entender de onde saiu o número de cima.
+ * Dois blocos: a SOBRA do mês em vidro (o resultado das festas menos os custos
+ * fixos) e, em sólido, os custos fixos que a produziram. Ficam na mesma tela de
+ * propósito — a lista não tem sentido sozinha.
  *
- * Toda a aritmética do mês roda no cliente com `apurarMes`, a MESMA função pura
- * que o servidor usa. Trocar de mês é estado local sobre os doze meses já
- * carregados: sem volta ao servidor, sem indicador de carregamento (seção 9).
+ * Toda a aritmética roda no cliente com `apurarMes`, a MESMA função pura que o
+ * servidor usa. Trocar de mês nas setas é estado local sobre os doze meses já
+ * carregados: sem volta ao servidor, sem indicador de carregamento (seção 7).
  */
 export function ApuracaoMensal({
   eventos,
@@ -70,14 +73,14 @@ export function ApuracaoMensal({
 
   const { data: recorrentes = recorrentesIniciais } = useQuery({
     queryKey: chaves.recorrentes(),
-    queryFn: () =>
-      buscar<CustoRecorrenteVisivel[]>('/api/recorrentes?incluirInativos=true'),
+    queryFn: () => buscar<CustoRecorrenteVisivel[]>('/api/recorrentes?incluirInativos=true'),
     initialData: recorrentesIniciais,
   })
 
-  /** O resultado de cada evento no cenário que vale: realizado onde houve apuração. */
-  const resultadoDoEvento = (evento: EventoNaLista) =>
-    (evento.temRealizado ? evento.realizado : evento.orcado).resultado
+  const corDaCategoria = useMemo(() => {
+    const mapa = new Map(categorias.map((categoria) => [categoria.id, categoria.cor]))
+    return (id: string, nome: string) => corDeIdentidade(mapa.get(id) ?? null, nome)
+  }, [categorias])
 
   /** Eventos agrupados por mês, uma vez só. */
   const eventosPorMes = useMemo(() => {
@@ -90,12 +93,7 @@ export function ApuracaoMensal({
     return mapa
   }, [eventos, timezone])
 
-  /**
-   * A apuração de cada mês da janela.
-   *
-   * Calculada para todos os doze, não só para o selecionado: é o que alimenta o
-   * gráfico, e custa uma passada por uma lista que já está em memória.
-   */
+  /** A apuração de cada mês da janela — o gráfico precisa de todos os doze. */
   const apuracoes = useMemo(
     () =>
       meses.map(({ ano, mes }) => {
@@ -107,7 +105,7 @@ export function ApuracaoMensal({
           chave: `${ano}-${mes}`,
           fixos: fixosDoMes,
           apuracao: apurarMes(
-            doMes.map(resultadoDoEvento),
+            doMes.map((evento) => (evento.temRealizado ? evento.realizado : evento.orcado).resultado),
             fixosDoMes.map((custo) => custo.valorCentavos),
           ),
         }
@@ -115,7 +113,11 @@ export function ApuracaoMensal({
     [meses, eventosPorMes, recorrentes],
   )
 
-  const atual = apuracoes.find((item) => item.chave === selecionado) ?? apuracoes.at(-1)
+  const indiceAtual = Math.max(
+    0,
+    apuracoes.findIndex((item) => item.chave === selecionado),
+  )
+  const atual = apuracoes[indiceAtual] ?? apuracoes.at(-1)
 
   const barras: BarraDoGrafico[] = apuracoes.map((item) => ({
     id: item.chave,
@@ -137,9 +139,7 @@ export function ApuracaoMensal({
       return { anterior }
     },
     onError: (erro, _entrada, contexto) => {
-      if (contexto?.anterior) {
-        clienteDeQuery.setQueryData(chaves.recorrentes(), contexto.anterior)
-      }
+      if (contexto?.anterior) clienteDeQuery.setQueryData(chaves.recorrentes(), contexto.anterior)
       avisos.falhou('Não consegui salvar', mensagemDoErro(erro))
     },
   })
@@ -155,29 +155,38 @@ export function ApuracaoMensal({
       return { anterior }
     },
     onError: (erro, _id, contexto) => {
-      if (contexto?.anterior) {
-        clienteDeQuery.setQueryData(chaves.recorrentes(), contexto.anterior)
-      }
+      if (contexto?.anterior) clienteDeQuery.setQueryData(chaves.recorrentes(), contexto.anterior)
       avisos.falhou('Não consegui excluir', mensagemDoErro(erro))
     },
   })
 
   if (!atual) return null
 
+  const nomeDoMes = formatarMesAno(atual.ano, atual.mes).replace(/ de \d{4}$/, '')
+  const anterior = apuracoes[indiceAtual - 1]
+  const proximo = apuracoes[indiceAtual + 1]
+
+  function abrirNovo() {
+    setEmEdicao(null)
+    setFormularioAberto(true)
+  }
+
+  // Lista: os vigentes no mês primeiro, na ordem do vencimento; o resto depois.
+  const ordenados = [...recorrentes].sort((a, b) => {
+    const vigenteA = vigenteNoMes(a, atual.ano, atual.mes) ? 0 : 1
+    const vigenteB = vigenteNoMes(b, atual.ano, atual.mes) ? 0 : 1
+    if (vigenteA !== vigenteB) return vigenteA - vigenteB
+    return (a.diaVencimento ?? 99) - (b.diaVencimento ?? 99)
+  })
+
   return (
-    <div className="mx-auto w-full max-w-rota">
+    <Rota>
       <CabecalhoDePagina
         titulo="Mensal"
         apoio="O que sobra para a produtora depois dos custos que não são de evento"
         acoes={
           podeEditar ? (
-            <Botao
-              variante="primario"
-              onClick={() => {
-                setEmEdicao(null)
-                setFormularioAberto(true)
-              }}
-            >
+            <Botao variante="primario" onClick={abrirNovo}>
               <IconeMais className="size-4" />
               Novo custo fixo
             </Botao>
@@ -185,74 +194,117 @@ export function ApuracaoMensal({
         }
       />
 
-      <BarraDeFiltros>
-        <FiltroSimples
-          rotulo="Mês"
-          valor={selecionado}
-          aoMudar={setSelecionado}
-          opcoes={[...apuracoes]
-            .reverse()
-            .map((item) => ({ valor: item.chave, rotulo: formatarMesAno(item.ano, item.mes) }))}
-        />
-      </BarraDeFiltros>
+      <BarraDeVidro className="self-start">
+        <Botao
+          variante="fantasma"
+          tamanho="icone"
+          aria-label="Mês anterior"
+          disabled={!anterior}
+          onClick={() => anterior && setSelecionado(anterior.chave)}
+        >
+          <IconeChevron className="size-4 rotate-180" />
+        </Botao>
+        <span
+          aria-live="polite"
+          className="segmento-ativo min-w-46 rounded-[var(--raio)] px-4 py-3 text-center text-sm font-semibold text-tinta-forte"
+        >
+          {formatarMesAno(atual.ano, atual.mes)}
+        </span>
+        <Botao
+          variante="fantasma"
+          tamanho="icone"
+          aria-label="Próximo mês"
+          disabled={!proximo}
+          onClick={() => proximo && setSelecionado(proximo.chave)}
+        >
+          <IconeChevron className="size-4" />
+        </Botao>
+        <DivisorDeBarra />
+        <span className="hidden px-2 text-xs text-tinta3 sm:inline">
+          {plural(atual.apuracao.quantidadeDeEventos, 'evento', 'eventos')} ·{' '}
+          {plural(atual.fixos.length, 'custo fixo', 'custos fixos')}
+        </span>
+      </BarraDeVidro>
 
-      <section className="grid gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] lg:gap-10">
-        <Resultado apuracao={atual.apuracao} />
-        <GraficoDeBarras barras={barras} legenda="Resultado mensal, últimos doze meses" />
-      </section>
+      <Vidro className="grid gap-8 px-6 py-6 sm:px-7.5 lg:grid-cols-2 lg:gap-13">
+        <Sobra apuracao={atual.apuracao} />
+        <GraficoDeBarras barras={barras} legenda="Sobra mensal · doze meses" altura={150} />
+      </Vidro>
 
-      <section className="px-4 pb-6 sm:px-6">
-        <div className="overflow-hidden rounded-[var(--raio-grande)] border border-linha bg-elevado">
-          <header className="flex items-baseline justify-between gap-3 px-4 py-3">
-            <h2 className="text-base font-semibold text-tinta">Custos fixos</h2>
-            <span className="text-xs text-tinta3">
-              {atual.fixos.length > 0
-                ? `${plural(atual.fixos.length, 'ativo', 'ativos')} em ${formatarMesAno(atual.ano, atual.mes).replace(/ de \d{4}$/, '')}`
-                : 'Nenhum vigente neste mês'}
-            </span>
-          </header>
-
-          {recorrentes.length === 0 ? (
-            <Vazio
-              titulo="Nenhum custo fixo cadastrado"
-              descricao="Aluguel, contador, assinatura de software: o que a produtora paga mesmo no mês sem festa."
-              acao={
-                podeEditar ? (
-                  <Botao
-                    variante="primario"
-                    onClick={() => {
-                      setEmEdicao(null)
+      <Painel
+        titulo="Custos fixos"
+        apoio={
+          atual.fixos.length > 0
+            ? `${plural(atual.fixos.length, 'ativo', 'ativos')} em ${nomeDoMes}`
+            : `Nenhum vigente em ${nomeDoMes}`
+        }
+        acao={
+          atual.fixos.length > 0 ? (
+            <ComposicaoDosFixos fixos={atual.fixos} corDaCategoria={corDaCategoria} />
+          ) : null
+        }
+      >
+        {recorrentes.length === 0 ? (
+          <Vazio
+            icone={<IconeMensal />}
+            titulo="Nenhum custo fixo cadastrado"
+            descricao="Aluguel, contador, assinatura de software: o que a produtora paga mesmo no mês sem festa."
+            acao={
+              podeEditar ? (
+                <Botao variante="secundario" onClick={abrirNovo}>
+                  Cadastrar o primeiro
+                </Botao>
+              ) : null
+            }
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="tabela-leitura w-full">
+              <thead>
+                <tr>
+                  <th className="!pl-6">Custo</th>
+                  <th className="w-40">Categoria</th>
+                  <th className="w-44">Vencimento</th>
+                  <th className="w-36 text-right">Valor</th>
+                  <th className="w-14 !pr-4" />
+                </tr>
+              </thead>
+              <tbody>
+                {ordenados.map((custo) => (
+                  <LinhaDeRecorrente
+                    key={custo.id}
+                    custo={custo}
+                    ano={atual.ano}
+                    mes={atual.mes}
+                    timezone={timezone}
+                    podeEditar={podeEditar}
+                    aoEditar={() => {
+                      setEmEdicao(custo)
                       setFormularioAberto(true)
                     }}
-                  >
-                    Cadastrar o primeiro
-                  </Botao>
-                ) : null
-              }
-            />
-          ) : (
-            <ul className="border-t border-linha">
-              {recorrentes.map((custo) => (
-                <LinhaDeRecorrente
-                  key={custo.id}
-                  custo={custo}
-                  ano={atual.ano}
-                  mes={atual.mes}
-                  podeEditar={podeEditar}
-                  aoEditar={() => {
-                    setEmEdicao(custo)
-                    setFormularioAberto(true)
-                  }}
-                  aoAlternarStatus={() =>
-                    salvarStatus.mutate({ id: custo.id, ativo: !custo.ativo })
-                  }
-                  aoExcluir={() => excluirCusto.mutate(custo.id)}
-                />
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
+                    aoAlternarStatus={() => salvarStatus.mutate({ id: custo.id, ativo: !custo.ativo })}
+                    aoExcluir={() => excluirCusto.mutate(custo.id)}
+                  />
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t border-linha">
+                  <th className="px-6 py-4 text-left text-sm font-semibold text-tinta" colSpan={3}>
+                    Total mensal
+                  </th>
+                  <td className="px-4 py-4 text-right">
+                    <Valor
+                      centavos={-atual.apuracao.custosRecorrentes}
+                      className="text-md font-semibold"
+                    />
+                  </td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </Painel>
 
       {formularioAberto ? (
         <FormularioDeRecorrente
@@ -266,19 +318,16 @@ export function ApuracaoMensal({
           }}
         />
       ) : null}
-    </div>
+    </Rota>
   )
 }
 
 /**
- * O resultado do mês, em três linhas que somam.
- *
- * A conta aparece inteira — festas, menos fixos, igual sobra — porque o valor
- * desta tela não é o número final: é a **diferença** entre o que as festas
- * deram e o que a produtora sobrou. Mostrar só o total esconderia justamente o
- * que o produtor veio ver.
+ * A sobra do mês, em três linhas que somam: festas, menos fixos, e quanto do
+ * resultado fica com a produtora. O valor da tela é a DIFERENÇA entre o que as
+ * festas deram e o que sobrou — mostrar só o total esconderia justamente isso.
  */
-function Resultado({
+function Sobra({
   apuracao,
 }: {
   apuracao: {
@@ -288,53 +337,97 @@ function Resultado({
     quantidadeDeEventos: number
   }
 }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-xs text-tinta3">Resultado do mês</p>
-      <Valor centavos={apuracao.resultadoMensal} className="cifra mt-1 block text-3xl" />
+  const fica =
+    apuracao.resultadoDosEventos > 0
+      ? razaoEmBps(apuracao.resultadoMensal, apuracao.resultadoDosEventos)
+      : null
 
-      <dl className="mt-5 max-w-md">
+  return (
+    <div className="flex min-w-0 flex-col gap-5">
+      <span className="rotulo">Sobra do mês</span>
+      <Valor
+        centavos={apuracao.resultadoMensal}
+        lucro
+        className={cn('cifra text-2xl sm:text-3xl', apuracao.resultadoMensal === 0 && 'text-tinta-forte')}
+      />
+
+      <dl className="flex flex-col">
         <LinhaDaConta
           rotulo={
             apuracao.quantidadeDeEventos === 0
               ? 'Nenhum evento no mês'
-              : plural(apuracao.quantidadeDeEventos, 'evento', 'eventos')
+              : `Resultado de ${plural(apuracao.quantidadeDeEventos, 'evento', 'eventos')}`
           }
-          valor={apuracao.resultadoDosEventos}
-        />
-        <LinhaDaConta rotulo="Custos fixos" valor={-apuracao.custosRecorrentes} />
-        <LinhaDaConta rotulo="Sobra" valor={apuracao.resultadoMensal} destacado />
+        >
+          <Valor centavos={apuracao.resultadoDosEventos} className="text-sm font-semibold text-tinta-forte" />
+        </LinhaDaConta>
+        <LinhaDaConta rotulo="Custos fixos">
+          <Valor centavos={-apuracao.custosRecorrentes} className="text-sm font-semibold" />
+        </LinhaDaConta>
+        <LinhaDaConta rotulo="Fica com a produtora">
+          <span className="num text-sm font-semibold text-tinta-forte">
+            {fica === null ? '—' : `${formatarPercentual(fica, 1)} do resultado`}
+          </span>
+        </LinhaDaConta>
       </dl>
-
-      {apuracao.custosRecorrentes === 0 ? (
-        <p className="mt-3 text-xs text-tinta3">
-          Sem custo fixo vigente, este número é igual ao resultado das festas.
-        </p>
-      ) : null}
     </div>
   )
 }
 
-function LinhaDaConta({
-  rotulo,
-  valor,
-  destacado = false,
-}: {
-  rotulo: string
-  valor: number
-  destacado?: boolean
-}) {
+function LinhaDaConta({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return (
-    <div
-      className={cn(
-        'flex items-baseline justify-between gap-4 py-2',
-        destacado ? 'mt-1 border-t border-linha pt-3' : 'border-b border-linha-sutil',
-      )}
-    >
-      <dt className={cn('text-sm', destacado ? 'text-tinta' : 'text-tinta3')}>{rotulo}</dt>
-      <dd>
-        <Valor centavos={valor} destacado={destacado} className={destacado ? 'text-md' : 'text-sm'} />
-      </dd>
+    <div className="flex items-baseline justify-between gap-4 border-b border-white/[0.08] py-2.5 last:border-0">
+      <dt className="text-sm text-tinta2">{rotulo}</dt>
+      <dd>{children}</dd>
+    </div>
+  )
+}
+
+/**
+ * De onde vem o custo fixo: total por mês e uma barra empilhada por categoria,
+ * na cor de identidade de cada uma.
+ */
+function ComposicaoDosFixos({
+  fixos,
+  corDaCategoria,
+}: {
+  fixos: CustoRecorrenteVisivel[]
+  corDaCategoria: (id: string, nome: string) => keyof typeof CLASSES_DA_COR
+}) {
+  const total = somarLista(fixos.map((custo) => custo.valorCentavos))
+  const porCategoria = new Map<string, { nome: string; centavos: number }>()
+  for (const custo of fixos) {
+    const atual = porCategoria.get(custo.categoriaId) ?? { nome: custo.categoriaNome, centavos: 0 }
+    atual.centavos += custo.valorCentavos
+    porCategoria.set(custo.categoriaId, atual)
+  }
+  const grupos = [...porCategoria.entries()].sort((a, b) => b[1].centavos - a[1].centavos)
+
+  return (
+    <div className="hidden w-[26rem] flex-col items-end gap-2 sm:flex">
+      <span className="text-xs text-tinta3">
+        <Valor centavos={total} className="text-sm font-semibold text-tinta-forte" /> por mês
+      </span>
+      <span className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full">
+        {grupos.map(([id, grupo]) => (
+          <span
+            key={id}
+            className={cn('h-full', CLASSES_DA_COR[corDaCategoria(id, grupo.nome)].ponto)}
+            style={{ width: `${(grupo.centavos / (total || 1)) * 100}%` }}
+          />
+        ))}
+      </span>
+      <span className="flex flex-wrap justify-end gap-x-4 gap-y-1 text-2xs text-tinta2">
+        {grupos.map(([id, grupo]) => (
+          <span key={id} className="flex items-center gap-1.5">
+            <span
+              aria-hidden
+              className={cn('size-2 rounded-[2px]', CLASSES_DA_COR[corDaCategoria(id, grupo.nome)].ponto)}
+            />
+            {grupo.nome} {Math.round((grupo.centavos / (total || 1)) * 100)}%
+          </span>
+        ))}
+      </span>
     </div>
   )
 }
@@ -343,6 +436,7 @@ function LinhaDeRecorrente({
   custo,
   ano,
   mes,
+  timezone,
   podeEditar,
   aoEditar,
   aoAlternarStatus,
@@ -351,6 +445,7 @@ function LinhaDeRecorrente({
   custo: CustoRecorrenteVisivel
   ano: number
   mes: number
+  timezone: string
   podeEditar: boolean
   aoEditar: () => void
   aoAlternarStatus: () => void
@@ -358,44 +453,46 @@ function LinhaDeRecorrente({
 }) {
   const noMes = vigenteNoMes(custo, ano, mes)
   const vencimento = vencimentoNoMes(custo.diaVencimento, ano, mes)
+  const diasAteVencer = vencimento ? diferencaEmDias(hojeISO(timezone), vencimento) : null
+  const [anoInicio, mesInicio] = custo.vigenciaInicio.split('-')
 
   return (
-    <li
-      className={cn(
-        'group grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2',
-        'border-b border-linha-sutil px-4 py-3 last:border-0',
-        'transition-colors duration-[var(--dur-1)] hover:bg-realce/50',
-        // Fora da vigência do mês escolhido, a linha some do primeiro plano sem
-        // sumir da lista: ela continua sendo cadastro, só não conta aqui.
-        !noMes && 'opacity-55',
-      )}
-    >
-      <div className="min-w-0">
+    <tr className={cn('group', !noMes && 'opacity-55')}>
+      <td className="!pl-6">
         <span className="flex flex-wrap items-center gap-2">
-          <span className="truncate text-sm text-tinta">{custo.descricao}</span>
+          <span className="text-base font-semibold text-tinta-forte">{custo.descricao}</span>
           {!custo.ativo ? <Etiqueta tom="apagado">Inativo</Etiqueta> : null}
           {custo.ativo && !noMes ? <Etiqueta tom="apagado">Fora da vigência</Etiqueta> : null}
         </span>
-        <span className="mt-0.5 block truncate text-xs text-tinta3">
-          {custo.categoriaNome}
-          <span aria-hidden className="mx-1.5 text-tinta3/50">
-            ·
-          </span>
-          {descreverVigencia(custo.vigenciaInicio, custo.vigenciaFim)}
-          {vencimento !== null ? (
-            <>
-              <span aria-hidden className="mx-1.5 text-tinta3/50">
-                ·
-              </span>
-              Vence {formatarDataCurta(vencimento)}
-            </>
-          ) : null}
+        <span className="num mt-0.5 block text-xs text-tinta3">
+          Desde {mesInicio}/{anoInicio}
+          {custo.vigenciaFim ? ` até ${custo.vigenciaFim.slice(5, 7)}/${custo.vigenciaFim.slice(0, 4)}` : ''}
         </span>
-      </div>
-
-      <div className="flex items-center gap-2 justify-self-end">
-        <Valor centavos={custo.valorCentavos} className="text-sm" />
+      </td>
+      <td>
+        <span className="inline-flex whitespace-nowrap rounded-[8px] border border-violeta-borda bg-violeta-suave px-2.5 py-1 text-xs font-medium text-previsto">
+          {custo.categoriaNome}
+        </span>
+      </td>
+      <td>
+        {vencimento ? (
+          <span className="flex items-center gap-2">
+            <span className="num whitespace-nowrap text-sm text-tinta">
+              {formatarDataCurta(vencimento)}
+            </span>
+            {diasAteVencer === 0 ? <Selo tom="hoje">Hoje</Selo> : null}
+            {diasAteVencer === 1 ? <Selo tom="atencao">Amanhã</Selo> : null}
+          </span>
+        ) : (
+          <span className="text-sm text-tinta3">Sem dia fixo</span>
+        )}
+      </td>
+      <td className="text-right">
+        <Valor centavos={custo.valorCentavos} className="text-md font-semibold text-tinta-forte" />
+      </td>
+      <td className="!pr-4 text-right">
         <Menu
+          titulo={custo.descricao}
           gatilho={
             <Botao variante="fantasma" tamanho="icone-sm" aria-label={`Ações de ${custo.descricao}`}>
               <IconeReticencias />
@@ -413,12 +510,12 @@ function LinhaDeRecorrente({
               aoEscolher: aoExcluir,
               perigo: true,
               desabilitado: !podeEditar,
-              motivo: 'excluir remove o custo de TODOS os meses; para tirar só dos próximos, defina o fim da vigência',
+              motivo:
+                'excluir remove o custo de TODOS os meses; para tirar só dos próximos, defina o fim da vigência',
             },
           ]}
         />
-      </div>
-    </li>
+      </td>
+    </tr>
   )
 }
-

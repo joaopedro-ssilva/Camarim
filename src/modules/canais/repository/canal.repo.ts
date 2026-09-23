@@ -3,21 +3,43 @@
  */
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import type { Executor } from '@/db/escopo'
-import { canalPost, postPlanejado } from '@/db/schema'
+import { canalPost, postPlanejado, receitaEvento } from '@/db/schema'
+import { bpsDePercentual, percentualDeBps } from '@/lib/money'
+import type { TipoCanal } from '../schema'
 import type { CanalVisivel } from '../types'
 
+/*
+ * Posts E receitas que apontam para o canal. Leitura de contagem para
+ * integridade referencial — a mesma refinação da regra 2 que categorias e
+ * pessoas já fazem (CLAUDE.md, seção 4): canal com receita não some, vira
+ * inativo, senão o dinheiro perderia a origem.
+ */
 const contagemDeUso = sql<number>`(
-  select count(*) from ${postPlanejado} where ${postPlanejado.canalId} = ${canalPost.id}
+  (select count(*) from ${postPlanejado} where ${postPlanejado.canalId} = ${canalPost.id})
+  + (select count(*) from ${receitaEvento} where ${receitaEvento.canalId} = ${canalPost.id})
 )::int`
 
-const colunas = {
+const colunasCruas = {
   id: canalPost.id,
   nome: canalPost.nome,
+  tipo: canalPost.tipo,
+  percentualTaxa: canalPost.percentualTaxa,
   instagram: canalPost.instagram,
   telefone: canalPost.telefone,
   ordem: canalPost.ordem,
   ativo: canalPost.ativo,
   emUso: contagemDeUso,
+}
+
+type LinhaCrua = Omit<CanalVisivel, 'tipo' | 'taxaBps'> & { tipo: string; percentualTaxa: string }
+
+function paraVisivel({ percentualTaxa, tipo, ...resto }: LinhaCrua): CanalVisivel {
+  return {
+    ...resto,
+    // O CHECK do banco garante o conjunto; o cast só devolve o tipo estreito.
+    tipo: tipo as TipoCanal,
+    taxaBps: bpsDePercentual(percentualTaxa),
+  }
 }
 
 export async function listar(
@@ -28,11 +50,12 @@ export async function listar(
   const condicoes = [eq(canalPost.organizacaoId, organizacaoId)]
   if (!filtro.incluirInativos) condicoes.push(eq(canalPost.ativo, true))
 
-  return executor
-    .select(colunas)
+  const linhas = await executor
+    .select(colunasCruas)
     .from(canalPost)
     .where(and(...condicoes))
     .orderBy(asc(canalPost.ordem), asc(canalPost.nome))
+  return linhas.map(paraVisivel)
 }
 
 export async function porId(
@@ -41,11 +64,12 @@ export async function porId(
   id: string,
 ): Promise<CanalVisivel | null> {
   const linhas = await executor
-    .select(colunas)
+    .select(colunasCruas)
     .from(canalPost)
     .where(and(eq(canalPost.organizacaoId, organizacaoId), eq(canalPost.id, id)))
     .limit(1)
-  return linhas[0] ?? null
+  const linha = linhas[0]
+  return linha ? paraVisivel(linha) : null
 }
 
 export async function proximaOrdem(organizacaoId: string, executor: Executor): Promise<number> {
@@ -61,6 +85,8 @@ export async function inserir(
   executor: Executor,
   dados: {
     nome: string
+    tipo?: TipoCanal
+    taxaBps?: number
     instagram: string | null
     telefone: string | null
     ordem: number
@@ -72,6 +98,8 @@ export async function inserir(
     .values({
       organizacaoId,
       nome: dados.nome,
+      tipo: dados.tipo ?? 'divulgacao',
+      percentualTaxa: percentualDeBps(dados.taxaBps ?? 0),
       instagram: dados.instagram,
       telefone: dados.telefone,
       ordem: dados.ordem,
@@ -90,6 +118,8 @@ export async function atualizar(
   id: string,
   dados: {
     nome?: string | undefined
+    tipo?: TipoCanal | undefined
+    taxaBps?: number | undefined
     instagram?: string | null | undefined
     telefone?: string | null | undefined
     ativo?: boolean | undefined
@@ -100,6 +130,8 @@ export async function atualizar(
     .update(canalPost)
     .set({
       ...(dados.nome !== undefined && { nome: dados.nome }),
+      ...(dados.tipo !== undefined && { tipo: dados.tipo }),
+      ...(dados.taxaBps !== undefined && { percentualTaxa: percentualDeBps(dados.taxaBps) }),
       ...(dados.instagram !== undefined && { instagram: dados.instagram }),
       ...(dados.telefone !== undefined && { telefone: dados.telefone }),
       ...(dados.ativo !== undefined && { ativo: dados.ativo }),

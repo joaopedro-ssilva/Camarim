@@ -20,8 +20,24 @@ export const ROTULO_TIPO_VALOR: Record<TipoValorCusto, string> = {
 }
 
 export const ROTULO_STATUS_PAGAMENTO: Record<StatusPagamento, string> = {
-  pendente: 'Pendente',
+  pendente: 'Em aberto',
   pago: 'Pago',
+}
+
+/**
+ * Como a conta foi paga. No banco é text + CHECK (constraints.sql), e não enum:
+ * é lista que cresce com o mercado, e alterar enum em migration é desconfortável.
+ */
+export const FORMAS_PAGAMENTO = ['pix', 'transferencia', 'dinheiro', 'cartao', 'boleto'] as const
+export const formaPagamento = z.enum(FORMAS_PAGAMENTO)
+export type FormaPagamento = z.infer<typeof formaPagamento>
+
+export const ROTULO_FORMA_PAGAMENTO: Record<FormaPagamento, string> = {
+  pix: 'Pix',
+  transferencia: 'Transferência',
+  dinheiro: 'Dinheiro',
+  cartao: 'Cartão',
+  boleto: 'Boleto',
 }
 
 const dataCivil = z
@@ -78,6 +94,28 @@ export const marcarPagamento = z.object({
   dataPagamento: dataCivil.optional(),
 })
 
+/**
+ * Registrar pagamento (design: Contas a pagar → "Registrar pagamento").
+ *
+ * `quitar` diz se este valor encerra a conta. Quem decide é a tela, que sabe
+ * quanto está em aberto inclusive num custo PERCENTUAL (que depende da receita
+ * calculada no cliente). O service ainda quita sozinho um custo fixo quando o
+ * total pago alcança o devido, para a tela não conseguir deixar pendente uma
+ * conta já paga por inteiro.
+ */
+export const registrarPagamento = z.object({
+  valorCentavos: centavos.refine((valor) => valor > 0, 'o valor pago precisa ser maior que zero'),
+  dataPagamento: z.string().regex(/^d{4}-d{2}-d{2}$/, 'data inválida'),
+  formaPagamento: formaPagamento.nullish().transform((valor) => valor ?? null),
+  comprovanteNome: z
+    .string()
+    .trim()
+    .max(200, 'nome de arquivo longo demais')
+    .nullish()
+    .transform((valor) => (valor ? valor : null)),
+  quitar: z.boolean(),
+})
+
 export const filtroCustos = z.object({
   eventoId: z.uuid().optional(),
   statusPagamento: statusPagamento.optional(),
@@ -92,6 +130,7 @@ export type EntradaCriarCusto = z.infer<typeof criarCusto>
 export type EntradaAtualizarCusto = z.infer<typeof atualizarCusto>
 export type EntradaReordenarCustos = z.infer<typeof reordenarCustos>
 export type EntradaMarcarPagamento = z.infer<typeof marcarPagamento>
+export type EntradaRegistrarPagamento = z.input<typeof registrarPagamento>
 export type FiltroCustos = z.infer<typeof filtroCustos>
 
 /**

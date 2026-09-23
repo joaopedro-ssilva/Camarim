@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { AceitarConvite } from '@/components/organizacao/aceitar-convite'
+import { CartaoDeEntrada, Destaque } from '@/components/layout/cartao-de-entrada'
 import { Botao } from '@/components/ui/botao'
 import { ROTULO_PAPEL, type Papel } from '@/lib/papeis'
 import * as servico from '@/modules/organizacao/service/organizacao.service'
@@ -26,20 +27,27 @@ export default async function PaginaDeConvite({ params }: Contexto) {
 
   if (!convite || convite.status !== 'pending' || convite.expirado) {
     return (
-      <div className="flex flex-col gap-3">
-        <h1 className="text-base font-semibold text-tinta">Convite indisponível</h1>
-        <p className="text-sm leading-relaxed text-tinta3">
-          {!convite
-            ? 'Este link não corresponde a nenhum convite.'
-            : convite.expirado
-              ? 'Este convite venceu.'
-              : 'Este convite já foi usado ou cancelado.'}{' '}
-          Peça um novo para quem administra a produtora.
-        </p>
-        <Botao variante="secundario" comoFilho className="mt-2">
+      <CartaoDeEntrada
+        titulo={
+          <>
+            Convite <Destaque>indisponível.</Destaque>
+          </>
+        }
+        apoio={
+          <>
+            {!convite
+              ? 'Este link não corresponde a nenhum convite.'
+              : convite.expirado
+                ? 'Este convite venceu.'
+                : 'Este convite já foi usado ou cancelado.'}{' '}
+            Peça um novo para quem administra a produtora.
+          </>
+        }
+      >
+        <Botao variante="secundario" comoFilho>
           <Link href="/entrar">Ir para a entrada</Link>
         </Botao>
-      </div>
+      </CartaoDeEntrada>
     )
   }
 

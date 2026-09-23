@@ -3,6 +3,7 @@
 import * as Tabs from '@radix-ui/react-tabs'
 import { useEffect, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/ui'
+import { Contador } from './basicos'
 
 /**
  * Abas.
@@ -41,8 +42,10 @@ import { cn } from '@/lib/ui'
 export interface DefinicaoAba {
   valor: string
   rotulo: string
-  /** Contagem ao lado do rótulo: "custos 12". Some quando zero. */
+  /** Contagem ao lado do rótulo: "Custos 12". Some quando zero. */
   contagem?: number
+  /** Tom do contador: lima para o que tem linha, âmbar para o que está em aberto. */
+  tomContagem?: 'neutro' | 'acento' | 'atencao'
   conteudo: ReactNode
 }
 
@@ -89,26 +92,22 @@ export function Abas({
   return (
     <Tabs.Root value={ativa} onValueChange={trocar} className={cn('flex flex-col', className)}>
       <div className="flex items-center justify-between gap-3 border-b border-linha">
-        <Tabs.List className="-mb-px flex overflow-x-auto" aria-label="Seções do evento">
+        <Tabs.List className="-mb-px flex gap-7 overflow-x-auto" aria-label="Seções do evento">
           {abas.map((aba) => (
             <Tabs.Trigger
               key={aba.valor}
               value={aba.valor}
               className={cn(
-                'relative shrink-0 border-b-2 border-transparent px-3.5 py-2.5 text-sm',
-                'font-medium text-tinta3',
+                'relative flex shrink-0 items-center gap-2 border-b-2 border-transparent pb-3 pt-1',
+                'text-base font-medium text-tinta3',
                 'transition-colors duration-[var(--dur-1)] ease-[var(--ease-padrao)]',
                 'hover:text-tinta2',
                 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foco',
-                'data-[state=active]:border-acento data-[state=active]:text-tinta',
+                'data-[state=active]:border-acento data-[state=active]:font-semibold data-[state=active]:text-tinta-forte',
               )}
             >
               {aba.rotulo}
-              {aba.contagem ? (
-                <span className={cn('num ml-2 rounded-full px-1.5 py-px text-2xs', 'bg-realce text-tinta3')}>
-                  {aba.contagem}
-                </span>
-              ) : null}
+              {aba.contagem ? <Contador valor={aba.contagem} tom={aba.tomContagem} /> : null}
             </Tabs.Trigger>
           ))}
         </Tabs.List>

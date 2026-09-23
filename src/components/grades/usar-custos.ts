@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAvisos } from '@/components/ui/avisos'
 import { atualizar, buscar, criar, mensagemDoErro, remover, substituir } from '@/lib/http'
 import { chaves } from '@/lib/query'
-import type { EntradaAtualizarCusto } from '@/modules/custos/schema'
+import type { EntradaAtualizarCusto, EntradaRegistrarPagamento } from '@/modules/custos/schema'
 import type { CustoVisivel } from '@/modules/custos/types'
 
 /**
@@ -52,6 +52,44 @@ export function useCustosDoEvento(eventoId: string, inicial: CustoVisivel[]) {
     onSuccess: (linhaSalva) => {
       // Substitui pelo que o servidor confirmou: ele pode ter completado campos
       // (a data de pagamento de hoje, no fuso da organização, por exemplo).
+      clienteDeQuery.setQueryData<CustoVisivel[]>(chave, (atual) =>
+        (atual ?? []).map((linha) => (linha.id === linhaSalva.id ? linhaSalva : linha)),
+      )
+    },
+  })
+
+  /**
+   * Registrar pagamento (valor, data, forma, comprovante). Otimista como o
+   * resto: a conta sai da fila de em aberto no mesmo quadro quando quita.
+   */
+  const registrarPagamento = useMutation({
+    mutationFn: ({ id, pagamento }: { id: string; pagamento: EntradaRegistrarPagamento }) =>
+      criar<CustoVisivel>(`/api/custos/${id}/pagamento`, pagamento),
+    onMutate: async ({ id, pagamento }) => {
+      await clienteDeQuery.cancelQueries({ queryKey: chave })
+      const anterior = clienteDeQuery.getQueryData<CustoVisivel[]>(chave)
+      clienteDeQuery.setQueryData<CustoVisivel[]>(chave, (atual) =>
+        (atual ?? []).map((linha) => {
+          if (linha.id !== id) return linha
+          const pago = (linha.valorPagoCentavos ?? 0) + pagamento.valorCentavos
+          return {
+            ...linha,
+            valorPagoCentavos: pago,
+            formaPagamento: pagamento.formaPagamento ?? null,
+            comprovanteNome: pagamento.comprovanteNome ?? linha.comprovanteNome,
+            ...(pagamento.quitar
+              ? { statusPagamento: 'pago' as const, dataPagamento: pagamento.dataPagamento }
+              : {}),
+          }
+        }),
+      )
+      return { anterior }
+    },
+    onError: (erro, _variaveis, contexto) => {
+      if (contexto?.anterior) clienteDeQuery.setQueryData(chave, contexto.anterior)
+      avisos.falhou('não consegui registrar o pagamento', mensagemDoErro(erro))
+    },
+    onSuccess: (linhaSalva) => {
       clienteDeQuery.setQueryData<CustoVisivel[]>(chave, (atual) =>
         (atual ?? []).map((linha) => (linha.id === linhaSalva.id ? linhaSalva : linha)),
       )
@@ -119,7 +157,7 @@ export function useCustosDoEvento(eventoId: string, inicial: CustoVisivel[]) {
     reordenarLocalmente(reordenados)
   }
 
-  return { custos, editar, adicionar, excluir, reordenarLocalmente, mover }
+  return { custos, editar, registrarPagamento, adicionar, excluir, reordenarLocalmente, mover }
 }
 
 /**
@@ -162,6 +200,16 @@ function aplicarLocalmente(linha: CustoVisivel, mudanca: EntradaAtualizarCusto):
       mudanca.statusPagamento === 'pago'
         ? (mudanca.dataPagamento ?? linha.dataPagamento ?? hojeAproximado())
         : null
+    // Mesma coerência do service: pagar quita o devido, desmarcar desfaz.
+    if (mudanca.statusPagamento === 'pago' && linha.statusPagamento !== 'pago') {
+      if (linha.tipoValor === 'fixo') {
+        nova.valorPagoCentavos = linha.valorRealizadoCentavos ?? linha.valorOrcadoCentavos
+      }
+    } else if (mudanca.statusPagamento === 'pendente' && linha.statusPagamento === 'pago') {
+      nova.valorPagoCentavos = null
+      nova.formaPagamento = null
+      nova.comprovanteNome = null
+    }
   } else if (mudanca.dataPagamento !== undefined && linha.statusPagamento === 'pago') {
     nova.dataPagamento = mudanca.dataPagamento
   }

@@ -1,21 +1,20 @@
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import { Valor } from '@/components/ui/basicos'
-import { IconeChevron, IconeMoeda, IconeCalendario, IconePublico } from '@/components/ui/icones'
+import { IconeCalendario, IconeChevron, IconePessoas, IconeRecibo } from '@/components/ui/icones'
 import { formatarHora } from '@/lib/dates'
+import { formatarBRL } from '@/lib/money'
 import { cn, plural } from '@/lib/ui'
 import type { EventoDetalhado } from '@/modules/eventos/types'
 import type { PontoDeEquilibrio } from '@/modules/relatorios/domain/calculos'
 
 /**
- * Os três indicadores de apoio.
+ * Os três cards de indicador (design system, seção 06): rótulo pequeno, número
+ * grande, contexto embaixo. Vidro, porque resumem — e cada um é ALVO DE
+ * NAVEGAÇÃO, que é o que dá à moldura com chevron o direito de existir.
  *
- * Aqui os cartões se justificam: cada um é um ALVO DE NAVEGAÇÃO, e a moldura
- * com chevron é o que promete isso. Cartão que não leva a lugar nenhum é
- * decoração; este leva, e por isso a borda ganhou o direito de existir.
- *
- * A hierarquia da tela é 1 dominante + 3 de apoio. Quatro peças de peso
- * idêntico — o que existia antes — obriga a ler as quatro para achar a que
- * importa.
+ * O quadrado do ícone carrega o tom do assunto: rosa para o que se deve,
+ * violeta para o que ainda vai acontecer, lima para a meta de público.
  */
 export function Indicadores({
   totalEmAberto,
@@ -24,6 +23,7 @@ export function Indicadores({
   proximo,
   diasAteProximo,
   equilibrio,
+  ticketDeReferenciaCentavos,
   timezone,
 }: {
   totalEmAberto: number
@@ -32,6 +32,7 @@ export function Indicadores({
   proximo: EventoDetalhado | null
   diasAteProximo: number | null
   equilibrio: PontoDeEquilibrio | null
+  ticketDeReferenciaCentavos: number | null
   timezone: string
 }) {
   const acimaDaCapacidade =
@@ -39,96 +40,84 @@ export function Indicadores({
     proximo?.capacidade != null &&
     equilibrio.pagantesNecessarios > proximo.capacidade
 
+  const destinoDoProximo = proximo ? `/eventos/${proximo.id}` : '/eventos'
+
   return (
-    <div className="grid gap-3 px-4 py-4 sm:px-6 md:grid-cols-3">
-      <Cartao
-        rotulo="A pagar em aberto"
-        Icone={IconeMoeda}
-        href={proximo ? `/eventos/${proximo.id}` : '/eventos'}
-      >
+    <div className="grid gap-5 md:grid-cols-3">
+      <Cartao rotulo="A pagar em aberto" icone={<IconeRecibo />} tom="rosa" href={destinoDoProximo}>
         {contasEmAberto === 0 ? (
           <>
-            <p className="text-xl text-tinta2">Nada em aberto</p>
-            <p className="mt-1 text-xs text-tinta3">todos os custos lançados estão pagos</p>
+            <Numero>Nada em aberto</Numero>
+            <Apoio>todos os custos lançados estão pagos</Apoio>
           </>
         ) : (
           <>
-            <Valor centavos={totalEmAberto} className="cifra text-xl" />
-            <p className="mt-1 text-xs text-tinta3">
+            <Numero>
+              <Valor centavos={totalEmAberto} />
+            </Numero>
+            <Apoio>
               {plural(contasEmAberto, 'conta', 'contas')}
               {contasVencidas > 0 ? (
-                <span className="text-critico">
-                  {', '}
-                  {contasVencidas === 1 ? '1 vencida' : `${contasVencidas} vencidas`}
-                </span>
+                <>
+                  ,{' '}
+                  <span className="font-semibold text-critico">
+                    {contasVencidas === 1 ? '1 vencida' : `${contasVencidas} vencidas`}
+                  </span>
+                </>
               ) : null}
-            </p>
+            </Apoio>
           </>
         )}
       </Cartao>
 
-      <Cartao
-        rotulo="Próxima festa"
-        Icone={IconeCalendario}
-        href={proximo ? `/eventos/${proximo.id}` : '/eventos'}
-      >
+      <Cartao rotulo="Próxima festa" icone={<IconeCalendario />} tom="violeta" href={destinoDoProximo}>
         {proximo ? (
           <>
-            <p className="text-xl text-tinta">
+            <Numero>
               {diasAteProximo === 0
                 ? 'É hoje'
                 : diasAteProximo === 1
                   ? 'Amanhã'
                   : `Em ${diasAteProximo} dias`}
-            </p>
-            <p className="mt-1 truncate text-xs text-tinta3">{proximo.nome}</p>
-            <p className="num mt-0.5 text-xs text-tinta3">
-              {formatarHora(proximo.dataInicio, timezone)}
-              <span aria-hidden className="mx-1 text-tinta3/60">
-                —
-              </span>
+            </Numero>
+            <Apoio>
+              {proximo.nome} · {formatarHora(proximo.dataInicio, timezone)} —{' '}
               {formatarHora(proximo.dataFim, timezone)}
-            </p>
+            </Apoio>
           </>
         ) : (
           <>
-            <p className="text-xl text-tinta2">Nada agendado</p>
-            <p className="mt-1 text-xs text-tinta3">duplique a última e ajuste a data</p>
+            <Numero>Nada agendado</Numero>
+            <Apoio>duplique a última festa e ajuste a data</Apoio>
           </>
         )}
       </Cartao>
 
-      <Cartao
-        rotulo="Para a próxima zerar"
-        Icone={IconePublico}
-        href={proximo ? `/eventos/${proximo.id}` : '/eventos'}
-      >
+      <Cartao rotulo="Para a próxima zerar" icone={<IconePessoas />} tom="lima" href={destinoDoProximo}>
         {equilibrio === null ? (
           <>
-            <p className="text-xl text-tinta2">—</p>
-            <p className="mt-1 text-xs text-tinta3">sem evento apurado para servir de base</p>
+            <Numero>—</Numero>
+            <Apoio>sem evento apurado para servir de base</Apoio>
           </>
         ) : equilibrio.viavel ? (
           <>
-            <p className={cn('cifra text-xl', acimaDaCapacidade ? 'valor-negativo' : 'text-tinta')}>
-              {equilibrio.pagantesNecessarios}
-              <span className="ml-1.5 text-sm font-normal text-tinta2">
-                {equilibrio.pagantesNecessarios === 1 ? 'pagante' : 'pagantes'}
-              </span>
-            </p>
-            <p className="mt-1 text-xs text-tinta3">
+            <Numero className={acimaDaCapacidade ? 'text-critico' : 'text-apurado'}>
+              {plural(equilibrio.pagantesNecessarios, 'pagante', 'pagantes')}
+            </Numero>
+            <Apoio>
               {proximo?.capacidade
-                ? `de ${proximo.capacidade} lugares`
+                ? `de ${proximo.capacidade.toLocaleString('pt-BR')} lugares`
                 : 'sem capacidade cadastrada'}
-              {acimaDaCapacidade ? (
-                <span className="text-critico"> — não cabe</span>
-              ) : null}
-            </p>
+              {ticketDeReferenciaCentavos
+                ? ` · ticket médio ${formatarBRL(ticketDeReferenciaCentavos)}`
+                : null}
+              {acimaDaCapacidade ? <span className="text-critico"> — não cabe</span> : null}
+            </Apoio>
           </>
         ) : (
           <>
-            <p className="valor-negativo text-xl">Não fecha</p>
-            <p className="mt-1 line-clamp-2 text-xs text-tinta3">{equilibrio.motivo}</p>
+            <Numero className="text-critico">Não fecha</Numero>
+            <Apoio>{equilibrio.motivo}</Apoio>
           </>
         )}
       </Cartao>
@@ -136,37 +125,59 @@ export function Indicadores({
   )
 }
 
+const TONS_DO_ICONE = {
+  rosa: 'border-[rgba(255,122,146,0.26)] bg-[rgba(255,122,146,0.12)] text-critico',
+  violeta: 'border-[rgba(169,139,255,0.26)] bg-[rgba(169,139,255,0.12)] text-violeta',
+  lima: 'border-[rgba(188,242,63,0.26)] bg-[rgba(188,242,63,0.12)] text-acento',
+} as const
+
 function Cartao({
   rotulo,
-  Icone,
+  icone,
+  tom,
   href,
   children,
 }: {
   rotulo: string
-  Icone: (props: { className?: string }) => React.ReactNode
+  icone: ReactNode
+  tom: keyof typeof TONS_DO_ICONE
   href: string
-  children: React.ReactNode
+  children: ReactNode
 }) {
   return (
     <Link
       href={href}
       className={cn(
-        'group flex gap-3 rounded-[var(--raio-grande)] border border-linha',
-        'items-center bg-elevado px-4 py-3.5 transition-colors',
-        'duration-[var(--dur-1)] ease-[var(--ease-padrao)] hover:border-linha-forte',
+        'vidro group flex flex-col gap-4 rounded-[20px] px-5.5 py-5',
+        'transition-[border-color] duration-[var(--dur-1)] hover:border-white/[0.16]',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco',
       )}
     >
-      <span className="grid size-8 shrink-0 place-items-center rounded-[var(--raio)] bg-realce text-tinta3 transition-colors duration-[var(--dur-1)] group-hover:text-tinta2">
-        <Icone className="size-4" />
+      <span className="flex items-center justify-between gap-3">
+        <span className="flex items-center gap-3">
+          <span
+            className={cn(
+              'grid size-9 shrink-0 place-items-center rounded-[11px] border [&>svg]:size-[18px]',
+              TONS_DO_ICONE[tom],
+            )}
+          >
+            {icone}
+          </span>
+          <span className="text-xs text-tinta3">{rotulo}</span>
+        </span>
+        <IconeChevron className="size-4 shrink-0 text-tinta3 transition-transform duration-[var(--dur-1)] group-hover:translate-x-0.5 group-hover:text-tinta2" />
       </span>
-
-      <span className="min-w-0 flex-1">
-        <span className="block text-xs text-tinta3">{rotulo}</span>
-        <span className="mt-1 block">{children}</span>
-      </span>
-
-      <IconeChevron className="size-4 shrink-0 text-tinta3 transition-transform duration-[var(--dur-1)] group-hover:translate-x-0.5 group-hover:text-tinta2" />
+      <span className="flex min-w-0 flex-col gap-1.5">{children}</span>
     </Link>
   )
+}
+
+function Numero({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <span className={cn('cifra truncate text-2xl text-tinta-forte', className)}>{children}</span>
+  )
+}
+
+function Apoio({ children }: { children: ReactNode }) {
+  return <span className="truncate text-xs text-tinta3">{children}</span>
 }

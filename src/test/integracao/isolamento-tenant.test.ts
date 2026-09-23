@@ -345,6 +345,23 @@ describe('leitura: a organização B nunca enxerga dado da A', () => {
       repoReceitas.contarIdsDoEvento(b.organizacaoId, tx, a.eventoId, [a.receitaId]),
     )
     expect(contagem).toBe(0)
+
+    // As somas por categoria e por canal (telas de Categorias e Canais) leem
+    // receita_evento JUNTO com evento: o join não pode abrir porta para o
+    // dinheiro da outra organização.
+    const setembro = {
+      inicio: new Date('2026-09-01T03:00:00Z'),
+      fim: new Date('2026-10-01T03:00:00Z'),
+    }
+    const porCategoria = await comOrg(b.organizacaoId, (tx) =>
+      repoReceitas.recebidoPorCategoria(b.organizacaoId, tx, setembro),
+    )
+    expect(porCategoria.map((item) => item.categoriaId)).not.toContain(a.categoriaReceitaId)
+
+    const porCanal = await comOrg(b.organizacaoId, (tx) =>
+      repoReceitas.recebidoPorCanal(b.organizacaoId, tx, setembro),
+    )
+    expect(porCanal.map((item) => item.canalId)).not.toContain(a.canalId)
   })
 
   it('custos recorrentes', async () => {
@@ -458,6 +475,23 @@ describe('escrita: a organização B não altera dado da A', () => {
       repoEventos.porId(a.organizacaoId, tx, a.eventoId),
     )
     expect(original).not.toBeNull()
+  })
+
+  /*
+   * `organization` é do Better Auth e não tem RLS: o where por id do
+   * repository é a defesa inteira de renomear.
+   */
+  it('não renomeia a organização alheia', async () => {
+    await comOrg(b.organizacaoId, (tx) =>
+      repoOrganizacao.renomear(b.organizacaoId, tx, `Org b renomeada ${Date.now()}`),
+    )
+    const [daA] = await semEscopo((banco) =>
+      banco
+        .select({ nome: esquema.organization.name })
+        .from(esquema.organization)
+        .where(sql`${esquema.organization.id} = ${a.organizacaoId}::uuid`),
+    )
+    expect(daA?.nome).toMatch(/^Org a /)
   })
 
   it('não exclui pessoa alheia', async () => {

@@ -44,6 +44,7 @@ const colunasEvento = {
   publicoPagante: evento.publicoPagante,
   publicoCortesia: evento.publicoCortesia,
   observacoes: evento.observacoes,
+  capaUrl: evento.capaUrl,
   arquivadoEm: evento.arquivadoEm,
 }
 
@@ -61,6 +62,7 @@ type LinhaEvento = {
   publicoPagante: number | null
   publicoCortesia: number | null
   observacoes: string | null
+  capaUrl: string | null
   arquivadoEm: Date | null
 }
 
@@ -79,6 +81,7 @@ function paraEventoBase(linha: LinhaEvento): EventoBase {
     publicoPagante: linha.publicoPagante,
     publicoCortesia: linha.publicoCortesia,
     observacoes: linha.observacoes,
+    capaUrl: linha.capaUrl,
     arquivado: linha.arquivadoEm !== null,
   }
 }
@@ -181,6 +184,7 @@ export interface LinhasDoEvento {
     percentual: string
     valorRealizadoCentavos: number | null
     statusPagamento: 'pendente' | 'pago'
+    valorPagoCentavos: number | null
   }>
   receitas: Array<{
     eventoId: string
@@ -206,6 +210,7 @@ export async function linhasDosEventos(
         percentual: custoEvento.percentual,
         valorRealizadoCentavos: custoEvento.valorRealizadoCentavos,
         statusPagamento: custoEvento.statusPagamento,
+        valorPagoCentavos: custoEvento.valorPagoCentavos,
       })
       .from(custoEvento)
       .where(

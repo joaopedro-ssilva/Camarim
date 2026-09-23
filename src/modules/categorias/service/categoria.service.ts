@@ -40,6 +40,7 @@ export async function criar(entradaBruta: EntradaCriarCategoria): Promise<Catego
       natureza: entrada.natureza,
       cor: entrada.cor ?? null,
       ehBilheteria: entrada.ehBilheteria,
+      uso: entrada.uso,
       ordem,
       criadoPor: contexto.usuarioId,
     })
@@ -61,6 +62,7 @@ export async function atualizar(
       nome: entrada.nome,
       ...(entrada.cor !== undefined && { cor: entrada.cor ?? null }),
       ...(entrada.ehBilheteria !== undefined && { ehBilheteria: entrada.ehBilheteria }),
+      ...(entrada.uso !== undefined && { uso: entrada.uso }),
       ativo: entrada.ativo,
       atualizadoPor: contexto.usuarioId,
     })

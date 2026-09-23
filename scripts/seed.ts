@@ -151,6 +151,21 @@ const CATEGORIAS_RECEITA: ReadonlyArray<{ nome: string; bilheteria: boolean }> =
 const CANAIS = ['Instagram', 'Stories', 'TikTok', 'WhatsApp']
 
 /**
+ * Canais de VENDA (design system, tela Canais): de onde vem o pagante, e
+ * quanto cada um cobra. A bilheteria realizada entra pelo ingresso online e a
+ * venda externa pela lista de promoter — é o que dá à tela de canais o que
+ * mostrar.
+ */
+const CANAIS_DE_VENDA: ReadonlyArray<{ nome: string; taxa: string }> = [
+  { nome: 'Ingresso online', taxa: '8.00' },
+  { nome: 'Bilheteria na porta', taxa: '0.00' },
+  { nome: 'Lista de promoter', taxa: '10.00' },
+]
+
+/** Categorias de custo que também servem ao custo fixo mensal. */
+const USADAS_NO_FIXO = new Set(['Locação', 'Taxas', 'Marketing'])
+
+/**
  * Os locais onde as festas acontecem.
  *
  * Com endereço porque é o que o produtor manda para DJ, fornecedor e público —
@@ -629,6 +644,7 @@ async function principal(): Promise<void> {
           organizacaoId,
           nome,
           natureza: 'custo',
+          uso: USADAS_NO_FIXO.has(nome) ? 'ambos' : 'evento',
           ordem: indice,
           criadoPor: usuarioId,
           atualizadoPor: usuarioId,
@@ -652,11 +668,28 @@ async function principal(): Promise<void> {
       if (linha) categorias.set(`receita:${dados.nome}`, linha.id)
     }
 
+    const canaisDeVenda = new Map<string, string>()
+    for (const [indice, dados] of CANAIS_DE_VENDA.entries()) {
+      const [linha] = await tx
+        .insert(esquema.canalPost)
+        .values({
+          organizacaoId,
+          nome: dados.nome,
+          tipo: 'venda',
+          percentualTaxa: dados.taxa,
+          ordem: indice,
+          criadoPor: usuarioId,
+          atualizadoPor: usuarioId,
+        })
+        .returning({ id: esquema.canalPost.id })
+      if (linha) canaisDeVenda.set(dados.nome, linha.id)
+    }
     for (const [indice, nome] of CANAIS.entries()) {
       await tx.insert(esquema.canalPost).values({
         organizacaoId,
         nome,
-        ordem: indice,
+        tipo: 'divulgacao',
+        ordem: CANAIS_DE_VENDA.length + indice,
         criadoPor: usuarioId,
         atualizadoPor: usuarioId,
       })
@@ -699,7 +732,7 @@ async function principal(): Promise<void> {
     }
 
     console.log(
-      `→ ${categorias.size} categorias, ${CANAIS.length} canais, ${locais.size} locais e ${pessoas.size} pessoas`,
+      `→ ${categorias.size} categorias, ${CANAIS.length + CANAIS_DE_VENDA.length} canais, ${locais.size} locais e ${pessoas.size} pessoas`,
     )
 
     // ---- eventos -----------------------------------------------------------
@@ -793,6 +826,10 @@ async function principal(): Promise<void> {
             statusPagamento: pago ? 'pago' : 'pendente',
             dataVencimento: somarDias(dia, 3),
             dataPagamento: pago ? somarDias(dia, 2) : null,
+            // Conta paga guarda o que saiu do caixa e como. Percentual fica sem
+            // valor pago: o devido dele sai da receita, calculada na tela.
+            valorPagoCentavos: pago && !ehPercentual ? (realizado ?? orcado) : null,
+            formaPagamento: pago ? (indice % 2 === 0 ? 'pix' : 'transferencia') : null,
             ordem: indice,
             criadoPor: usuarioId,
             atualizadoPor: usuarioId,
@@ -821,6 +858,7 @@ async function principal(): Promise<void> {
               descricao: venda.descricao,
               comprador: venda.comprador,
               observacoes: venda.observacoes,
+              canalId: canaisDeVenda.get('Lista de promoter') ?? null,
               // Venda externa já entrou: previsto e recebido são o mesmo número.
               valorPrevistoCentavos: valor,
               valorRealizadoCentavos: valor,
@@ -852,6 +890,8 @@ async function principal(): Promise<void> {
             eventoId: criado.id,
             categoriaId: categoriaId(`receita:${modelo.categoria}`),
             descricao: modelo.descricao,
+            // Bilheteria entra pelo ingresso online; o resto não tem canal.
+            canalId: modelo.bilheteria ? (canaisDeVenda.get('Ingresso online') ?? null) : null,
             valorPrevistoCentavos: previsto,
             valorRealizadoCentavos: realizado,
             ordem: indice,

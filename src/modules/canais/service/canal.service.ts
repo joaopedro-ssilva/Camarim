@@ -1,5 +1,6 @@
 import { comOrg } from '@/db/escopo'
 import { conflito, naoEncontrado, regraDeNegocio } from '@/lib/erros'
+import { bpsDePercentual } from '@/lib/money'
 import { contextoComPermissao, getContextoOrg } from '@/lib/tenant'
 import * as repositorio from '../repository/canal.repo'
 import {
@@ -29,6 +30,9 @@ export async function criar(entradaBruta: EntradaCriarCanal): Promise<CanalVisiv
     const ordem = await repositorio.proximaOrdem(contexto.organizacaoId, tx)
     const id = await repositorio.inserir(contexto.organizacaoId, tx, {
       nome: entrada.nome,
+      tipo: entrada.tipo,
+      // Canal de divulgação não vende, então não cobra taxa.
+      taxaBps: entrada.tipo === 'venda' ? bpsDePercentual(entrada.taxa) : 0,
       instagram: entrada.instagram,
       telefone: entrada.telefone,
       ordem,
@@ -50,6 +54,13 @@ export async function atualizar(
   return comOrg(contexto.organizacaoId, async (tx) => {
     const alterou = await repositorio.atualizar(contexto.organizacaoId, tx, id, {
       nome: entrada.nome,
+      tipo: entrada.tipo,
+      taxaBps:
+        entrada.tipo === 'divulgacao'
+          ? 0
+          : entrada.taxa !== undefined
+            ? bpsDePercentual(entrada.taxa)
+            : undefined,
       instagram: entrada.instagram,
       telefone: entrada.telefone,
       ativo: entrada.ativo,
@@ -62,7 +73,7 @@ export async function atualizar(
   })
 }
 
-/** Canal com post planejado vira inativo em vez de sumir do histórico. */
+/** Canal com post ou receita vira inativo em vez de sumir do histórico. */
 export async function excluir(id: string): Promise<{ excluido: boolean; desativado: boolean }> {
   const contexto = await contextoComPermissao('gerenciar_cadastros')
 

@@ -2,11 +2,10 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Etiqueta } from '@/components/ui/basicos'
+import { Contador, Etiqueta } from '@/components/ui/basicos'
 import { Botao } from '@/components/ui/botao'
-import { Campo, Entrada } from '@/components/ui/campo'
-import { Modal } from '@/components/ui/modal'
-import { Selecao } from '@/components/ui/selecao'
+import { IconeEnvelope, IconeMais } from '@/components/ui/icones'
+import { IconeReticencias, Menu } from '@/components/ui/menu'
 import { useAvisos } from '@/components/ui/avisos'
 import { authClient, mensagemDeAuth } from '@/lib/auth-client'
 import { formatarDataCurta } from '@/lib/dates'
@@ -15,10 +14,10 @@ import { DESCRICAO_PAPEL, ROTULO_PAPEL, type Papel } from '@/lib/papeis'
 import { chaves } from '@/lib/query'
 import type { EquipeVisivel, MembroVisivel } from '@/modules/organizacao/types'
 import { reidratarEquipe, type EquipeSerializada } from '@/modules/organizacao/wire'
-import { cn } from '@/lib/ui'
+import { cn, iniciais } from '@/lib/ui'
 
 /**
- * Equipe da organização (fase 10).
+ * Membros da organização (design system, Configurações).
  *
  * Convidar passa pelo `authClient.organization.inviteMember`, do plugin de
  * organização: ele gera o token, grava o convite e dispara o e-mail pela
@@ -40,7 +39,9 @@ export function Equipe({
 }) {
   const clienteDeQuery = useQueryClient()
   const avisos = useAvisos()
-  const [formularioAberto, setFormularioAberto] = useState(false)
+  const [email, setEmail] = useState('')
+  const [papel, setPapel] = useState<Papel>('member')
+  const [erro, setErro] = useState<string | undefined>()
 
   // Só o dono convida e remove (regra de papéis). O resto vê a lista.
   const podeGerenciar = papelDoUsuario === 'owner'
@@ -53,128 +54,9 @@ export function Equipe({
     initialData: inicial,
   })
 
-  const cancelar = useMutation({
-    mutationFn: async (conviteId: string) => {
-      const { error } = await authClient.organization.cancelInvitation({ invitationId: conviteId })
-      if (error) throw new Error(mensagemDeAuth(error.code, 'não consegui cancelar o convite'))
-    },
-    onSuccess: () => clienteDeQuery.invalidateQueries({ queryKey: chaves.membros() }),
-    onError: (erro) => avisos.falhou('Não consegui cancelar', erro.message),
-  })
-
-  const remover = useMutation({
-    mutationFn: async (membro: MembroVisivel) => {
-      const { error } = await authClient.organization.removeMember({
-        memberIdOrEmail: membro.id,
-      })
-      if (error) throw new Error(mensagemDeAuth(error.code, 'não consegui remover o membro'))
-    },
-    onSuccess: () => clienteDeQuery.invalidateQueries({ queryKey: chaves.membros() }),
-    onError: (erro) => avisos.falhou('Não consegui remover', erro.message),
-  })
-
-  return (
-    <>
-      <ul className="divide-y divide-[var(--linha)]">
-        {equipe.membros.map((membro) => (
-          <li key={membro.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-            <div className="min-w-0 flex-1">
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="truncate text-sm text-tinta">{membro.nome}</span>
-                <Etiqueta tom={membro.papel === 'owner' ? 'acento' : 'neutro'}>
-                  {ROTULO_PAPEL[membro.papel as Papel] ?? membro.papel}
-                </Etiqueta>
-                {membro.email === emailDoUsuario ? (
-                  <span className="text-2xs text-tinta3">você</span>
-                ) : null}
-              </span>
-              <span className="mt-0.5 block truncate text-xs text-tinta3">
-                {membro.email}
-                <span aria-hidden className="mx-1.5 text-tinta3/50">
-                  ·
-                </span>
-                Desde {formatarDataCurta(membro.desde)}
-              </span>
-            </div>
-
-            {podeGerenciar && membro.papel !== 'owner' ? (
-              <Botao
-                variante="fantasma"
-                tamanho="sm"
-                onClick={() => remover.mutate(membro)}
-                aria-label={`Remover ${membro.nome} da organização`}
-              >
-                Remover
-              </Botao>
-            ) : null}
-          </li>
-        ))}
-
-        {equipe.convites.map((convite) => (
-          <li
-            key={convite.id}
-            className={cn('flex flex-wrap items-center gap-3 px-4 py-3', 'bg-afundado/40')}
-          >
-            <div className="min-w-0 flex-1">
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="truncate text-sm text-tinta2">{convite.email}</span>
-                <Etiqueta tom="atencao">Convite pendente</Etiqueta>
-              </span>
-              <span className="mt-0.5 block text-xs text-tinta3">
-                {ROTULO_PAPEL[(convite.papel ?? 'member') as Papel]}
-                <span aria-hidden className="mx-1.5 text-tinta3/50">
-                  ·
-                </span>
-                Expira em {formatarDataCurta(convite.expiraEm)}
-              </span>
-            </div>
-
-            {podeGerenciar ? (
-              <Botao
-                variante="fantasma"
-                tamanho="sm"
-                onClick={() => cancelar.mutate(convite.id)}
-                aria-label={`Cancelar o convite de ${convite.email}`}
-              >
-                Cancelar
-              </Botao>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-
-      {podeGerenciar ? (
-        <div className="border-t border-linha px-4 py-3">
-          <Botao variante="secundario" onClick={() => setFormularioAberto(true)}>
-            Convidar membro
-          </Botao>
-        </div>
-      ) : null}
-
-      {formularioAberto ? (
-        <FormularioDeConvite
-          aberto
-          aoFechar={() => setFormularioAberto(false)}
-          aoConvidar={() => clienteDeQuery.invalidateQueries({ queryKey: chaves.membros() })}
-        />
-      ) : null}
-    </>
-  )
-}
-
-function FormularioDeConvite({
-  aberto,
-  aoFechar,
-  aoConvidar,
-}: {
-  aberto: boolean
-  aoFechar: () => void
-  aoConvidar: () => void
-}) {
-  const avisos = useAvisos()
-  const [email, setEmail] = useState('')
-  const [papel, setPapel] = useState<Papel>('member')
-  const [erro, setErro] = useState<string | undefined>()
+  function invalidar() {
+    clienteDeQuery.invalidateQueries({ queryKey: chaves.membros() })
+  }
 
   const convidar = useMutation({
     mutationFn: async () => {
@@ -186,80 +68,195 @@ function FormularioDeConvite({
     },
     onSuccess: () => {
       // Aviso de sucesso é exceção aqui: convite é a única ação do sistema
-      // cujo efeito acontece FORA da tela — não há linha aparecendo para
-      // confirmar que deu certo.
+      // cujo efeito acontece FORA da tela.
       avisos.avisar({
         tipo: 'neutro',
         titulo: 'Convite enviado',
         detalhe: `${email.trim()} recebeu o link de acesso.`,
       })
-      aoConvidar()
-      aoFechar()
+      setEmail('')
+      invalidar()
     },
     onError: (falha) => setErro(falha.message),
   })
 
+  const cancelar = useMutation({
+    mutationFn: async (conviteId: string) => {
+      const { error } = await authClient.organization.cancelInvitation({ invitationId: conviteId })
+      if (error) throw new Error(mensagemDeAuth(error.code, 'não consegui cancelar o convite'))
+    },
+    onSuccess: invalidar,
+    onError: (falha) => avisos.falhou('Não consegui cancelar', falha.message),
+  })
+
+  const remover = useMutation({
+    mutationFn: async (membro: MembroVisivel) => {
+      const { error } = await authClient.organization.removeMember({ memberIdOrEmail: membro.id })
+      if (error) throw new Error(mensagemDeAuth(error.code, 'não consegui remover o membro'))
+    },
+    onSuccess: invalidar,
+    onError: (falha) => avisos.falhou('Não consegui remover', falha.message),
+  })
+
   return (
-    <Modal
-      aberto={aberto}
-      aoFechar={aoFechar}
-      titulo="Convidar membro"
-      descricao="A pessoa recebe um link por e-mail e escolhe a própria senha."
-      largura="estreito"
-      rodape={
-        <>
-          <Botao variante="fantasma" onClick={aoFechar}>
-            Cancelar
-          </Botao>
-          <Botao
-            variante="primario"
-            carregando={convidar.isPending}
-            onClick={() => convidar.mutate()}
+    <section id="membros" className="solido scroll-mt-6 overflow-hidden rounded-[var(--raio-grande)]">
+      <header className="px-6 pb-4 pt-5">
+        <div className="flex items-center gap-2.5">
+          <h2 className="text-lg font-semibold text-tinta-forte">Membros</h2>
+          <Contador valor={equipe.membros.length} />
+        </div>
+        <p className="mt-0.5 text-xs text-tinta3">Quem entra na produtora com você.</p>
+      </header>
+
+      <ul className="border-t border-linha">
+        {equipe.membros.map((membro) => {
+          const ehVoce = membro.email === emailDoUsuario
+          return (
+            <li key={membro.id} className="flex items-center gap-3 border-b border-linha-sutil px-6 py-4">
+              <span
+                aria-hidden
+                className="grid size-11 shrink-0 place-items-center rounded-full border border-linha-forte bg-realce text-xs font-semibold text-tinta ring-2 ring-white/[0.04] ring-offset-2 ring-offset-[var(--fundo-elevado)]"
+              >
+                {iniciais(membro.nome)}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline gap-2">
+                  <span className="truncate text-base font-semibold text-tinta-forte">{membro.nome}</span>
+                  {ehVoce ? <span className="text-xs text-tinta3">você</span> : null}
+                </span>
+                <span className="block truncate text-xs text-tinta3">
+                  {membro.email} · desde {formatarDataCurta(membro.desde)}
+                </span>
+              </span>
+              <Etiqueta tom={membro.papel === 'owner' ? 'acento' : 'neutro'} comPonto>
+                {ROTULO_PAPEL[membro.papel as Papel] ?? membro.papel}
+              </Etiqueta>
+              {podeGerenciar && membro.papel !== 'owner' ? (
+                <Menu
+                  titulo={membro.nome}
+                  gatilho={
+                    <Botao variante="fantasma" tamanho="icone-sm" aria-label={`Ações de ${membro.nome}`}>
+                      <IconeReticencias />
+                    </Botao>
+                  }
+                  itens={[
+                    { rotulo: 'Remover da organização', aoEscolher: () => remover.mutate(membro), perigo: true },
+                  ]}
+                />
+              ) : (
+                <span className="w-8" aria-hidden />
+              )}
+            </li>
+          )
+        })}
+
+        {equipe.convites.map((convite) => (
+          <li
+            key={convite.id}
+            className="flex items-center gap-3 border-b border-linha-sutil bg-white/[0.015] px-6 py-4"
           >
-            Enviar convite
-          </Botao>
-        </>
-      }
-    >
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(evento) => {
-          evento.preventDefault()
-          convidar.mutate()
-        }}
-      >
-        <Campo rotulo="E-mail" obrigatorio erro={erro}>
-          {(props) => (
-            <Entrada
-              {...props}
-              autoFocus
-              type="email"
-              value={email}
-              onChange={(evento) => {
-                setEmail(evento.target.value)
-                setErro(undefined)
-              }}
-              placeholder="socio@produtora.com"
-            />
-          )}
-        </Campo>
+            <span className="grid size-11 shrink-0 place-items-center rounded-full border border-dashed border-linha-forte text-tinta3 [&>svg]:size-[18px]">
+              <IconeEnvelope />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium text-tinta2">{convite.email}</span>
+              <span className="block text-xs text-tinta3">
+                {ROTULO_PAPEL[(convite.papel ?? 'member') as Papel]} · expira em{' '}
+                {formatarDataCurta(convite.expiraEm)}
+              </span>
+            </span>
+            <Etiqueta tom="atencao" comPonto>
+              Convite pendente
+            </Etiqueta>
+            {podeGerenciar ? (
+              <Menu
+                titulo={convite.email}
+                gatilho={
+                  <Botao variante="fantasma" tamanho="icone-sm" aria-label={`Ações do convite de ${convite.email}`}>
+                    <IconeReticencias />
+                  </Botao>
+                }
+                itens={[
+                  { rotulo: 'Cancelar convite', aoEscolher: () => cancelar.mutate(convite.id), perigo: true },
+                ]}
+              />
+            ) : (
+              <span className="w-8" aria-hidden />
+            )}
+          </li>
+        ))}
+      </ul>
 
-        <Campo rotulo="Papel" ajuda={DESCRICAO_PAPEL[papel]}>
-          {(props) => (
-            <Selecao
-              {...props}
-              valor={papel}
-              aoMudar={(valor) => setPapel(valor as Papel)}
-              opcoes={[
-                { valor: 'admin', rotulo: ROTULO_PAPEL.admin },
-                { valor: 'member', rotulo: ROTULO_PAPEL.member },
-              ]}
-            />
+      {podeGerenciar ? (
+        <form
+          className="flex flex-col gap-2.5 px-6 py-5"
+          onSubmit={(evento) => {
+            evento.preventDefault()
+            if (!email.trim()) {
+              setErro('escreva o e-mail de quem você quer convidar')
+              return
+            }
+            convidar.mutate()
+          }}
+        >
+          <label htmlFor="convite-email" className="rotulo">
+            Convidar por e-mail
+          </label>
+          <div className="flex flex-wrap gap-2.5">
+            <span
+              className={cn(
+                'flex h-11.5 min-w-0 flex-1 basis-56 items-center gap-2.5 rounded-[var(--raio)] border border-linha-forte bg-afundado px-3.5',
+                'focus-within:border-[rgba(188,242,63,0.5)] focus-within:shadow-[0_0_0_3px_rgba(188,242,63,0.14)]',
+                erro && 'border-[rgba(255,77,109,0.55)]',
+              )}
+            >
+              <IconeEnvelope className="size-4 shrink-0 text-tinta3" />
+              <input
+                id="convite-email"
+                type="email"
+                value={email}
+                onChange={(evento) => {
+                  setEmail(evento.target.value)
+                  setErro(undefined)
+                }}
+                placeholder="nome@produtora.com.br"
+                aria-invalid={Boolean(erro)}
+                className="min-w-0 flex-1 bg-transparent text-sm text-tinta outline-none placeholder:text-tinta3"
+              />
+            </span>
+            <Botao type="submit" variante="secundario" carregando={convidar.isPending}>
+              <IconeMais className="size-4" />
+              Convidar
+            </Botao>
+          </div>
+          {erro ? (
+            <p role="alert" className="text-xs text-critico">
+              {erro}
+            </p>
+          ) : (
+            <p className="flex flex-wrap items-center gap-2 text-xs text-tinta3">
+              Entra como
+              <select
+                value={papel}
+                onChange={(evento) => setPapel(evento.target.value as Papel)}
+                aria-label="Papel do convidado"
+                className="rounded-[8px] border border-linha-forte bg-afundado px-2 py-1 text-xs font-semibold text-tinta [&>option]:bg-realce"
+              >
+                <option value="member">{ROTULO_PAPEL.member}</option>
+                <option value="admin">{ROTULO_PAPEL.admin}</option>
+              </select>
+              <span>· {DESCRICAO_PAPEL[papel]}</span>
+            </p>
           )}
-        </Campo>
+        </form>
+      ) : null}
 
-        <button type="submit" hidden aria-hidden tabIndex={-1} />
-      </form>
-    </Modal>
+      <footer className="flex flex-wrap items-center gap-3 border-t border-linha px-6 py-4">
+        <Etiqueta tom={papelDoUsuario === 'owner' ? 'acento' : 'neutro'} comPonto>
+          {ROTULO_PAPEL[papelDoUsuario]}
+        </Etiqueta>
+        <span className="text-xs text-tinta2">{DESCRICAO_PAPEL[papelDoUsuario]}.</span>
+      </footer>
+    </section>
   )
 }

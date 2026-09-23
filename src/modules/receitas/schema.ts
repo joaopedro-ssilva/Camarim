@@ -36,6 +36,7 @@ export const criarReceita = z.object({
   descricao: z.string().trim().min(1, 'descreva a receita').max(160, 'no máximo 160 caracteres'),
   comprador: textoCurto,
   observacoes: textoLongo,
+  canalId: z.uuid().nullish().transform((valor) => valor ?? null),
   valorPrevistoCentavos: centavos.default(0),
   valorRealizadoCentavos: centavos.nullish().optional(),
 })
@@ -45,6 +46,7 @@ export const atualizarReceita = z.object({
   descricao: z.string().trim().min(1, 'descreva a receita').max(160).optional(),
   comprador: textoCurto.optional(),
   observacoes: textoLongo.optional(),
+  canalId: z.uuid().nullable().optional(),
   valorPrevistoCentavos: centavos.optional(),
   /** null limpa o realizado, devolvendo a linha ao estado "não preenchido". */
   valorRealizadoCentavos: centavos.nullish().optional(),

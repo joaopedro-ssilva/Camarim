@@ -2,31 +2,36 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { BarraDeFiltros, CabecalhoDePagina } from '@/components/layout/cabecalho'
+import { CabecalhoDePagina, Rota } from '@/components/layout/cabecalho'
 import { Etiqueta, Valor, Vazio } from '@/components/ui/basicos'
 import { Botao } from '@/components/ui/botao'
-import { Entrada } from '@/components/ui/campo'
+import { IconeMais, IconePessoas } from '@/components/ui/icones'
 import { IconeReticencias, Menu } from '@/components/ui/menu'
 import { ModalDeConfirmacao } from '@/components/ui/modal'
-import { FiltroSimples } from '@/components/ui/selecao'
+import { BarraDeVidro, CampoDeBusca, ControleSegmentado } from '@/components/ui/segmentado'
 import { useAvisos } from '@/components/ui/avisos'
 import { buscar, mensagemDoErro, remover } from '@/lib/http'
 import { chaves } from '@/lib/query'
-import { cn, plural } from '@/lib/ui'
-import {
-  combinaComBusca,
-  formatarTelefone,
-  urlDoInstagram,
-} from '@/modules/pessoas/domain/pessoa'
+import { cn, iniciais, plural } from '@/lib/ui'
+import { combinaComBusca, formatarTelefone, urlDoInstagram } from '@/modules/pessoas/domain/pessoa'
 import { COR_DO_TIPO, ROTULO_TIPO, type TipoPessoa } from '@/modules/pessoas/schema'
 import { CLASSES_DA_COR } from '@/lib/cores'
 import type { PessoaVisivel, ResultadoExclusao } from '@/modules/pessoas/types'
 import { FormularioDePessoa } from './formulario-de-pessoa'
 
+/** Os filtros da barra de vidro. "Outro" fica fora: é resto, não se procura por ele. */
+const FILTROS_DE_TIPO: ReadonlyArray<{ valor: TipoPessoa | 'todos'; rotulo: string }> = [
+  { valor: 'todos', rotulo: 'Todos' },
+  { valor: 'dj', rotulo: ROTULO_TIPO.dj },
+  { valor: 'promoter', rotulo: ROTULO_TIPO.promoter },
+  { valor: 'equipe', rotulo: ROTULO_TIPO.equipe },
+  { valor: 'fornecedor', rotulo: ROTULO_TIPO.fornecedor },
+]
+
 /**
- * Cadastro de pessoas: DJ, equipe, promoter e fornecedor na MESMA tabela, com
- * `tipos` (seção 12). A busca é local, sobre a lista já carregada — filtrar
- * não vai ao servidor.
+ * Cadastro de pessoas (design system, tela Pessoas): DJ, equipe, promoter e
+ * fornecedor na MESMA tabela, com `tipos`. Busca e filtro por tipo são locais,
+ * sobre a lista já carregada — filtrar não vai ao servidor.
  */
 export function ListaDePessoas({
   inicial,
@@ -63,16 +68,16 @@ export function ListaDePessoas({
       if (resultado.acao === 'anonimizada') {
         avisos.avisar({
           tipo: 'neutro',
-          titulo: 'dados pessoais removidos',
-          detalhe: `a pessoa aparecia em ${plural(
+          titulo: 'Dados pessoais removidos',
+          detalhe: `A pessoa aparecia em ${plural(
             resultado.vinculos,
             'linha de custo',
             'linhas de custo',
-          )}. o registro contábil ficou, sem nome, telefone, e-mail, Instagram nem Pix.`,
+          )}. O registro contábil ficou, sem nome, telefone, e-mail, Instagram nem Pix.`,
         })
       }
     },
-    onError: (erro) => avisos.falhou('não consegui excluir', mensagemDoErro(erro)),
+    onError: (erro) => avisos.falhou('Não consegui excluir', mensagemDoErro(erro)),
   })
 
   const visiveis = useMemo(() => {
@@ -83,140 +88,173 @@ export function ListaDePessoas({
   }, [pessoas, busca, tipo])
 
   return (
-    <>
+    <Rota className="sm:pt-6">
       <CabecalhoDePagina
         titulo="Pessoas"
         apoio={`${plural(visiveis.length, 'pessoa', 'pessoas')} · reusadas em todo evento`}
         acoes={
           podeEditar ? (
             <Botao variante="primario" onClick={() => setCriando(true)}>
+              <IconeMais className="size-4" />
               Adicionar pessoa
             </Botao>
           ) : null
         }
       />
 
-      <BarraDeFiltros>
-        <Entrada
-          type="search"
+      <BarraDeVidro className="flex-wrap">
+        <CampoDeBusca
+          valor={busca}
+          aoMudar={setBusca}
           placeholder="Buscar por nome, @ ou telefone"
-          aria-label="Buscar pessoa"
-          value={busca}
-          onChange={(evento) => setBusca(evento.target.value)}
-          className="h-8 w-full max-w-64 text-sm"
+          rotulo="Buscar pessoa"
+          className="basis-60"
         />
-        <FiltroSimples
-          rotulo="Tipo"
+        <ControleSegmentado
+          rotulo="Tipo de pessoa"
           valor={tipo}
-          aoMudar={(valor) => setTipo(valor as TipoPessoa | 'todos')}
-          opcoes={[
-            { valor: 'todos', rotulo: 'Todos os tipos' },
-            ...Object.entries(ROTULO_TIPO).map(([valor, rotulo]) => ({ valor, rotulo })),
-          ]}
+          aoMudar={setTipo}
+          opcoes={FILTROS_DE_TIPO}
+          className="max-w-full min-w-0 overflow-x-auto"
         />
-      </BarraDeFiltros>
+      </BarraDeVidro>
 
-      {visiveis.length === 0 ? (
-        <Vazio
-          titulo={pessoas.length === 0 ? 'nenhuma pessoa cadastrada' : 'nada com esse filtro'}
-          descricao={
-            pessoas.length === 0
-              ? 'cadastre os DJs e a equipe uma vez. depois é só escolher na grade de custos, com o cachê já preenchido.'
-              : 'mude a busca ou o tipo.'
-          }
-          acao={
-            pessoas.length === 0 && podeEditar ? (
-              <Botao variante="primario" onClick={() => setCriando(true)}>
-                Adicionar pessoa
-              </Botao>
-            ) : null
-          }
-        />
-      ) : (
-        <ul className="divide-y divide-[var(--linha)]">
-          {visiveis.map((pessoa) => (
-            <li
-              key={pessoa.id}
-              className="flex items-start gap-3 px-3 py-2.5 hover:bg-realce/50 sm:px-4"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="font-medium text-tinta">{pessoa.nome}</span>
-                  {/*
-                    Um chip por tipo, na cor de identidade do tipo.
-
-                    Antes era `rotularTipos()`, que juntava tudo num texto cinza
-                    ("DJ · Fornecedor"). Cinza sobre quase-preto não dá contraste
-                    nenhum, e a tela ficava uma coluna de nomes sem hierarquia —
-                    foi a reclamação. Chip separado também deixa o olho varrer a
-                    coluna procurando "quem é DJ" sem ler palavra por palavra.
-
-                    `rotularTipos` continua existindo e testado: é o formato
-                    certo para texto corrido (CSV, e-mail, título).
-                  */}
-                  {pessoa.tipos.map((tipo) => (
-                    <Etiqueta
-                      key={tipo}
-                      className={cn(
-                        'border-transparent',
-                        CLASSES_DA_COR[COR_DO_TIPO[tipo]].faixa,
-                        CLASSES_DA_COR[COR_DO_TIPO[tipo]].texto,
+      <section className="solido overflow-hidden rounded-[var(--raio-grande)]">
+        {visiveis.length === 0 ? (
+          <Vazio
+            icone={<IconePessoas />}
+            titulo={pessoas.length === 0 ? 'Nenhuma pessoa cadastrada' : 'Nada com esse filtro'}
+            descricao={
+              pessoas.length === 0
+                ? 'Cadastre os DJs e a equipe uma vez. Depois é só escolher na grade de custos, com o cachê já preenchido.'
+                : 'Mude a busca ou o tipo.'
+            }
+            acao={
+              pessoas.length === 0 && podeEditar ? (
+                <Botao variante="secundario" onClick={() => setCriando(true)}>
+                  Adicionar pessoa
+                </Botao>
+              ) : null
+            }
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="tabela-leitura w-full [&_thead_th]:!border-t-0">
+              <thead>
+                <tr>
+                  <th className="!pl-6">Pessoa</th>
+                  <th className="w-40">Tipo</th>
+                  <th className="hidden w-80 md:table-cell">Contato</th>
+                  <th className="w-40 text-right">Valor padrão</th>
+                  <th className="w-14 !pr-4" />
+                </tr>
+              </thead>
+              <tbody>
+                {visiveis.map((pessoa) => (
+                  <tr key={pessoa.id} className={cn(!pessoa.ativo && 'opacity-55')}>
+                    <td className="max-w-0 !pl-6">
+                      <span className="flex min-w-0 items-center gap-3">
+                        <span
+                          aria-hidden
+                          className="grid size-9.5 shrink-0 place-items-center rounded-full border border-linha-forte bg-realce text-xs font-semibold text-tinta"
+                        >
+                          {iniciais(pessoa.nome)}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-md font-semibold text-tinta-forte">
+                            {pessoa.nome}
+                          </span>
+                          {!pessoa.ativo ? (
+                            <span className="text-2xs text-tinta3">Inativa</span>
+                          ) : pessoa.emUso > 0 ? (
+                            <span className="text-2xs text-tinta3">
+                              em {plural(pessoa.emUso, 'custo', 'custos')}
+                            </span>
+                          ) : null}
+                        </span>
+                      </span>
+                    </td>
+                    <td>
+                      <span className="flex flex-wrap gap-1.5">
+                        {pessoa.tipos.map((tipoDaPessoa) => {
+                          const cor = CLASSES_DA_COR[COR_DO_TIPO[tipoDaPessoa]]
+                          return (
+                            <Etiqueta
+                              key={tipoDaPessoa}
+                              tom="livre"
+                              className={cn(
+                                'border-[color-mix(in_oklab,currentColor_30%,transparent)]',
+                                cor.faixa,
+                                cor.texto,
+                              )}
+                            >
+                              {ROTULO_TIPO[tipoDaPessoa]}
+                            </Etiqueta>
+                          )
+                        })}
+                      </span>
+                    </td>
+                    <td className="hidden md:table-cell">
+                      <span className="num flex flex-wrap items-center gap-x-3 text-sm text-tinta">
+                        {pessoa.telefone ? <span>{formatarTelefone(pessoa.telefone)}</span> : null}
+                        {pessoa.instagram ? (
+                          <a
+                            href={urlDoInstagram(pessoa.instagram) ?? undefined}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-violeta hover:underline"
+                          >
+                            @{pessoa.instagram}
+                          </a>
+                        ) : null}
+                        {!pessoa.telefone && !pessoa.instagram ? (
+                          <span className="text-tinta3">—</span>
+                        ) : null}
+                      </span>
+                    </td>
+                    <td className="text-right">
+                      {pessoa.valorPadraoCentavos !== null ? (
+                        <>
+                          <Valor
+                            centavos={pessoa.valorPadraoCentavos}
+                            className="block text-md font-semibold text-tinta-forte"
+                          />
+                          <span className="text-2xs text-tinta3">por evento</span>
+                        </>
+                      ) : (
+                        <span className="text-sm text-tinta3">—</span>
                       )}
-                    >
-                      {ROTULO_TIPO[tipo]}
-                    </Etiqueta>
-                  ))}
-                  {!pessoa.ativo ? <Etiqueta tom="apagado">inativa</Etiqueta> : null}
-                </div>
-                <div className="num mt-0.5 flex flex-wrap gap-x-3 text-xs text-tinta3">
-                  {pessoa.telefone ? <span>{formatarTelefone(pessoa.telefone)}</span> : null}
-                  {pessoa.instagram ? (
-                    <a
-                      href={urlDoInstagram(pessoa.instagram) ?? undefined}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="hover:text-tinta2 hover:underline"
-                    >
-                      @{pessoa.instagram}
-                    </a>
-                  ) : null}
-                  {pessoa.emUso > 0 ? (
-                    <span>{plural(pessoa.emUso, 'evento', 'eventos')}</span>
-                  ) : null}
-                </div>
-              </div>
-
-              {pessoa.valorPadraoCentavos !== null ? (
-                <span className="shrink-0 pt-0.5 text-right">
-                  <Valor centavos={pessoa.valorPadraoCentavos} />
-                  <span className="block text-2xs text-tinta3">Valor padrão</span>
-                </span>
-              ) : null}
-
-              <Menu
-                gatilho={
-                  <Botao variante="fantasma" tamanho="icone" aria-label={`Ações de ${pessoa.nome}`}>
-                    <IconeReticencias />
-                  </Botao>
-                }
-                itens={[
-                  {
-                    rotulo: 'Editar',
-                    aoEscolher: () => setEditando(pessoa),
-                    desabilitado: !podeEditar,
-                  },
-                  {
-                    rotulo: 'Excluir',
-                    aoEscolher: () => setExcluindo(pessoa),
-                    perigo: true,
-                    desabilitado: !podeEditar,
-                  },
-                ]}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+                    </td>
+                    <td className="!pr-4 text-right">
+                      <Menu
+                        titulo={pessoa.nome}
+                        gatilho={
+                          <Botao variante="fantasma" tamanho="icone-sm" aria-label={`Ações de ${pessoa.nome}`}>
+                            <IconeReticencias />
+                          </Botao>
+                        }
+                        itens={[
+                          {
+                            rotulo: 'Editar',
+                            aoEscolher: () => setEditando(pessoa),
+                            desabilitado: !podeEditar,
+                          },
+                          {
+                            rotulo: 'Excluir',
+                            aoEscolher: () => setExcluindo(pessoa),
+                            perigo: true,
+                            desabilitado: !podeEditar,
+                          },
+                        ]}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       {criando || editando ? (
         <FormularioDePessoa
@@ -233,21 +271,21 @@ export function ListaDePessoas({
         <ModalDeConfirmacao
           aberto
           aoFechar={() => setExcluindo(null)}
-          titulo={`excluir ${excluindo.nome}?`}
+          titulo={`Excluir ${excluindo.nome}?`}
           descricao={
             excluindo.emUso > 0
-              ? `esta pessoa aparece em ${plural(
+              ? `Esta pessoa aparece em ${plural(
                   excluindo.emUso,
                   'linha de custo',
                   'linhas de custo',
-                )}. os dados pessoais dela serão apagados de forma irreversível e o registro contábil vai continuar existindo, sem identificação. o histórico financeiro dos eventos não muda.`
-              : 'a pessoa será apagada do banco. não dá para desfazer.'
+                )}. Os dados pessoais dela serão apagados de forma irreversível e o registro contábil vai continuar existindo, sem identificação. O histórico financeiro dos eventos não muda.`
+              : 'A pessoa será apagada do banco. Não dá para desfazer.'
           }
-          textoConfirmar={excluindo.emUso > 0 ? 'Apagar dados pessoais' : 'Excluir'}
+          textoConfirmar={excluindo.emUso > 0 ? 'Apagar dados pessoais' : 'Excluir pessoa'}
           carregando={excluir.isPending}
           aoConfirmar={() => excluir.mutate(excluindo)}
         />
       ) : null}
-    </>
+    </Rota>
   )
 }

@@ -849,19 +849,117 @@ evidência.
 
 ---
 
+### 1.37 Taxa de canal: guardada, mostrada, e ainda FORA do resultado
+
+O design system trouxe canal com tipo (`venda` / `divulgacao`) e taxa ("Ingresso online
+8%"). A coluna `canal_post.percentual_taxa` existe, a tela Canais mostra quanto cada canal
+cobrou no mês, e `receita_evento.canal_id` diz por onde cada receita entrou.
+
+O que **não** existe: a taxa descontada do resultado do evento. Foi de propósito. Descontar
+muda o número de seis lugares ao mesmo tempo (cartões do evento, Início, comparativo, CSV,
+ponto de equilíbrio, mensal — a mesma lista de 1.30), e o sistema já tem um jeito de
+representar taxa de venda: custo PERCENTUAL sobre a receita (`tipo_valor = 'percentual'`), que
+entra em todas as seis contas. Ligar a taxa do canal também ao resultado **cobraria a mesma
+taxa duas vezes** em quem já lança "taxa da plataforma" como custo — e ninguém desconfia de um
+resultado menor.
+
+Para ligar de verdade, a decisão de produto é escolher UMA das duas representações: ou a taxa
+do canal gera o custo percentual sozinha (e o lançamento manual some), ou fica só informativa.
+Até lá, o rodapé da tela Canais avisa que a taxa "ainda não é descontada" do resultado, e o
+cálculo é o de sempre.
+
+---
+
+### 1.38 O design system mudou estrutura, não só aparência
+
+O pedido foi "o design está certo; se divergir em feature ou estrutura, priorize ele". A
+migration `0008_design_system.sql` é o que isso custou no banco, e tem passos de DADO escritos
+à mão entre o `ADD` e o resto (1.28):
+
+- **`rascunho`** entrou em `status_evento`. Evento em rascunho é o que ainda não foi fechado com
+  ninguém — antes de "planejado".
+- **`categoria.uso`** (`evento` | `fixo` | `ambos`). A grade do evento só oferece categoria de
+  evento; o mensal, só de fixo. A migration INFERE o uso de quem já existia pelo que cada
+  categoria tem lançado — marcar tudo como `ambos` teria sido seguro e inútil.
+- **Paleta de identidade trocou de oito para seis cores.** Os slugs antigos foram remapeados
+  no banco (`indigo → violeta`, `turquesa → lima`, `coral → rosa`, `azul → lilas`,
+  `ardosia → neutra`) e `lib/cores.ts` mantém o mesmo mapa para qualquer valor que escape.
+- **Pagamento parcial** (resolve 2.19 a): `custo_evento.valor_pago_centavos`. O status continua
+  binário — "Parcial" é DERIVADO (pendente com pago > 0), sem terceiro valor no enum. "Em
+  aberto" passou a ser devido − pago em toda parte que soma pendência.
+- **Comprovante de pagamento: só a forma.** `comprovante_nome` e `comprovante_url` existem, o
+  seletor aceita PDF e imagem até 10 MB (`custos/comprovante.ts`), e só o NOME é gravado — a URL
+  fica nula. Upload continua fora do escopo (seção 2 da especificação); o que falta para ligar é
+  o armazenamento, não o desenho.
+- **Receita tem canal** (`receita_evento.canal_id`, `on delete set null`).
+- **Excluir evento arquiva.** O botão diz "Excluir" porque é o que a pessoa quer; o dado fica,
+  porque o comparativo precisa dele.
+
+---
+
+### 1.39 Foto do cartaz: pré-estrutura, com prévia que diz que não salva
+
+O desenho da tela Eventos (modo Cartaz) põe "Adicionar foto" em cada evento. Upload continua
+fora do escopo, então a foto seguiu o molde do comprovante (1.38):
+
+- `evento.capa_url` existe (migration 0009) e fica nula; o cartaz já troca a arte gerada pela
+  foto quando a URL aparecer.
+- `eventos/capa.ts` valida tipo (JPG, PNG, WebP) e tamanho (5 MB).
+- O botão abre o seletor e mostra uma **prévia local** (`blob:`), com um aviso dizendo com todas
+  as letras que ela some ao recarregar. Sem o aviso, a pessoa acharia que salvou.
+
+Para ligar: armazenamento que devolva URL, rota que grave `capa_url` pelo service de eventos, e
+a prévia local vira o estado otimista da mutação.
+
+Sem foto, o cartaz não é placeholder: a arte vem da cor de identidade (dois focos de luz, dois
+brilhos, retícula de impressão), com posições sorteadas a partir do id do evento — mesma festa,
+mesmo cartaz, no servidor e no cliente (`ui/cartaz.tsx`).
+
+---
+
+### 1.40 O cartaz cancelado cobria os próprios selos
+
+No modo Cartaz, o evento cancelado aparecia SEM o selo de data e sem "Cancelado", e com a arte
+terminando num corte seco. Os elementos estavam no DOM, visíveis pelo CSS.
+
+A causa é regra de pintura, não de layout: `filter` (o cinza do cancelado) e `opacity < 1` (a
+retícula) criam contexto de empilhamento, e o navegador pinta esses elementos junto dos
+POSICIONADOS — depois de tudo o que não é posicionado. A arte do cancelado passava por cima dos
+selos (não posicionados) e do degradê de base. Nos outros cartões o degradê também ficava
+embaixo da retícula; só não saltava aos olhos.
+
+Correção: todas as camadas da arte e o conteúdo por cima dela são `relative`, e aí vale a ordem
+do código. A regra, para qualquer pilha em `grid-area: 1/1`: **se uma camada tem filter, opacity
+ou transform, todas as camadas da pilha precisam ser posicionadas.**
+
+---
+
 ## Parte 2 — Pela frente
+
+### 2.20 A landing page: o que ficou para o dono do produto decidir
+
+A landing (`app/page.tsx`, `components/site/`) entrou a pedido do dono do produto, apesar de
+estar na lista "fora do escopo" da seção 2 da especificação. Três pontos dependem dele:
+
+- **"O que acontece quando a beta acabar?"** O desenho deixou a resposta em branco. A pergunta
+  está no código com `resposta: null` e NÃO aparece na página: resposta inventada em página
+  pública vira promessa comercial.
+- **"Dá para trazer o que está na minha planilha?"** Também veio em branco. A resposta publicada
+  é a que o 2.11 sustenta: não há importador; o caminho é lançar a festa mais antiga e duplicar.
+- **Promessas que o sistema cumpre só em parte.** A página fala em "comprovante" e em "foto" no
+  cartaz. As duas são pré-estrutura (1.38 e 1.39): o seletor existe, o arquivo não é guardado.
+  Ou se liga o armazenamento antes de divulgar a página, ou se ajusta o texto.
+
+O preço (R$ 120/mês na beta) é texto: não há cobrança no sistema (2.10).
 
 ### 2.19 O que está aberto agora, e por que cada um ficou de fora
 
 Estado no fim da rodada de pedidos do dono do produto. Nenhum destes é esquecimento; os três
 primeiros têm motivo técnico, o quarto é decisão dele.
 
-**a) Pagamento PARCIAL não é representável.** `statusPagamento` é binário (pendente/pago) e
-`valorRealizadoCentavos` significa "quanto o custo FOI", não "quanto foi pago". Um modal de
-parcial escreveria num campo com outro significado e o "em aberto" da fila de pagamento passaria
-a mentir. Fazer direito pede: coluna `valor_pago_centavos`, um terceiro status, e redefinir
-"em aberto" como total menos pago — o que muda o número do Início e o da tela de contas a pagar.
-**É feature, não ajuste**, e precisa de decisão de produto antes de código.
+**a) Pagamento PARCIAL — RESOLVIDO pelo design system (ver 1.38).** O caminho foi o descrito
+aqui, menos o terceiro status: `valor_pago_centavos` e "em aberto" como devido − pago. O status
+"parcial" é derivado, o que evitou mexer no enum e em todo `where` que o lê.
 
 **b) Modal para adicionar custo: adiado pelo dono do produto.** A recomendação registrada é
 modal COM `Enter` salvando e abrindo outro em branco — modal é melhor para o primeiro custo
@@ -875,8 +973,8 @@ Truncar texto livre em grade densa é comportamento de planilha, e a célula é 
 revela o texto. **Não confunda com o caso do botão (1.35)**: dado truncado ainda se alcança,
 controle fora da tela não.
 
-**d) O que já estava aberto e continua:** teste de integração do fluxo de convite (2.18), tela
-de trocar de organização (2.18), cronograma sem versão de celular (2.18), Sentry sem DSN (2.12),
+**d) O que já estava aberto e continua:** teste de integração do fluxo de convite (2.18),
+cronograma sem versão de celular (2.18), Sentry sem DSN (2.12),
 e as pendências operacionais do dono do produto — domínio, remetente verificado no Resend,
 Vercel, Neon, texto de termos e privacidade, backup (2.9) e migração dos dados que o cliente já
 tem (2.11).

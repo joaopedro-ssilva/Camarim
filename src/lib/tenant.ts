@@ -25,6 +25,8 @@ export interface ContextoOrg {
   usuarioId: string
   papel: Papel
   nomeOrganizacao: string
+  /** Nome curto da barra lateral e do seletor. null = usa o nome da organização. */
+  nomeFantasia: string | null
   /** Fuso da organização. Toda exibição de data passa por ele. */
   timezone: string
   nomeUsuario: string
@@ -50,6 +52,7 @@ export const getContextoOrg = cache(async (): Promise<ContextoOrg> => {
         papel: member.role,
         nomeOrganizacao: organization.name,
         timezone: perfilOrganizacao.timezone,
+        nomeFantasia: perfilOrganizacao.nomeFantasia,
       })
       .from(member)
       .innerJoin(organization, eq(organization.id, member.organizationId))
@@ -73,6 +76,7 @@ export const getContextoOrg = cache(async (): Promise<ContextoOrg> => {
     usuarioId,
     papel: ehPapelValido(encontrado.papel) ? encontrado.papel : 'member',
     nomeOrganizacao: encontrado.nomeOrganizacao,
+    nomeFantasia: encontrado.nomeFantasia ?? null,
     timezone: encontrado.timezone ?? TIMEZONE_PADRAO,
     nomeUsuario: sessao.user.name,
     emailUsuario: sessao.user.email,

@@ -16,6 +16,26 @@ export const ROTULO_NATUREZA: Record<NaturezaCategoria, string> = {
   receita: 'receita',
 }
 
+/**
+ * Onde uma categoria de CUSTO pode ser usada (design system, tela de
+ * Categorias, coluna "Uso"): na grade do evento, no custo fixo mensal, ou nos
+ * dois. Filtra as opções de cada formulário. No banco é text + CHECK.
+ */
+export const USOS_CATEGORIA = ['evento', 'fixo', 'ambos'] as const
+export const usoCategoria = z.enum(USOS_CATEGORIA)
+export type UsoCategoria = z.infer<typeof usoCategoria>
+
+export const ROTULO_USO: Record<UsoCategoria, string> = {
+  evento: 'Evento',
+  fixo: 'Fixo',
+  ambos: 'Evento e fixo',
+}
+
+/** Serve no evento? Serve no custo fixo? Uma pergunta, uma função. */
+export function servePara(uso: UsoCategoria, onde: 'evento' | 'fixo'): boolean {
+  return uso === 'ambos' || uso === onde
+}
+
 const nome = z
   .string()
   .trim()
@@ -61,12 +81,14 @@ export const criarCategoria = z.object({
    * valor fica false e é ignorado por quem calcula.
    */
   ehBilheteria: z.boolean().default(false),
+  uso: usoCategoria.default('evento'),
 })
 
 export const atualizarCategoria = z.object({
   nome: nome.optional(),
   cor,
   ehBilheteria: z.boolean().optional(),
+  uso: usoCategoria.optional(),
   ativo: z.boolean().optional(),
 })
 
@@ -84,7 +106,7 @@ export const filtroCategorias = z.object({
     .transform((valor) => valor === true || valor === 'true'),
 })
 
-export type EntradaCriarCategoria = z.infer<typeof criarCategoria>
+export type EntradaCriarCategoria = z.input<typeof criarCategoria>
 export type EntradaAtualizarCategoria = z.infer<typeof atualizarCategoria>
 export type EntradaReordenarCategorias = z.infer<typeof reordenarCategorias>
 export type FiltroCategorias = z.infer<typeof filtroCategorias>

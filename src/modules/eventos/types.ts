@@ -19,6 +19,8 @@ export interface EventoBase {
   publicoPagante: number | null
   publicoCortesia: number | null
   observacoes: string | null
+  /** Foto do cartaz. Pré-estrutura: sempre null até existir armazenamento. */
+  capaUrl: string | null
   arquivado: boolean
 }
 

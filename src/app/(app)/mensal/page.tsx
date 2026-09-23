@@ -7,6 +7,7 @@ import {
 } from '@/lib/dates'
 import { podeExecutar } from '@/lib/papeis'
 import { getContextoOrg } from '@/lib/tenant'
+import { servePara } from '@/modules/categorias/schema'
 import * as servicoDeCategorias from '@/modules/categorias/service/categoria.service'
 import * as servicoDeEventos from '@/modules/eventos/service/evento.service'
 import * as servicoDeRecorrentes from '@/modules/recorrentes/service/recorrente.service'
@@ -45,11 +46,15 @@ export default async function PaginaMensal() {
     servicoDeCategorias.listar({ natureza: 'custo' }),
   ])
 
+  // Só as categorias que servem ao custo fixo ("Fixo" ou "Evento e fixo").
+  // Sem nenhuma marcada, oferece todas: formulário sem opção não serve a ninguém.
+  const paraFixo = categorias.filter((categoria) => servePara(categoria.uso, 'fixo'))
+
   return (
     <ApuracaoMensal
       eventos={eventos}
       recorrentesIniciais={recorrentes}
-      categorias={categorias}
+      categorias={paraFixo.length > 0 ? paraFixo : categorias}
       meses={meses}
       mesCorrente={{ ano: agora.ano, mes: agora.mes }}
       timezone={contexto.timezone}

@@ -9,7 +9,7 @@ import { CORES_DE_IDENTIDADE } from '@/lib/cores'
  * usando o fuso da ORGANIZAÇÃO, nunca o do navegador — quem edita o evento de
  * um cliente enquanto viaja não pode deslocar o horário da festa.
  */
-export const statusEvento = z.enum(['planejado', 'confirmado', 'realizado', 'cancelado'])
+export const statusEvento = z.enum(['rascunho', 'planejado', 'confirmado', 'realizado', 'cancelado'])
 export type StatusEvento = z.infer<typeof statusEvento>
 
 /**
@@ -21,6 +21,7 @@ export type StatusEvento = z.infer<typeof statusEvento>
 export const corDeIdentidade = z.enum(CORES_DE_IDENTIDADE)
 
 export const ROTULO_STATUS: Record<StatusEvento, string> = {
+  rascunho: 'Rascunho',
   planejado: 'Planejado',
   confirmado: 'Confirmado',
   realizado: 'Realizado',
