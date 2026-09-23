@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CabecalhoDePagina, Rota } from '@/components/layout/cabecalho'
 import { useAtalho } from '@/components/ui/atalho'
 import { Etiqueta, Percentual, Valor, Vazio } from '@/components/ui/basicos'
@@ -14,27 +14,41 @@ import {
   IconeChevron,
   IconeComparativo,
   IconeDuplicar,
+  IconeGrade,
+  IconeLista,
   IconeLixeira,
   IconeOrdenar,
 } from '@/components/ui/icones'
 import { IconeReticencias, Menu } from '@/components/ui/menu'
 import { FiltroSimples } from '@/components/ui/selecao'
-import { BarraDeVidro, CampoDeBusca } from '@/components/ui/segmentado'
+import { BarraDeVidro, CampoDeBusca, ControleSegmentado } from '@/components/ui/segmentado'
 import { useAvisos } from '@/components/ui/avisos'
-import { formatarDataCurta, formatarHora } from '@/lib/dates'
+import { dataISODeInstante, formatarDataCurta, formatarHora, type DataISO } from '@/lib/dates'
 import { buscar, criar, mensagemDoErro } from '@/lib/http'
 import { chaves } from '@/lib/query'
 import { cn, plural } from '@/lib/ui'
+import { ACEITE_DE_CAPA, validarCapa } from '@/modules/eventos/capa'
 import { entraNasAgregacoes, TOM_STATUS } from '@/modules/eventos/domain/evento'
 import { ROTULO_STATUS, type StatusEvento } from '@/modules/eventos/schema'
 import type { EventoNaLista } from '@/modules/eventos/types'
 import { reidratarEvento, type EventoNaListaSerializado } from '@/modules/eventos/wire'
+import { CartazDeEvento } from './cartaz-de-evento'
 import { FormularioDeEvento } from './formulario-de-evento'
 
 type Ordenacao = 'data' | 'resultado' | 'margem'
+type Modo = 'cartaz' | 'tabela'
+
+/** O resultado que vale agora: apurado onde houve apuração, orçado no resto. */
+const resultadoVigente = (evento: EventoNaLista) =>
+  (evento.temRealizado ? evento.realizado : evento.orcado).resultado
 
 /**
- * Lista de eventos (design system, tela Eventos).
+ * Lista de eventos (design system, telas Eventos e Eventos · cartaz).
+ *
+ * Dois modos, e trocar entre eles é estado local (seção 7): CARTAZ, o padrão,
+ * separa próximas de passadas e mostra cada festa como pôster; TABELA é a
+ * leitura densa de antes, com receita, custo e público lado a lado. Busca,
+ * status e ordem valem para os dois.
  *
  * Regra de aceite da seção 7: depois do carregamento inicial, NADA nesta tela
  * mostra indicador de carregamento. Busca, filtro de status e ordenação são
@@ -49,11 +63,14 @@ type Ordenacao = 'data' | 'resultado' | 'margem'
 export function ListaDeEventos({
   inicial,
   timezone,
+  hoje,
   podeEditar,
   abrirFormulario = false,
 }: {
   inicial: EventoNaLista[]
   timezone: string
+  /** O dia civil de hoje no fuso da organização, calculado no servidor. */
+  hoje: DataISO
   podeEditar: boolean
   /** Intenção vinda do atalho N do início, lida no servidor. */
   abrirFormulario?: boolean
@@ -65,6 +82,7 @@ export function ListaDeEventos({
   const [busca, setBusca] = useState('')
   const [status, setStatus] = useState<StatusEvento | 'todos'>('todos')
   const [ordenacao, setOrdenacao] = useState<Ordenacao>('data')
+  const [modo, setModo] = useState<Modo>('cartaz')
   const [formularioAberto, setFormularioAberto] = useState(abrirFormulario)
   const [duplicando, setDuplicando] = useState<EventoNaLista | null>(null)
 
@@ -114,7 +132,7 @@ export function ListaDeEventos({
     })
 
     return [...filtrados].sort((a, b) => {
-      if (ordenacao === 'resultado') return b.realizado.resultado - a.realizado.resultado
+      if (ordenacao === 'resultado') return resultadoVigente(b) - resultadoVigente(a)
       if (ordenacao === 'margem') return b.realizado.margemBps - a.realizado.margemBps
       return b.dataInicio.valueOf() - a.dataInicio.valueOf()
     })
@@ -136,6 +154,40 @@ export function ListaDeEventos({
     [visiveis],
   )
 
+  /*
+   * Próximas e passadas, pelo DIA CIVIL no fuso da organização — a festa de
+   * hoje é próxima até a meia-noite, mesmo que já tenha começado. Por data, as
+   * próximas vão da mais perto para a mais longe (a ordem em que se trabalha
+   * nelas) e as passadas da mais recente para trás.
+   */
+  const secoes = useMemo(() => {
+    const proximas: EventoNaLista[] = []
+    const passadas: EventoNaLista[] = []
+    for (const evento of visiveis) {
+      const dia = dataISODeInstante(evento.dataInicio, timezone)
+      if (dia >= hoje) proximas.push(evento)
+      else passadas.push(evento)
+    }
+    if (ordenacao === 'data') proximas.reverse()
+    return { proximas, passadas }
+  }, [visiveis, timezone, hoje, ordenacao])
+
+  const fotos = useFotosDoCartaz()
+
+  function cartazes(lista: EventoNaLista[]) {
+    return lista.map((evento) => (
+      <CartazDeEvento
+        key={evento.id}
+        evento={evento}
+        timezone={timezone}
+        hoje={hoje}
+        foto={fotos.previas[evento.id] ?? evento.capaUrl}
+        podeEditar={podeEditar}
+        aoPedirFoto={() => fotos.pedir(evento.id)}
+      />
+    ))
+  }
+
   return (
     <Rota>
       <CabecalhoDePagina
@@ -155,6 +207,34 @@ export function ListaDeEventos({
         }
         acoes={
           <>
+            <div className="vidro-fino rounded-[13px] p-1">
+              <ControleSegmentado
+                rotulo="Modo de visualização"
+                tamanho="sm"
+                valor={modo}
+                aoMudar={setModo}
+                opcoes={[
+                  {
+                    valor: 'cartaz',
+                    rotulo: (
+                      <span className="flex items-center gap-1.75">
+                        <IconeGrade className="size-3.75" />
+                        Cartaz
+                      </span>
+                    ),
+                  },
+                  {
+                    valor: 'tabela',
+                    rotulo: (
+                      <span className="flex items-center gap-1.75">
+                        <IconeLista className="size-3.75" />
+                        Tabela
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+            </div>
             <Botao variante="secundario" comoFilho>
               <Link href="/comparativo">
                 <IconeComparativo className="size-4" />
@@ -199,7 +279,7 @@ export function ListaDeEventos({
             aoMudar={(valor) => setOrdenacao(valor as Ordenacao)}
             className="w-full pl-9"
             opcoes={[
-              { valor: 'data', rotulo: 'Mais recentes' },
+              { valor: 'data', rotulo: 'Por data' },
               { valor: 'resultado', rotulo: 'Maior resultado' },
               { valor: 'margem', rotulo: 'Maior margem' },
             ]}
@@ -226,6 +306,28 @@ export function ListaDeEventos({
             }
           />
         </section>
+      ) : modo === 'cartaz' ? (
+        <>
+          {secoes.proximas.length > 0 ? (
+            <SecaoDeCartazes
+              titulo="Próximas"
+              quantidade={secoes.proximas.length}
+              apoio={apoioDasProximas(secoes.proximas)}
+            >
+              {cartazes(secoes.proximas)}
+            </SecaoDeCartazes>
+          ) : null}
+          {secoes.passadas.length > 0 ? (
+            <SecaoDeCartazes
+              titulo="Passadas"
+              quantidade={secoes.passadas.length}
+              apoio={apoioDasPassadas(secoes.passadas)}
+            >
+              {cartazes(secoes.passadas)}
+            </SecaoDeCartazes>
+          ) : null}
+          {fotos.seletor}
+        </>
       ) : (
         <section className="solido overflow-hidden rounded-[var(--raio-grande)]">
           {/* Celular: cartão por evento. Mesmo dado, outra interface. */}
@@ -293,6 +395,117 @@ export function ListaDeEventos({
       ) : null}
     </Rota>
   )
+}
+
+function SecaoDeCartazes({
+  titulo,
+  quantidade,
+  apoio,
+  children,
+}: {
+  titulo: string
+  quantidade: number
+  apoio: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-linha pb-3">
+        <span className="flex items-baseline gap-3">
+          <h2 className="cartaz cartaz-secao text-tinta-forte">{titulo}</h2>
+          <span className="cartaz cartaz-medio num font-semibold text-tinta3">{quantidade}</span>
+        </span>
+        <span className="num text-xs text-tinta3">{apoio}</span>
+      </div>
+      {/* Largura mínima de cartaz, não número de colunas: quatro a 1440, uma no celular. */}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-5">{children}</div>
+    </section>
+  )
+}
+
+/**
+ * O que as próximas prometem, SEM o cancelado: cancelado sai de toda soma, e o
+ * texto diz isso quando há um na seção — senão o número parece menor do que os
+ * cartazes na tela sugerem.
+ */
+function apoioDasProximas(eventos: EventoNaLista[]): ReactNode {
+  const contam = eventos.filter(entraNasAgregacoes)
+  const fora = eventos.length - contam.length
+  const previsto = contam.reduce((soma, evento) => soma + evento.orcado.resultado, 0)
+  return (
+    <>
+      <Valor centavos={previsto} /> previstos
+      {fora > 0 ? ` · sem contar ${fora === 1 ? 'o cancelado' : `os ${fora} cancelados`}` : null}
+    </>
+  )
+}
+
+function apoioDasPassadas(eventos: EventoNaLista[]): string {
+  const contam = eventos.filter(entraNasAgregacoes)
+  const apuradas = contam.filter((evento) => evento.temRealizado).length
+  const aguardando = contam.length - apuradas
+  const partes = [plural(apuradas, 'apurada', 'apuradas')]
+  if (aguardando > 0) partes.push(`${aguardando} aguardando apuração`)
+  return partes.join(' · ')
+}
+
+/**
+ * Foto do cartaz — PRÉ-ESTRUTURA (ver modules/eventos/capa.ts).
+ *
+ * Um seletor de arquivo para a tela inteira e uma prévia LOCAL por evento.
+ * Nada vai ao servidor, e o aviso diz isso com todas as letras: ninguém pode
+ * achar que a foto ficou salva e descobrir o contrário ao recarregar.
+ */
+function useFotosDoCartaz() {
+  const avisos = useAvisos()
+  const entrada = useRef<HTMLInputElement>(null)
+  const alvo = useRef<string | null>(null)
+  const criadas = useRef<string[]>([])
+  const [previas, setPrevias] = useState<Record<string, string>>({})
+
+  // Solta as URLs locais ao sair da tela; o navegador não faz isso sozinho.
+  useEffect(() => {
+    const lista = criadas.current
+    return () => lista.forEach((url) => URL.revokeObjectURL(url))
+  }, [])
+
+  function pedir(eventoId: string) {
+    alvo.current = eventoId
+    entrada.current?.click()
+  }
+
+  const seletor = (
+    <input
+      ref={entrada}
+      type="file"
+      accept={ACEITE_DE_CAPA}
+      className="sr-only"
+      tabIndex={-1}
+      aria-hidden
+      onChange={(evento) => {
+        const arquivo = evento.target.files?.[0]
+        const eventoId = alvo.current
+        evento.target.value = ''
+        if (!arquivo || !eventoId) return
+        const problema = validarCapa(arquivo)
+        if (problema) {
+          avisos.falhou('Não deu para usar essa imagem', problema)
+          return
+        }
+        const url = URL.createObjectURL(arquivo)
+        criadas.current.push(url)
+        setPrevias((atual) => ({ ...atual, [eventoId]: url }))
+        avisos.avisar({
+          tipo: 'neutro',
+          titulo: 'Prévia do cartaz',
+          detalhe:
+            'A foto ainda não é salva: ela some ao recarregar. O envio chega com o armazenamento de arquivos.',
+        })
+      }}
+    />
+  )
+
+  return { previas, pedir, seletor }
 }
 
 /**

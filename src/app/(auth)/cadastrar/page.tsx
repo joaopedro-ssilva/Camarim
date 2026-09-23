@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useState, type FormEvent } from 'react'
+import { CartaoDeEntrada, Destaque } from '@/components/layout/cartao-de-entrada'
 import { Botao } from '@/components/ui/botao'
 import { Campo, Entrada } from '@/components/ui/campo'
 import { mensagemDeAuth, signUp } from '@/lib/auth-client'
@@ -65,89 +66,92 @@ function FormularioDeCadastro() {
   }
 
   return (
-    <form onSubmit={enviar} className="vidro flex flex-col gap-5 rounded-[var(--raio-grande)] p-7">
-      <div>
-        <h1 className="display text-2xl font-bold text-tinta-forte">Criar conta</h1>
-        <p className="mt-1 text-sm text-tinta3">
-          leva um minuto. depois você monta a organização.
+    <CartaoDeEntrada
+      titulo={
+        <>
+          Uma conta para a sua <Destaque>produtora.</Destaque>
+        </>
+      }
+      apoio="Leva um minuto. Depois você monta a organização."
+    >
+      <form onSubmit={enviar} className="flex flex-col gap-5">
+
+        <Campo rotulo="Seu nome">
+          {(props) => (
+            <Entrada
+              {...props}
+              autoComplete="name"
+              required
+              value={nome}
+              onChange={(evento) => setNome(evento.target.value)}
+            />
+          )}
+        </Campo>
+
+        <Campo rotulo="E-mail">
+          {(props) => (
+            <Entrada
+              {...props}
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(evento) => setEmail(evento.target.value)}
+            />
+          )}
+        </Campo>
+
+        <Campo rotulo="Senha" ajuda="Mínimo de 8 caracteres.">
+          {(props) => (
+            <Entrada
+              {...props}
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={8}
+              value={senha}
+              onChange={(evento) => setSenha(evento.target.value)}
+            />
+          )}
+        </Campo>
+
+        <label className="flex items-start gap-2 text-sm leading-snug text-tinta2">
+          <input
+            type="checkbox"
+            checked={aceitou}
+            onChange={(evento) => setAceitou(evento.target.checked)}
+            className="mt-0.5 size-4 shrink-0 accent-[var(--acento)]"
+          />
+          <span>
+            Li e aceito os{' '}
+            <Link href="/termos" className="text-acento underline-offset-2 hover:underline">
+              termos de uso
+            </Link>{' '}
+            e a{' '}
+            <Link href="/privacidade" className="text-acento underline-offset-2 hover:underline">
+              política de privacidade
+            </Link>{' '}
+            <span className="text-tinta3">({VERSAO_DOS_TERMOS})</span>
+          </span>
+        </label>
+
+        {erro ? (
+          <p role="alert" className="text-sm text-critico first-letter:uppercase">
+            {erro}
+          </p>
+        ) : null}
+
+        <Botao type="submit" variante="primario" carregando={enviando} className="w-full">
+          Criar conta
+        </Botao>
+
+        <p className="text-sm text-tinta2">
+          Já tem conta?{' '}
+          <Link href="/entrar" className="font-semibold text-acento underline-offset-2 hover:underline">
+            Entrar
+          </Link>
         </p>
-      </div>
-
-      <Campo rotulo="Seu nome">
-        {(props) => (
-          <Entrada
-            {...props}
-            autoComplete="name"
-            required
-            value={nome}
-            onChange={(evento) => setNome(evento.target.value)}
-          />
-        )}
-      </Campo>
-
-      <Campo rotulo="E-mail">
-        {(props) => (
-          <Entrada
-            {...props}
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(evento) => setEmail(evento.target.value)}
-          />
-        )}
-      </Campo>
-
-      <Campo rotulo="Senha" ajuda="mínimo de 8 caracteres">
-        {(props) => (
-          <Entrada
-            {...props}
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={8}
-            value={senha}
-            onChange={(evento) => setSenha(evento.target.value)}
-          />
-        )}
-      </Campo>
-
-      <label className="flex items-start gap-2 text-sm leading-snug text-tinta2">
-        <input
-          type="checkbox"
-          checked={aceitou}
-          onChange={(evento) => setAceitou(evento.target.checked)}
-          className="mt-0.5 size-4 shrink-0 accent-[var(--acento)]"
-        />
-        <span>
-          li e aceito os{' '}
-          <Link href="/termos" className="text-acento underline-offset-2 hover:underline">
-            termos de uso
-          </Link>{' '}
-          e a{' '}
-          <Link href="/privacidade" className="text-acento underline-offset-2 hover:underline">
-            política de privacidade
-          </Link>{' '}
-          <span className="text-tinta3">({VERSAO_DOS_TERMOS})</span>
-        </span>
-      </label>
-
-      {erro ? (
-        <p role="alert" className="text-sm text-critico first-letter:uppercase">
-          {erro}
-        </p>
-      ) : null}
-
-      <Botao type="submit" variante="primario" carregando={enviando} className="w-full">
-        Criar conta
-      </Botao>
-
-      <p className="text-sm text-tinta3">
-        já tem conta?{' '}
-        <Link href="/entrar" className="text-acento underline-offset-2 hover:underline">
-          entrar
-        </Link>
-      </p>
-    </form>
+      </form>
+    </CartaoDeEntrada>
   )
 }

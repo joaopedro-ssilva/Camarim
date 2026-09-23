@@ -897,7 +897,60 @@ migration `0008_design_system.sql` é o que isso custou no banco, e tem passos d
 
 ---
 
+### 1.39 Foto do cartaz: pré-estrutura, com prévia que diz que não salva
+
+O desenho da tela Eventos (modo Cartaz) põe "Adicionar foto" em cada evento. Upload continua
+fora do escopo, então a foto seguiu o molde do comprovante (1.38):
+
+- `evento.capa_url` existe (migration 0009) e fica nula; o cartaz já troca a arte gerada pela
+  foto quando a URL aparecer.
+- `eventos/capa.ts` valida tipo (JPG, PNG, WebP) e tamanho (5 MB).
+- O botão abre o seletor e mostra uma **prévia local** (`blob:`), com um aviso dizendo com todas
+  as letras que ela some ao recarregar. Sem o aviso, a pessoa acharia que salvou.
+
+Para ligar: armazenamento que devolva URL, rota que grave `capa_url` pelo service de eventos, e
+a prévia local vira o estado otimista da mutação.
+
+Sem foto, o cartaz não é placeholder: a arte vem da cor de identidade (dois focos de luz, dois
+brilhos, retícula de impressão), com posições sorteadas a partir do id do evento — mesma festa,
+mesmo cartaz, no servidor e no cliente (`ui/cartaz.tsx`).
+
+---
+
+### 1.40 O cartaz cancelado cobria os próprios selos
+
+No modo Cartaz, o evento cancelado aparecia SEM o selo de data e sem "Cancelado", e com a arte
+terminando num corte seco. Os elementos estavam no DOM, visíveis pelo CSS.
+
+A causa é regra de pintura, não de layout: `filter` (o cinza do cancelado) e `opacity < 1` (a
+retícula) criam contexto de empilhamento, e o navegador pinta esses elementos junto dos
+POSICIONADOS — depois de tudo o que não é posicionado. A arte do cancelado passava por cima dos
+selos (não posicionados) e do degradê de base. Nos outros cartões o degradê também ficava
+embaixo da retícula; só não saltava aos olhos.
+
+Correção: todas as camadas da arte e o conteúdo por cima dela são `relative`, e aí vale a ordem
+do código. A regra, para qualquer pilha em `grid-area: 1/1`: **se uma camada tem filter, opacity
+ou transform, todas as camadas da pilha precisam ser posicionadas.**
+
+---
+
 ## Parte 2 — Pela frente
+
+### 2.20 A landing page: o que ficou para o dono do produto decidir
+
+A landing (`app/page.tsx`, `components/site/`) entrou a pedido do dono do produto, apesar de
+estar na lista "fora do escopo" da seção 2 da especificação. Três pontos dependem dele:
+
+- **"O que acontece quando a beta acabar?"** O desenho deixou a resposta em branco. A pergunta
+  está no código com `resposta: null` e NÃO aparece na página: resposta inventada em página
+  pública vira promessa comercial.
+- **"Dá para trazer o que está na minha planilha?"** Também veio em branco. A resposta publicada
+  é a que o 2.11 sustenta: não há importador; o caminho é lançar a festa mais antiga e duplicar.
+- **Promessas que o sistema cumpre só em parte.** A página fala em "comprovante" e em "foto" no
+  cartaz. As duas são pré-estrutura (1.38 e 1.39): o seletor existe, o arquivo não é guardado.
+  Ou se liga o armazenamento antes de divulgar a página, ou se ajusta o texto.
+
+O preço (R$ 120/mês na beta) é texto: não há cobrança no sistema (2.10).
 
 ### 2.19 O que está aberto agora, e por que cada um ficou de fora
 

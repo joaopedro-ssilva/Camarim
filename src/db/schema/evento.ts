@@ -67,6 +67,12 @@ export const evento = pgTable(
     publicoPagante: integer('publico_pagante'),
     publicoCortesia: integer('publico_cortesia'),
     observacoes: text('observacoes'),
+    /**
+     * Foto do cartaz (design system, tela Eventos). PRÉ-ESTRUTURA: upload está
+     * fora do escopo, então nada grava aqui ainda. Com a coluna pronta, ligar o
+     * armazenamento é só preencher a URL — a tela já troca a arte pela foto.
+     */
+    capaUrl: text('capa_url'),
     /** Soft delete. Evento arquivado sai de toda agregação. */
     arquivadoEm: timestamp('arquivado_em', { withTimezone: true }),
     ...colunasTempo(),

@@ -3,8 +3,9 @@
 /* ===========================================================================
    NOITE, LIMA E VIOLETA — sistema visual do Camarim (design system v1.0)
    ---------------------------------------------------------------------------
-   Fonte da verdade: `Camarim — Design System.html`, na raiz do repositório,
-   feito no Claude Design. Onde este arquivo e aquele divergirem, vale aquele.
+   Veio do Claude Design (o sistema e as telas Entrar e Eventos · cartaz). Os
+   HTML exportados saíram do repositório depois de implementados: daqui em
+   diante, a fonte da verdade visual é ESTE arquivo e a seção 8 do CLAUDE.md.
 
    "Escuro de palco, neon de pista e números que não deixam dúvida."
 
@@ -32,7 +33,10 @@
    válidas e herdam a paleta nova sem tocar em cada componente.
    =========================================================================== */
 
-:root {
+/* `[data-tema=escuro]` também num elemento: as telas de entrada ficam no escuro
+   mesmo com o tema claro escolhido — o mural de cartazes é imagem escura. */
+:root,
+[data-tema='escuro'] {
   color-scheme: dark;
 
   /* --- Noite: pretos com um sopro de violeta, nunca cinza puro ---------- */
@@ -142,6 +146,15 @@
   --id-lilas-suave: rgba(196, 174, 255, 0.14);
   --id-lilas-borda: rgba(196, 174, 255, 0.32);
 
+  /* A segunda linha do título do cartaz ("Edição 15", "Junho"): um degrau mais
+     claro que a cor de identidade, porque vai em letra grande sobre o card. */
+  --id-neutra-cartaz: #d6d2e6;
+  --id-violeta-cartaz: #c4aeff;
+  --id-lima-cartaz: #d2fb63;
+  --id-rosa-cartaz: #ff9aae;
+  --id-ambar-cartaz: #ffd27a;
+  --id-lilas-cartaz: #e0d4ff;
+
   --foco: var(--lima-500);
 
   /* --- materiais ---------------------------------------------------------- */
@@ -245,6 +258,13 @@
   --id-lilas: #7d5bd6;
   --id-lilas-suave: rgba(125, 91, 214, 0.1);
   --id-lilas-borda: rgba(125, 91, 214, 0.28);
+
+  --id-neutra-cartaz: var(--id-neutra);
+  --id-violeta-cartaz: var(--id-violeta);
+  --id-lima-cartaz: var(--id-lima);
+  --id-rosa-cartaz: var(--id-rosa);
+  --id-ambar-cartaz: var(--id-ambar);
+  --id-lilas-cartaz: var(--id-lilas);
 
   --foco: #7ba617;
 
@@ -352,6 +372,7 @@
   --font-sans:
     var(--fonte-ui), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display: var(--fonte-display), var(--fonte-ui), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--fonte-serifada), 'Iowan Old Style', Georgia, serif;
   --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
 
   --ease-padrao: var(--ease);
@@ -713,6 +734,396 @@
 
   .sem-rolagem {
     overflow: hidden;
+  }
+
+  /* --- Cartaz -------------------------------------------------------------
+     A terceira voz tipográfica: Archivo CONDENSADO (eixo wdth a 66%), caixa
+     alta. Só existe em cartaz — o cartão de evento na tela Eventos, os títulos
+     de seção daquela tela e o mural da entrada. Os tamanhos moram aqui, e não
+     na escala `--text-*`, porque são uma família fechada que não vale para o
+     resto da interface: letra condensada em rótulo de formulário seria ruído. */
+  .cartaz {
+    font-stretch: 66%;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  /* 26 — "Próximas", "Passadas" */
+  .cartaz-secao {
+    font-size: 1.625rem;
+    line-height: 1;
+    letter-spacing: 0.02em;
+  }
+  /* 30 — o dia no selo de data, o título do cartaz do mural */
+  .cartaz-grande {
+    font-size: 1.875rem;
+    line-height: 0.92;
+  }
+  /* 25 — nome do evento no cartão */
+  .cartaz-titulo {
+    font-size: 1.5625rem;
+    line-height: 0.96;
+    letter-spacing: 0.005em;
+  }
+  /* 23 — o resultado no pé do cartão */
+  .cartaz-valor {
+    font-size: 1.4375rem;
+    line-height: 1;
+    text-transform: none;
+  }
+  /* 20 — contagem da seção, título do cartaz tipográfico */
+  .cartaz-medio {
+    font-size: 1.25rem;
+    line-height: 0.95;
+  }
+  /* 13 — "Galpão 7 · 22h00" */
+  .cartaz-meta {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+  }
+  /* 10 — dia da semana e mês no selo de data */
+  .cartaz-miudo {
+    font-size: 0.625rem;
+    line-height: 0.875rem;
+    letter-spacing: 0.14em;
+  }
+  /* 150 — o número gigante do cartaz tipográfico do mural */
+  .cartaz-glifo {
+    font-size: 9.375rem;
+    line-height: 0.8;
+    letter-spacing: -0.02em;
+  }
+
+  /* Retícula de impressão: o ponto escuro que faz o degradê virar cartaz. */
+  .reticula {
+    background-image: radial-gradient(rgba(7, 6, 11, 0.55) 1px, rgba(7, 6, 11, 0) 1.6px);
+    background-size: 5px 5px;
+  }
+
+  /* Vidro ESCURO: selo e botão por cima da arte. A arte é escura nos dois
+     temas, então este vidro não troca com o tema. */
+  .vidro-sobre-arte {
+    background: rgba(11, 10, 17, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    color: #f6f5fa;
+  }
+
+  /* --- Entrada ----------------------------------------------------------- */
+  /* O cartão das telas de autenticação: vidro espesso sobre o mural, com um
+     reflexo no canto e o brilho lima subindo do pé. */
+  .cartao-de-entrada {
+    border-radius: 30px;
+    background:
+      radial-gradient(120% 70% at 0% 0%, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 45%),
+      linear-gradient(180deg, rgba(32, 30, 44, 0.7) 0%, rgba(14, 13, 20, 0.8) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      inset 0 -50px 90px -60px rgba(188, 242, 63, 0.35),
+      0 50px 120px -30px rgba(0, 0, 0, 0.95);
+    backdrop-filter: blur(30px) saturate(160%);
+    -webkit-backdrop-filter: blur(30px) saturate(160%);
+  }
+
+  /* --- Site (landing page) ------------------------------------------------
+     A página de apresentação fala mais alto que o sistema: títulos serifados
+     de 36 a 108px, números gigantes e animação contínua. Tudo isso fica AQUI,
+     numa família fechada com prefixo `site-`, e não vaza para o app — lá vale
+     "um movimento automático por tela" e a escala `--text-*`.
+     Os títulos usam clamp(): do tamanho do desenho a 1440 até um piso legível
+     no celular, sem media query por título. */
+  .site-titulo-heroi {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: clamp(3.25rem, 7.2vw, 6.5rem); /* 104 */
+    line-height: 0.93;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .site-titulo {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: clamp(2.5rem, 5vw, 4.5rem); /* 72 */
+    line-height: 0.98;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .site-titulo-fim {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: clamp(3.25rem, 7.5vw, 6.75rem); /* 108 */
+    line-height: 0.92;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  /* 36 — "Monte o orçamento" */
+  .site-titulo-passo {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1;
+    letter-spacing: -0.015em;
+  }
+  /* 30 — a frase em itálico ao lado do preço */
+  .site-citacao {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 1.875rem;
+    line-height: 1.2;
+  }
+  /* 15 — "O PROBLEMA", "COMO FUNCIONA": condensada, com traço antes. */
+  .site-sobrancelha {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    font-stretch: 66%;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+  /* 104 — "964" no cartão de ponto de equilíbrio */
+  .site-numero {
+    font-size: 6.5rem;
+    font-weight: 600;
+    letter-spacing: -0.05em;
+    line-height: 0.85;
+  }
+  /* 124 — "120" do preço, condensado como cartaz */
+  .site-preco {
+    font-size: 7.75rem;
+    font-weight: 700;
+    font-stretch: 66%;
+    letter-spacing: -0.02em;
+    line-height: 0.85;
+  }
+  /* 36 e 46 — o conteúdo de "célula de planilha" dos cartões de problema */
+  .site-celula {
+    font-size: 2.25rem;
+    line-height: 1.1;
+  }
+  .site-celula-grande {
+    font-size: 2.875rem;
+    line-height: 1.1;
+  }
+  /* 21 — o título dos cartazes pequenos (hero, recursos, mural final) */
+  .cartaz-mini {
+    font-size: 1.3125rem;
+    line-height: 0.92;
+  }
+
+  /* A grade de planilha ao fundo: linhas a cada 30px, colunas a cada 96px. */
+  .site-grade-de-planilha {
+    background-color: #0c0b12;
+    background-image:
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 30px),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 96px);
+  }
+
+  /* 44 — a frase de abertura das telas de entrada, em Instrument Serif. A
+     serifada é a voz da PORTA: entrada e landing, nunca o sistema. */
+  .titulo-de-entrada {
+    font-family: var(--font-serif);
+    font-size: 2.75rem;
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+}
+
+/* --- Animações do site (landing). Só a landing usa; o app tem as suas acima.
+   O bloco de prefers-reduced-motion logo abaixo desliga todas. --- */
+@keyframes site-subir {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes site-flutuar {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-12px);
+  }
+}
+@keyframes site-flutuar-inclinado {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-16px) rotate(1deg);
+  }
+}
+@keyframes site-facho-esquerdo {
+  0%,
+  100% {
+    transform: rotate(-26deg);
+  }
+  50% {
+    transform: rotate(-12deg);
+  }
+}
+@keyframes site-facho-direito {
+  0%,
+  100% {
+    transform: rotate(28deg);
+  }
+  50% {
+    transform: rotate(13deg);
+  }
+}
+@keyframes site-facho-meio {
+  0%,
+  100% {
+    transform: rotate(6deg);
+    opacity: 0.7;
+  }
+  50% {
+    transform: rotate(-6deg);
+    opacity: 1;
+  }
+}
+@keyframes site-pulso-lima {
+  0% {
+    box-shadow: 0 0 0 0 rgba(188, 242, 63, 0.65);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 12px rgba(188, 242, 63, 0);
+  }
+}
+@keyframes site-pulso-ambar {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 194, 75, 0.55);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 10px rgba(255, 194, 75, 0);
+  }
+}
+@keyframes site-piscar {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes site-crescer {
+  0% {
+    transform: scaleY(0.06);
+  }
+  30%,
+  86% {
+    transform: scaleY(1);
+  }
+  100% {
+    transform: scaleY(0.06);
+  }
+}
+@keyframes site-crescer-x {
+  0% {
+    transform: scaleX(0);
+  }
+  35%,
+  86% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}
+@keyframes site-girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes site-reflexo {
+  0%,
+  55% {
+    transform: translateX(-160%) skewX(-18deg);
+  }
+  85%,
+  100% {
+    transform: translateX(420%) skewX(-18deg);
+  }
+}
+@keyframes site-aviso {
+  0%,
+  6% {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  14%,
+  82% {
+    opacity: 1;
+    transform: none;
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+@keyframes site-varrer {
+  0% {
+    transform: translateX(-120%);
+  }
+  60%,
+  100% {
+    transform: translateX(260%);
+  }
+}
+@keyframes site-deriva {
+  from {
+    transform: rotate(-11deg) translateY(0);
+  }
+  to {
+    transform: rotate(-11deg) translateY(-360px);
+  }
+}
+@keyframes site-brilhar {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+@keyframes site-marcar {
+  0%,
+  35% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  45%,
+  88% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+@keyframes site-fluxo {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 48px 0;
   }
 }
 

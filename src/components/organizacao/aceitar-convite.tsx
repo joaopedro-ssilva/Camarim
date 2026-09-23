@@ -3,6 +3,7 @@
 import { useMutation } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { CartaoDeEntrada, Destaque } from '@/components/layout/cartao-de-entrada'
 import { Botao } from '@/components/ui/botao'
 import { Esqueleto } from '@/components/ui/basicos'
 import { authClient, mensagemDeAuth, useSession } from '@/lib/auth-client'
@@ -50,22 +51,23 @@ export function AceitarConvite({
     },
   })
 
-  const cabecalho = (
+  const titulo = (
     <>
-      <h1 className="display text-2xl font-bold text-tinta-forte">Convite para {organizacao}</h1>
-      <p className="text-sm leading-relaxed text-tinta3">
-        O convite é para <strong className="text-tinta2">{email}</strong>, como{' '}
-        <strong className="text-tinta2">{papel.toLocaleLowerCase('pt-BR')}</strong>.
-      </p>
+      Convite para <Destaque>{organizacao}</Destaque>
+    </>
+  )
+  const apoio = (
+    <>
+      O convite é para <strong className="text-tinta">{email}</strong>, como{' '}
+      <strong className="text-tinta">{papel.toLocaleLowerCase('pt-BR')}</strong>.
     </>
   )
 
   if (isPending) {
     return (
-      <div className="flex flex-col gap-3">
-        {cabecalho}
-        <Esqueleto className="mt-2 h-9 w-full" />
-      </div>
+      <CartaoDeEntrada titulo={titulo} apoio={apoio}>
+        <Esqueleto className="h-11 w-full" />
+      </CartaoDeEntrada>
     )
   }
 
@@ -74,8 +76,7 @@ export function AceitarConvite({
   const emailDivergente = Boolean(logadoComo && logadoComo !== email)
 
   return (
-    <div className="flex flex-col gap-3">
-      {cabecalho}
+    <CartaoDeEntrada titulo={titulo} apoio={apoio}>
 
       {naoLogado ? (
         <>
@@ -123,6 +124,6 @@ export function AceitarConvite({
           </Botao>
         </>
       )}
-    </div>
+    </CartaoDeEntrada>
   )
 }

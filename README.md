@@ -14,11 +14,12 @@ npm install
 cp .env.example .env.local          # ajuste BETTER_AUTH_SECRET
 npm run docker:up                   # Postgres na porta 5433
 npm run db:migrate                  # migrations + RLS + constraints + papel de aplicação
-npm run db:seed                     # organização de exemplo com 4 eventos preenchidos
+npm run db:seed                     # organização de exemplo: 5 festas, 14 eventos
 npm run dev
 ```
 
-Abra http://localhost:3000 e entre com **demo@camarim.local** / **camarim123**.
+Abra http://localhost:3000 — a raiz é a landing page — e entre em `/entrar` com
+**demo@camarim.local** / **camarim123**. Logado, a raiz leva direto ao Início.
 
 Sem `RESEND_API_KEY` os e-mails transacionais vão para o console — dá para percorrer o fluxo de
 verificação e de convite sem conta na Resend. Sem `SENTRY_DSN`, o Sentry fica desligado e o

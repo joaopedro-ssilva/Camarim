@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
+import { CartaoDeEntrada, Destaque } from '@/components/layout/cartao-de-entrada'
 import { Botao } from '@/components/ui/botao'
 import { Campo, Entrada } from '@/components/ui/campo'
 import { authClient } from '@/lib/auth-client'
@@ -59,36 +60,39 @@ export default function PaginaDeCriacaoDeOrganizacao() {
   }
 
   return (
-    <form onSubmit={enviar} className="vidro flex flex-col gap-5 rounded-[var(--raio-grande)] p-7">
-      <div>
-        <h1 className="display text-2xl font-bold text-tinta-forte">Sua organização</h1>
-        <p className="mt-1 text-sm leading-relaxed text-tinta3">
-          o nome da produtora ou da casa. é o que aparece no topo do sistema e nos convites.
-        </p>
-      </div>
+    <CartaoDeEntrada
+      titulo={
+        <>
+          Dê nome à sua <Destaque>produtora.</Destaque>
+        </>
+      }
+      apoio="O nome da produtora ou da casa. É o que aparece no topo do sistema e nos convites."
+    >
+      <form onSubmit={enviar} className="flex flex-col gap-5">
 
-      <Campo rotulo="Nome" obrigatorio>
-        {(props) => (
-          <Entrada
-            {...props}
-            required
-            autoFocus
-            placeholder="Produtora Meia-Noite"
-            value={nome}
-            onChange={(evento) => setNome(evento.target.value)}
-          />
-        )}
-      </Campo>
+        <Campo rotulo="Nome" obrigatorio>
+          {(props) => (
+            <Entrada
+              {...props}
+              required
+              autoFocus
+              placeholder="Produtora Meia-Noite"
+              value={nome}
+              onChange={(evento) => setNome(evento.target.value)}
+            />
+          )}
+        </Campo>
 
-      {erro ? (
-        <p role="alert" className="text-sm text-critico first-letter:uppercase">
-          {erro}
-        </p>
-      ) : null}
+        {erro ? (
+          <p role="alert" className="text-sm text-critico first-letter:uppercase">
+            {erro}
+          </p>
+        ) : null}
 
-      <Botao type="submit" variante="primario" carregando={enviando} className="w-full">
-        Criar organização
-      </Botao>
-    </form>
+        <Botao type="submit" variante="primario" carregando={enviando} className="w-full">
+          Criar organização
+        </Botao>
+      </form>
+    </CartaoDeEntrada>
   )
 }

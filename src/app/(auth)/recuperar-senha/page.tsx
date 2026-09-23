@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
+import { CartaoDeEntrada, Destaque } from '@/components/layout/cartao-de-entrada'
 import { Botao } from '@/components/ui/botao'
 import { Campo, Entrada } from '@/components/ui/campo'
 import { requestPasswordReset } from '@/lib/auth-client'
@@ -27,46 +28,58 @@ export default function PaginaDeRecuperacao() {
 
   if (enviado) {
     return (
-      <div className="vidro flex flex-col gap-4 rounded-[var(--raio-grande)] p-7">
-        <h1 className="display text-2xl font-bold text-tinta-forte">Confira seu e-mail</h1>
-        <p className="text-sm leading-relaxed text-tinta2">
-          Se existe conta com <span className="text-tinta">{email}</span>, o link de redefinição
-          já está a caminho. ele vale por uma hora.
-        </p>
-        <Link href="/entrar" className="text-sm text-acento underline-offset-2 hover:underline">
+      <CartaoDeEntrada
+        titulo={
+          <>
+            Confira seu <Destaque>e-mail.</Destaque>
+          </>
+        }
+        apoio={
+          <>
+            Se existe conta com <span className="text-tinta">{email}</span>, o link de redefinição
+            já está a caminho. Ele vale por uma hora.
+          </>
+        }
+      >
+        <Link href="/entrar" className="text-sm font-semibold text-acento underline-offset-2 hover:underline">
           Voltar para entrar
         </Link>
-      </div>
+      </CartaoDeEntrada>
     )
   }
 
   return (
-    <form onSubmit={enviar} className="vidro flex flex-col gap-5 rounded-[var(--raio-grande)] p-7">
-      <div>
-        <h1 className="display text-2xl font-bold text-tinta-forte">Recuperar senha</h1>
-        <p className="mt-1 text-sm text-tinta3">Mandamos um link para criar outra.</p>
-      </div>
+    <CartaoDeEntrada
+      titulo={
+        <>
+          Esqueceu a <Destaque>senha?</Destaque>
+        </>
+      }
+      apoio="Mandamos um link para criar outra."
+    >
+      <form onSubmit={enviar} className="flex flex-col gap-5">
 
-      <Campo rotulo="E-mail">
-        {(props) => (
-          <Entrada
-            {...props}
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(evento) => setEmail(evento.target.value)}
-          />
-        )}
-      </Campo>
+        <Campo rotulo="E-mail">
+          {(props) => (
+            <Entrada
+              {...props}
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(evento) => setEmail(evento.target.value)}
+            />
+          )}
+        </Campo>
 
-      <Botao type="submit" variante="primario" carregando={enviando} className="w-full">
-        Enviar link
-      </Botao>
+        <Botao type="submit" variante="primario" carregando={enviando} className="w-full">
+          Enviar link
+        </Botao>
 
-      <Link href="/entrar" className="text-sm text-tinta3 underline-offset-2 hover:underline">
-        Voltar para entrar
-      </Link>
-    </form>
+        <Link href="/entrar" className="text-sm text-tinta3 underline-offset-2 hover:underline">
+          Voltar para entrar
+        </Link>
+      </form>
+    </CartaoDeEntrada>
   )
 }

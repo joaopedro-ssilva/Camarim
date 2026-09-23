@@ -1,4 +1,5 @@
 import { ListaDeEventos } from '@/components/eventos/lista-de-eventos'
+import { hojeISO } from '@/lib/dates'
 import { getContextoOrg } from '@/lib/tenant'
 import { podeExecutar } from '@/lib/papeis'
 import * as servicoDeEventos from '@/modules/eventos/service/evento.service'
@@ -32,6 +33,7 @@ export default async function PaginaDeEventos({
     <ListaDeEventos
       inicial={eventos}
       timezone={contexto.timezone}
+      hoje={hojeISO(contexto.timezone)}
       podeEditar={podeEditar}
       abrirFormulario={podeEditar && parametros.novo === '1'}
     />

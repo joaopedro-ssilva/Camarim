@@ -262,6 +262,58 @@ export function IconeCamera(props: PropsIcone) {
   )
 }
 
+/** Grade de quatro: o modo "Cartaz" da tela Eventos. */
+export function IconeGrade(props: PropsIcone) {
+  return (
+    <Base strokeWidth={1.7} {...props}>
+      <rect x="4" y="4" width="7" height="7" rx="1.6" />
+      <rect x="13" y="4" width="7" height="7" rx="1.6" />
+      <rect x="4" y="13" width="7" height="7" rx="1.6" />
+      <rect x="13" y="13" width="7" height="7" rx="1.6" />
+    </Base>
+  )
+}
+
+/** Cadeado: campo de senha. */
+export function IconeCadeado(props: PropsIcone) {
+  return (
+    <Base strokeWidth={1.7} {...props}>
+      <rect x="4.6" y="10.4" width="14.8" height="10.2" rx="2.6" />
+      <path d="M8 10.4V7.6a4 4 0 0 1 8 0v2.8" />
+    </Base>
+  )
+}
+
+/** Olho: mostrar a senha. */
+export function IconeOlho(props: PropsIcone) {
+  return (
+    <Base strokeWidth={1.7} {...props}>
+      <path d="M2.6 12S6 5.6 12 5.6 21.4 12 21.4 12 18 18.4 12 18.4 2.6 12 2.6 12z" />
+      <circle cx="12" cy="12" r="2.8" />
+    </Base>
+  )
+}
+
+/** Olho riscado: esconder a senha de novo. */
+export function IconeOlhoFechado(props: PropsIcone) {
+  return (
+    <Base strokeWidth={1.7} {...props}>
+      <path d="M2.6 12S6 5.6 12 5.6 21.4 12 21.4 12 18 18.4 12 18.4 2.6 12 2.6 12z" />
+      <circle cx="12" cy="12" r="2.8" />
+      <path d="M4 20 20 4" />
+    </Base>
+  )
+}
+
+/** Seta para a direita: "Entrar →". */
+export function IconeSetaDireita(props: PropsIcone) {
+  return (
+    <Base strokeWidth={2.2} {...props}>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </Base>
+  )
+}
+
 // --- sinais ---------------------------------------------------------------
 
 /** Alerta: triângulo. Para aviso de atenção. */

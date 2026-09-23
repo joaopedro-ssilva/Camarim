@@ -1,17 +1,20 @@
 import type { Metadata, Viewport } from 'next'
-import { Archivo, Syne } from 'next/font/google'
+import { Archivo, Instrument_Serif, Syne } from 'next/font/google'
 import { Provedores } from '@/components/providers/provedores'
 import { NOME_DO_PRODUTO, TITULO_COMPLETO } from '@/lib/marca'
 import { CHAVE_TEMA } from '@/lib/tema'
 import './globals.css'
 
 /**
- * Duas famílias, com papéis que não se cruzam (design system, seção Tipografia):
+ * Três famílias, com papéis que não se cruzam (design system, seção Tipografia):
  *
  * - **Syne** é a VOZ: marca, título de página e frase de abertura. Largura de
  *   letra incomum, então nunca abaixo de 18px e nunca em parágrafo corrido.
  * - **Archivo** é o DADO: todo o resto. Algarismos tabulares em tabela, card
- *   de indicador e gráfico — coluna de valor nunca dança.
+ *   de indicador e gráfico — coluna de valor nunca dança. Condensada (wdth 66),
+ *   é também a voz do CARTAZ — por isso o eixo de largura vem inteiro.
+ * - **Instrument Serif** é a PORTA: só a frase de abertura das telas de
+ *   entrada. Um peso, com itálico.
  */
 const archivo = Archivo({
   subsets: ['latin'],
@@ -25,6 +28,14 @@ const syne = Syne({
   variable: '--fonte-display',
   display: 'swap',
   weight: ['600', '700', '800'],
+})
+
+const instrumentSerif = Instrument_Serif({
+  subsets: ['latin'],
+  variable: '--fonte-serifada',
+  display: 'swap',
+  weight: '400',
+  style: ['normal', 'italic'],
 })
 
 /**
@@ -82,7 +93,7 @@ const SCRIPT_TEMA = `
 
 export default function LayoutRaiz({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" data-tema="escuro" className={`${archivo.variable} ${syne.variable}`} suppressHydrationWarning>
+    <html lang="pt-BR" data-tema="escuro" className={`${archivo.variable} ${syne.variable} ${instrumentSerif.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
       </head>

@@ -110,6 +110,7 @@ src/
   components/
     ui/                primitivos próprios sobre Radix
     layout/ grades/ inicio/ eventos/ relatorios/ cadastros/ providers/
+    site/              a landing page (rota /) — peças que NÃO entram no app
     grades/agrupar.ts  pasta por categoria, usada pelas grades e por contas a pagar
   lib/
     tenant.ts          getContextoOrg() — única forma de descobrir o tenant
@@ -237,9 +238,11 @@ quente 235–435 ms — igual ou pior. Não troque o bundler esperando ganho. Ve
 
 ## 8. Direção visual — design system "Noite / Lima / Violeta"
 
-A fonte da verdade visual é `Camarim — Design System.html`, na raiz, feito no Claude Design.
-**Ele vence a seção 10 da especificação e qualquer decisão visual anterior deste arquivo** —
-foi o que o dono do produto decidiu. Onde o design mudou feature ou estrutura (rascunho,
+O desenho veio do Claude Design: o design system e, depois, as telas Entrar e Eventos · cartaz.
+**Ele venceu a seção 10 da especificação e qualquer decisão visual anterior deste arquivo** —
+foi o que o dono do produto decidiu. Os HTML exportados foram implementados e saíram do
+repositório; **a fonte da verdade visual agora é o código**: os tokens de `globals.css` e esta
+seção. Onde o design mudou feature ou estrutura (rascunho,
 pagamento parcial, canal com taxa, uso da categoria), o design também venceu: DESAFIOS.md 1.38.
 
 Os tokens estão em `src/app/globals.css` com os nomes do design (`--noite-*`, `--lima-*`,
@@ -389,9 +392,10 @@ Toda tabela larga mora no seu próprio `overflow-x: auto` — dentro de `overflo
 
 ### Tipografia
 
-Duas famílias, pelo design, via `next/font/google`: **Syne** para display (título de página,
-título de modal, logotipo; classe `.display`, pesos 600/700/800) e **Archivo** para todo o
-resto. Cifra dominante: `.cifra`. Número em tabela: `.num` (figuras tabulares).
+Três famílias, pelo design, via `next/font/google`: **Syne** para display (título de página,
+título de modal, logotipo; classe `.display`, pesos 600/700/800), **Archivo** para todo o
+resto, e **Instrument Serif** só na PORTA (telas de entrada e landing, ver abaixo). Cifra
+dominante: `.cifra`. Número em tabela: `.num` (figuras tabulares).
 
 Escala (tokens em globals.css): `text-2xs` 11, `text-xs` 12,5, `text-sm` 14 (corpo),
 `text-base` 14,5, `text-md` 15, `text-lg` 19, `text-xl` 22, `text-2xl` 28 (título de página),
@@ -399,6 +403,31 @@ Escala (tokens em globals.css): `text-2xs` 11, `text-xs` 12,5, `text-sm` 14 (cor
 
 **Não existe nenhum `text-[Npx]` no projeto.** Tamanho que a escala não tem se discute na
 escala, não se escapa dela.
+
+### O cartaz e a porta: duas vozes fora da escala
+
+Duas famílias tipográficas fechadas moram em classes do globals.css, e não na escala `--text-*`,
+porque não valem para o resto da interface:
+
+- **Cartaz** (`.cartaz` + `.cartaz-secao/-grande/-titulo/-valor/-medio/-meta/-miudo/-mini/-glifo`):
+  Archivo condensado (`wdth` 66), caixa alta. Só no cartão de evento do modo Cartaz, nos
+  títulos "Próximas/Passadas" e nos cartazes decorativos (mural da entrada, landing).
+- **Porta** (`.titulo-de-entrada` e a família `.site-*`): Instrument Serif com o trecho final em
+  itálico lima (`<Destaque>` / `<Acende>`). Só nas telas de autenticação e na landing.
+
+A arte do cartaz (`ui/cartaz.tsx`) nasce da cor de identidade: dois focos de luz, dois brilhos
+e a retícula, com posições sorteadas pelo id do evento — mesmo evento, mesmo cartaz, no
+servidor e no cliente. **Toda camada de uma pilha em `grid-area: 1/1` é `relative`**: filtro e
+opacidade criam contexto de empilhamento e, sem isso, a arte cobre o conteúdo (DESAFIOS.md 1.40).
+
+**Eventos tem dois modos, estado local:** Cartaz (padrão; Próximas e Passadas pelo dia civil,
+foto pré-estruturada — DESAFIOS.md 1.39) e Tabela (a leitura densa). **Entrada e landing são
+sempre escuras**: o wrapper tem `data-tema="escuro"`, e o `:root` do globals.css também vale
+para esse atributo num elemento.
+
+**A landing (`/`, `components/site/`) pode o que o app não pode**: animação contínua, títulos
+de até 108px com `clamp()`, cor em quase tudo. É Server Component sem JavaScript de cliente
+(`<details>` nas perguntas, animação só CSS), e quem está logado é redirecionado ao Início.
 
 ### Caixa
 
@@ -519,6 +548,9 @@ sozinha não vai encontrá-los:
 | Pagamento PARCIAL, forma de pagamento e comprovante (só a forma) | migration 0008, `custos/comprovante.ts`, `api/custos/[id]/pagamento` |
 | Canal de venda com taxa; receita com canal | migration 0008, DESAFIOS.md 1.37 |
 | Seletor de organização na barra lateral; dados e exclusão da organização | `layout/casca.tsx`, `components/organizacao/` |
+| Eventos em **cartaz** (modo padrão) com foto pré-estruturada | `eventos/cartaz-de-evento.tsx`, `ui/cartaz.tsx`, migration 0009 |
+| Entrar com mural de cartazes, "manter conectado" e a mesma moldura em toda tela de auth | `app/(auth)/layout.tsx`, `layout/cartao-de-entrada.tsx` |
+| **Landing page** na rota `/` | `app/page.tsx`, `components/site/`, DESAFIOS.md 2.20 |
 
 **Pagamento parcial** é `valor_pago_centavos` com status binário: "Parcial" é DERIVADO (pendente
 com pago > 0) e "em aberto" é devido − pago em toda soma de pendência. **O comprovante é só a
@@ -648,5 +680,6 @@ Antes de aplicar migration destrutiva em produção, teste num branch do Neon.
   `^` de propósito).
 - **Não adicionar nada da lista "fora do escopo" da seção 2 da especificação sem perguntar
   antes.** Bilheteria, pagamento, upload de arquivo, integração com Meta/Instagram, ranking de
-  engajamento, cursos, landing page, rateio de custo entre eventos, acesso de usuário externo,
-  push, app nativo, offline, multi-idioma e multi-moeda estão todos fora.
+  engajamento, cursos, rateio de custo entre eventos, acesso de usuário externo, push, app
+  nativo, offline, multi-idioma e multi-moeda estão todos fora. (A landing page também estava
+  na lista; entrou a pedido do dono do produto — ver DESAFIOS.md 2.20.)

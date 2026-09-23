@@ -60,7 +60,7 @@ export function CabecalhoDePagina({
         </div>
         {apoio ? <div className="text-xs text-tinta3">{apoio}</div> : null}
       </div>
-      {acoes ? <div className="flex shrink-0 flex-wrap items-center gap-3">{acoes}</div> : null}
+      {acoes ? <div className="flex max-w-full flex-wrap items-center gap-3">{acoes}</div> : null}
     </header>
   )
 }
