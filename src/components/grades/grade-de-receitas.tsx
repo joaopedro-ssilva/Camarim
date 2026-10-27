@@ -134,7 +134,7 @@ export function GradeDeReceitas({
 
   const semRecebido = receitas.filter((receita) => receita.valorRealizadoCentavos === null)
 
-  function repetirEsperado() {
+  function repetirPrevisto() {
     for (const receita of semRecebido) {
       editar.mutate({
         id: receita.id,
@@ -328,7 +328,7 @@ export function GradeDeReceitas({
             </dl>
             <span aria-hidden className="hidden h-8 w-px bg-linha lg:block" />
             {podeEditar && semRecebido.length > 0 ? (
-              <Botao variante="fantasma" tamanho="sm" onClick={repetirEsperado}>
+              <Botao variante="fantasma" tamanho="sm" onClick={repetirPrevisto}>
                 Marcar {semRecebido.length === 1 ? 'a receita como recebida' : 'todas recebidas'}
               </Botao>
             ) : null}
@@ -377,14 +377,29 @@ export function GradeDeReceitas({
         </>
       ) : (
         <div className="overflow-x-auto">
-          <table className="grade-densa w-full min-w-[68rem]">
+          {/*
+            58rem = soma das larguras declaradas (50,25rem agrupado, 48,25rem
+            em Lista) mais a coluna de acoes. Eram 68rem, dimensionadas para
+            quando "Parte da receita" existia nos dois modos e "Previsto" tinha
+            8rem; manter o numero antigo faria a grade rolar de lado sem ter
+            coluna para mostrar.
+          */}
+          <table className="grade-densa w-full min-w-[58rem]">
             <thead>
               <tr>
                 <th className="w-9" />
                 <th className="w-[16rem] !pl-2.5">{agrupado ? 'Categoria · descrição' : 'Descrição'}</th>
                 {agrupado ? null : <th className="w-36">Categoria</th>}
-                <th className="w-44">Parte da receita</th>
-                <th className="w-32 text-right">{ROTULO_CENARIO_RECEITA.orcado}</th>
+                {/*
+                  "Parte da receita" e coluna do CABECALHO DE GRUPO: ali ela
+                  mostra a barra e o percentual que a categoria representa da
+                  receita prevista. No modo Lista nao existe grupo, e a coluna
+                  ficava 11rem vazia em TODA linha — o olho atravessava vao
+                  branco entre a categoria e o valor. Por isso ela so existe
+                  agrupada, espelhando a coluna Categoria, que faz o inverso.
+                */}
+                {agrupado ? <th className="w-44">Parte da receita</th> : null}
+                <th className="w-24 text-right">{ROTULO_CENARIO_RECEITA.orcado}</th>
                 <th className="w-28 text-right">{ROTULO_CENARIO_RECEITA.realizado}</th>
                 <th className="w-32">Situação</th>
                 {/* Sem largura: absorve a sobra, para os dados ficarem juntos à esquerda. */}
@@ -510,12 +525,12 @@ export function GradeDeReceitas({
                         />
                       </td>
                     )}
-                    <td />
+                    {agrupado ? <td /> : null}
                     <td>
                       <CelulaValor
                         linha={indice}
                         coluna="previsto"
-                        rotulo={`Esperado de ${daLinha}`}
+                        rotulo={`${ROTULO_CENARIO_RECEITA.orcado} de ${daLinha}`}
                         desabilitada={!podeEditar}
                         centavos={receita.valorPrevistoCentavos}
                         aoGravar={(valor) =>
@@ -552,7 +567,7 @@ export function GradeDeReceitas({
                     <td className="pr-2">
                       <span className="flex items-center justify-end gap-1">
                         {/*
-                          Receber confirma o esperado num clique; o campo
+                          Receber confirma o previsto num clique; o campo
                           continua ali para quem recebeu valor diferente. Só
                           aparece quando o recebido está VAZIO.
                         */}
@@ -566,7 +581,7 @@ export function GradeDeReceitas({
                                 mudanca: { valorRealizadoCentavos: receita.valorPrevistoCentavos },
                               })
                             }
-                            title={`Recebi o esperado de ${daLinha}`}
+                            title={`Recebi o previsto de ${daLinha}`}
                           >
                             <IconeConfere className="size-3.5" />
                             Receber
@@ -667,7 +682,7 @@ export function GradeDeReceitas({
           <IconeInfo className="size-4 shrink-0" />
           <span>
             O imposto de {formatarPercentual(impostoBps, impostoBps % 100 === 0 ? 0 : 1)} é calculado
-            sobre o total esperado:{' '}
+            sobre o total previsto:{' '}
             <Valor centavos={aplicarBps(totais.previsto, impostoBps)} className="font-semibold text-tinta" />
             . Ele já está descontado do resultado previsto lá em cima.
           </span>

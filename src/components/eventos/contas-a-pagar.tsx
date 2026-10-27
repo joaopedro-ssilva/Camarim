@@ -1,14 +1,13 @@
 'use client'
 
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Etiqueta, Valor, Vazio } from '@/components/ui/basicos'
 import { Botao } from '@/components/ui/botao'
 import { Campo, EntradaValor } from '@/components/ui/campo'
-import { IconeCalendario, IconeClipe, IconeConfere, IconeRecibo } from '@/components/ui/icones'
+import { IconeCalendario, IconeConfere, IconeRecibo } from '@/components/ui/icones'
 import { PontoDeCategoria } from '@/components/ui/identidade'
 import { ControleSegmentado } from '@/components/ui/segmentado'
 import { FiltroSimples, Selecao } from '@/components/ui/selecao'
-import { useAvisos } from '@/components/ui/avisos'
 import { agruparPorCategoria } from '@/components/grades/agrupar'
 import { useCustosDoEvento } from '@/components/grades/usar-custos'
 import { distanciaEmDias, formatarDataCurta, hojeISO } from '@/lib/dates'
@@ -21,10 +20,6 @@ import {
   textoDeCentavos,
 } from '@/lib/money'
 import { cn, plural } from '@/lib/ui'
-import {
-  ACEITE_DE_COMPROVANTE,
-  validarComprovante,
-} from '@/modules/custos/comprovante'
 import {
   FORMAS_PAGAMENTO,
   ROTULO_FORMA_PAGAMENTO,
@@ -42,7 +37,7 @@ type Visao = 'abertas' | 'pagas' | 'todas'
  * urgência. A categoria entra como filtro.
  *
  * Pagar abre o painel "Registrar pagamento" na própria linha: valor (total ou
- * parcial), data, forma e comprovante. Parcial deixa a conta em aberto com o
+ * parcial), data e forma. Parcial deixa a conta em aberto com o
  * restante, sem criar outra linha.
  *
  * Não busca nada: reusa `useCustosDoEvento`, a mesma chave de cache da grade, e
@@ -294,6 +289,7 @@ interface Pagamento {
   valorCentavos: number
   dataPagamento: string
   formaPagamento: FormaPagamento | null
+  /** Sempre null enquanto nao houver upload. Ver RegistrarPagamento. */
   comprovanteNome: string | null
   quitar: boolean
 }
@@ -395,9 +391,14 @@ function LinhaEmAberto({
  * O painel "Registrar pagamento" (design system, Contas a pagar).
  *
  * Valor já vem com o devido; baixar o valor faz um pagamento PARCIAL — a conta
- * continua em aberto com o restante. O comprovante é pré-estrutura: o arquivo é
- * validado e o NOME fica registrado, mas o envio ainda não existe (upload está
- * fora do MVP; ver `modules/custos/comprovante.ts`).
+ * continua em aberto com o restante.
+ *
+ * NÃO há campo de comprovante, e isso é decisão. Ele existiu aqui: aceitava o
+ * arquivo, validava, gravava o NOME e descartava o arquivo, porque upload está
+ * fora do escopo. Campo que recebe dado e não cumpre o que promete ensina o
+ * usuário a confiar no que não existe — e um comprovante que não se pode abrir
+ * depois é pior que nenhum. A coluna segue no banco e o validador segue em
+ * `modules/custos/comprovante.ts`: quando houver upload, a tela volta.
  */
 function RegistrarPagamento({
   devido,
@@ -412,13 +413,10 @@ function RegistrarPagamento({
   aoCancelar: () => void
   aoConfirmar: (pagamento: Pagamento) => void
 }) {
-  const avisos = useAvisos()
   const [valor, setValor] = useState(textoDeCentavos(devido))
   const [data, setData] = useState(hoje)
   const [forma, setForma] = useState<FormaPagamento>(formaAnterior ?? 'pix')
-  const [comprovante, setComprovante] = useState<string | null>(null)
   const [erro, setErro] = useState<string | undefined>()
-  const arquivo = useRef<HTMLInputElement | null>(null)
 
   const centavos = centavosDeTexto(valor)
   const parcial = centavos !== null && centavos > 0 && centavos < devido
@@ -432,7 +430,7 @@ function RegistrarPagamento({
       valorCentavos: centavos,
       dataPagamento: data,
       formaPagamento: forma,
-      comprovanteNome: comprovante,
+      comprovanteNome: null,
       quitar: centavos >= devido,
     })
   }
@@ -444,7 +442,7 @@ function RegistrarPagamento({
         <span className="text-xs text-tinta3">sai do caixa com a data que você escolher</span>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Campo rotulo="Valor pago" erro={erro}>
           {(props) => (
             <EntradaValor
@@ -485,43 +483,6 @@ function RegistrarPagamento({
                 rotulo: ROTULO_FORMA_PAGAMENTO[opcao],
               }))}
             />
-          )}
-        </Campo>
-        <Campo rotulo="Comprovante">
-          {(props) => (
-            <>
-              <input
-                ref={arquivo}
-                type="file"
-                accept={ACEITE_DE_COMPROVANTE}
-                className="sr-only"
-                tabIndex={-1}
-                onChange={(evento) => {
-                  const escolhido = evento.target.files?.[0]
-                  if (!escolhido) return
-                  const problema = validarComprovante(escolhido)
-                  if (problema) {
-                    avisos.falhou('Comprovante não aceito', problema)
-                    return
-                  }
-                  setComprovante(escolhido.name)
-                }}
-              />
-              <button
-                id={props.id}
-                type="button"
-                onClick={() => arquivo.current?.click()}
-                title="O arquivo fica registrado pelo nome; o envio chega numa próxima versão."
-                className={cn(
-                  'flex h-11.5 w-full items-center justify-center gap-2 rounded-[var(--raio)] border border-dashed px-3 text-sm',
-                  'transition-colors hover:border-acento-borda hover:text-tinta',
-                  comprovante ? 'border-acento-borda text-tinta' : 'border-linha-forte text-tinta2',
-                )}
-              >
-                <IconeClipe className="size-4 shrink-0" />
-                <span className="truncate">{comprovante ?? 'Anexar PDF ou foto'}</span>
-              </button>
-            </>
           )}
         </Campo>
       </div>
@@ -573,11 +534,6 @@ function LinhaPaga({
           <PontoDeCategoria nome={custo.categoriaNome} cor={custo.categoriaCor} />
           {custo.categoriaNome}
           {custo.formaPagamento ? ` · ${ROTULO_FORMA_PAGAMENTO[custo.formaPagamento]}` : null}
-          {custo.comprovanteNome ? (
-            <span className="inline-flex items-center gap-1 text-tinta2" title="Comprovante registrado">
-              · <IconeClipe className="size-3" /> {custo.comprovanteNome}
-            </span>
-          ) : null}
         </span>
       </div>
 

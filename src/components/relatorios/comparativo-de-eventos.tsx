@@ -24,6 +24,7 @@ import { cn, plural } from '@/lib/ui'
 import { entraNasAgregacoes, TOM_STATUS } from '@/modules/eventos/domain/evento'
 import { ROTULO_STATUS } from '@/modules/eventos/schema'
 import { margem, ticketMedio } from '@/modules/relatorios/domain/calculos'
+import { APURADO, PREVISTO } from '@/modules/relatorios/domain/cenario'
 import type { EventoNaLista } from '@/modules/eventos/types'
 import { reidratarEvento, type EventoNaListaSerializado } from '@/modules/eventos/wire'
 
@@ -301,8 +302,8 @@ export function ComparativoDeEventos({
                   : 'Resultado por evento'}
               </span>
               <span className="flex flex-wrap items-center gap-4.5 text-xs text-tinta2">
-                <Legenda cor="bg-acento">Apurado</Legenda>
-                <Legenda cor="bg-[#8b5cff]">Orçado</Legenda>
+                <Legenda cor="bg-acento">{APURADO}</Legenda>
+                <Legenda cor="bg-[#8b5cff]">{PREVISTO}</Legenda>
                 <Legenda cor="bg-[#ff4d6d]">Prejuízo</Legenda>
                 {pico > 0 ? (
                   <span className="num border-l border-white/10 pl-4 text-2xs text-tinta3">
@@ -611,7 +612,7 @@ function LinhaComparada({ evento, timezone }: { evento: EventoNaLista; timezone:
           semSimbolo
           className="block text-md font-semibold"
         />
-        {!apurado ? <span className="block text-2xs text-tinta3">orçado</span> : null}
+        {!apurado ? <span className="block text-2xs text-tinta3">previsto</span> : null}
       </td>
       <td className="whitespace-nowrap text-right text-sm font-semibold">
         {cenario.receitaLiquida === 0 ? (
@@ -657,7 +658,7 @@ function CartaoComparado({ evento, timezone }: { evento: EventoNaLista; timezone
           <span className="shrink-0 text-right">
             <Valor centavos={cenario.resultado} destacado lucro={evento.temRealizado} previsto={!evento.temRealizado} className="text-md" />
             {!evento.temRealizado ? (
-              <span className="block text-2xs text-tinta3">orçado</span>
+              <span className="block text-2xs text-tinta3">previsto</span>
             ) : null}
           </span>
         </div>

@@ -2,6 +2,7 @@ import { Barra, Valor, Vidro } from '@/components/ui/basicos'
 import { IconeSetaCima } from '@/components/ui/icones'
 import { formatarPercentual } from '@/lib/money'
 import { cn, plural } from '@/lib/ui'
+import { APURADO, PREVISTO } from '@/modules/relatorios/domain/cenario'
 import { GraficoDeMeses, type MesNoGrafico } from './grafico-de-meses'
 
 /**
@@ -64,14 +65,14 @@ export function ResultadoDoMes({
 
         <div className="flex flex-col gap-3">
           <LinhaDeConfronto
-            rotulo="Orçado"
+            rotulo={PREVISTO}
             valor={orcado}
             fracao={Math.abs(orcado) / escala}
             tom="violeta"
           />
           {eventosApurados > 0 ? (
             <LinhaDeConfronto
-              rotulo="Apurado"
+              rotulo={APURADO}
               valor={realizado}
               fracao={Math.abs(realizado) / escala}
               tom="lima"

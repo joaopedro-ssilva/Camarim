@@ -15,6 +15,7 @@ import {
 import { formatarPercentual } from '@/lib/money'
 import { cn, plural } from '@/lib/ui'
 import { ROTULO_STATUS, type StatusEvento } from '@/modules/eventos/schema'
+import { APURADO, PREVISTO } from '@/modules/relatorios/domain/cenario'
 import type { EventoNaLista } from '@/modules/eventos/types'
 
 const DIAS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB']
@@ -199,7 +200,7 @@ export function CartazDeEvento({
               estado === 'orcado' && '!text-[var(--valor-previsto)]',
             )}
           >
-            {estado === 'apagado' ? 'Fora das somas' : estado === 'apurado' ? 'Apurado' : 'Orçado'}
+            {estado === 'apagado' ? 'Fora das somas' : estado === 'apurado' ? APURADO : PREVISTO}
           </span>
           <Valor
             centavos={cenario.resultado}

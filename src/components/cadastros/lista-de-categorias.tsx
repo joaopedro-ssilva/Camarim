@@ -24,6 +24,7 @@ import {
   type NaturezaCategoria,
   type UsoCategoria,
 } from '@/modules/categorias/schema'
+import { APURADO } from '@/modules/relatorios/domain/cenario'
 import type { CategoriaVisivel } from '@/modules/categorias/types'
 
 export interface EmAbertoDaCategoria {
@@ -283,7 +284,7 @@ function PainelDeCategorias({
                   </>
                 ) : (
                   <>
-                    <th className="w-32 text-right">Apurado</th>
+                    <th className="w-32 text-right">{APURADO}</th>
                     <th className="w-16 text-right">Parte</th>
                   </>
                 )}

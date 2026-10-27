@@ -73,7 +73,7 @@ export function Heroi() {
         </div>
 
         <ul className="flex animate-[site-subir_1s_cubic-bezier(.2,.8,.2,1)_0.6s_both] flex-wrap items-center justify-center gap-x-6.5 gap-y-2 text-sm text-tinta2">
-          {['Orçado × apurado lado a lado', 'Contas com vencimento', 'Pagantes para zerar'].map((item) => (
+          {['Previsto × apurado lado a lado', 'Contas com vencimento', 'Pagantes para zerar'].map((item) => (
             <li key={item} className="flex items-center gap-2">
               <IconeConfere className="size-3.5 text-acento" />
               {item}

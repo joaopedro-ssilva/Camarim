@@ -185,7 +185,7 @@ function ValorDaLinha({ evento }: { evento: EventoNaLista }) {
         previsto={!evento.temRealizado}
         className="text-md font-semibold"
       />
-      {!evento.temRealizado ? <span className="mt-0.5 text-2xs text-tinta3">orçado</span> : null}
+      {!evento.temRealizado ? <span className="mt-0.5 text-2xs text-tinta3">previsto</span> : null}
     </span>
   )
 }

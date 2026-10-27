@@ -477,10 +477,10 @@ function Separador() {
 
 /**
  * O resumo do evento em vidro: a conta inteira, da esquerda para a direita.
- * Receita esperada − custos previstos − imposto = resultado.
+ * Receita prevista − custos previstos − imposto = resultado.
  *
  * O resultado fica numa caixa própria, na cor da regra 2: violeta enquanto é
- * previsão ("orçado"), lima depois que alguém apura valores.
+ * previsão ("previsto"), lima depois que alguém apura valores.
  */
 function ResumoDoEvento({
   resultado,
@@ -505,7 +505,7 @@ function ResumoDoEvento({
 
   return (
     <Vidro className="grid items-stretch gap-5 px-6.5 py-5 lg:grid-cols-[1fr_auto_1fr_auto_1fr_auto_minmax(15rem,1.15fr)] lg:gap-4">
-      <Parcela rotulo="Receita esperada" valor={orcado.receitaBruta}>
+      <Parcela rotulo="Receita prevista" valor={orcado.receitaBruta}>
         <Barra fracao={fracaoRecebida} altura="sm" className="mb-2.5 mt-3" />
         <Valor centavos={recebido} className="text-tinta2" /> recebido ·{' '}
         {Math.round(fracaoRecebida * 100)}%
@@ -542,7 +542,7 @@ function ResumoDoEvento({
           <span className="rotulo !text-tinta2">
             {temRealizado ? 'Resultado apurado' : 'Resultado previsto'}
           </span>
-          {!temRealizado ? <span className="text-2xs font-semibold text-previsto/85">orçado</span> : null}
+          {!temRealizado ? <span className="text-2xs font-semibold text-previsto/85">previsto</span> : null}
         </span>
         <Valor
           centavos={vale.resultado}

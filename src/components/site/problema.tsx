@@ -156,7 +156,7 @@ function CartaoDePlanilha({
 }
 
 const LINHAS: Array<[string, string, ReactNode]> = [
-  ['Orçado × real', 'Na mesma coluna, apagando o que era previsão', 'Orçado em violeta, apurado em lima, lado a lado'],
+  ['Previsto × real', 'Na mesma coluna, apagando o que era previsão', 'Previsto em violeta, apurado em lima, lado a lado'],
   ['Imposto', 'Lembrar de descontar na fórmula', 'Calculado sozinho sobre a receita bruta'],
   ['Contas a pagar', 'Uma aba que ninguém abre', 'Agrupadas por vencimento, com comprovante e pagamento parcial'],
   ['Ponto de equilíbrio', 'No chute', 'Quantos pagantes faltam, com a conta à mostra'],

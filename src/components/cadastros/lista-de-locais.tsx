@@ -276,7 +276,7 @@ function CartaoDeLocal({
                   <span className="num text-xs text-tinta3">{evento.data}</span>
                   <span className="truncate text-sm text-tinta">{evento.nome}</span>
                   <span className="flex items-baseline gap-1.5">
-                    {!evento.apurado ? <span className="text-2xs text-tinta3">orçado</span> : null}
+                    {!evento.apurado ? <span className="text-2xs text-tinta3">previsto</span> : null}
                     <Valor
                       centavos={evento.resultadoCentavos}
                       lucro={evento.apurado}

@@ -38,10 +38,10 @@ export function ComoFunciona() {
         <Passo
           numero="01"
           titulo="Monte o orçamento"
-          texto="Custos por categoria, receitas esperadas e imposto. O resultado previsto aparece na hora — com a conta à mostra."
+          texto="Custos por categoria, receitas previstas e imposto. O resultado previsto aparece na hora — com a conta à mostra."
         >
           <div className="vidro flex w-full flex-col gap-2.25 rounded-[16px] px-4.5 py-4">
-            <LinhaDeConta rotulo="Receita esperada" valor="R$ 237.000,00" />
+            <LinhaDeConta rotulo="Receita prevista" valor="R$ 237.000,00" />
             <LinhaDeConta rotulo="− Custos previstos" valor="R$ 106.400,00" />
             <LinhaDeConta rotulo="− Imposto · 8%" valor="R$ 18.960,00" />
             <span className="my-0.5 h-px bg-white/12" />
@@ -86,7 +86,7 @@ export function ComoFunciona() {
           texto="O que era orçado vira apurado. Você vê na hora se a festa bateu a meta — e compara com as anteriores."
         >
           <div className="vidro flex w-full flex-col gap-3.5 rounded-[16px] p-4.5">
-            <BarraComparada rotulo="Orçado" valor="R$ 9.800,00" largura="w-[76%]" apurado={false} />
+            <BarraComparada rotulo="Previsto" valor="R$ 9.800,00" largura="w-[76%]" apurado={false} />
             <BarraComparada rotulo="Apurado" valor="R$ 12.881,80" largura="w-full" apurado />
             <span className="self-start rounded-full border border-acento-borda bg-acento-suave px-2.5 py-1 text-xs font-semibold text-acento">
               31% acima do orçado
@@ -229,7 +229,7 @@ export function Recursos() {
             </div>
             <span className="num flex justify-between text-xs text-tinta3">
               <span>0</span>
-              <span className="text-acento">bilheteria esperada · 900</span>
+              <span className="text-acento">bilheteria prevista · 900</span>
               <span>1.200 lugares</span>
             </span>
             <span className="rounded-[10px] border border-white/6 bg-[rgba(7,6,11,0.5)] px-3 py-2.5 font-mono text-xs text-tinta3">
@@ -240,7 +240,7 @@ export function Recursos() {
 
         <Recurso
           titulo="Comparativo entre festas"
-          texto="Todas as edições lado a lado, ordenadas por resultado. Orçado, apurado e prejuízo em cores diferentes."
+          texto="Todas as edições lado a lado, ordenadas por resultado. Previsto, apurado e prejuízo em cores diferentes."
           brilho="188,242,63"
           className="lg:col-span-5"
         >
@@ -468,7 +468,7 @@ function GraficoDoComparativo() {
       </div>
       <span className="mt-2.5 flex gap-4 text-xs text-tinta2">
         <Legenda cor="bg-acento">apurado</Legenda>
-        <Legenda cor="bg-[#8b5cff]">orçado</Legenda>
+        <Legenda cor="bg-[#8b5cff]">previsto</Legenda>
         <Legenda cor="bg-[#ff4d6d]">prejuízo</Legenda>
       </span>
     </div>

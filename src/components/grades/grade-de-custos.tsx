@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { Contador, Etiqueta, Valor, Vazio } from '@/components/ui/basicos'
-import { IconeChevron, IconeLixeira, IconeMais, IconeRecibo } from '@/components/ui/icones'
+import { IconeChevron, IconeInfo, IconeLixeira, IconeMais, IconeRecibo } from '@/components/ui/icones'
 import { PontoDeCategoria } from '@/components/ui/identidade'
 import { ControleSegmentado } from '@/components/ui/segmentado'
 import { formatarDataCurta } from '@/lib/dates'
@@ -361,7 +361,7 @@ export function GradeDeCustos({
         <Vazio
           icone={<IconeRecibo />}
           titulo="Nenhum custo lançado"
-          descricao="Comece pelo cachê da atração. No próximo evento, duplicar já traz tudo isso pronto."
+          descricao={`Comece pelo cachê da atração: ${ROTULO_CENARIO_CUSTO.orcado.toLowerCase()} é o que você planeja gastar, ${ROTULO_CENARIO_CUSTO.realizado.toLowerCase()} é quanto acabou sendo. No próximo evento, duplicar já traz tudo isso pronto.`}
           acao={
             podeEditar ? (
               <Botao variante="secundario" onClick={adicionarLinha}>
@@ -440,8 +440,15 @@ export function GradeDeCustos({
                   <th className="w-48">Pessoa</th>
                   <th className="w-32">Tipo</th>
                   <th className="w-32">Vence</th>
-                  <th className="w-28 text-right">{ROTULO_CENARIO_CUSTO.orcado}</th>
-                  <th className="w-24 text-right">{ROTULO_CENARIO_CUSTO.realizado}</th>
+                  {/*
+                    As duas larguras trocaram de lugar quando a coluna "Pago"
+                    virou "Valor final": medido com Archivo 600 a 11px e o
+                    espacejamento do cabeçalho, "Previsto" pede 5,50rem e
+                    "Valor final" pede 6,77rem. Soma zero no min-width da
+                    tabela. Ver CLAUDE.md seção 8, "Meça, não estime".
+                  */}
+                  <th className="w-24 text-right">{ROTULO_CENARIO_CUSTO.orcado}</th>
+                  <th className="w-28 text-right">{ROTULO_CENARIO_CUSTO.realizado}</th>
                   <th className="w-32">Situação</th>
                   {/* Sem largura: é ESTA que absorve a sobra (table-layout no globals.css). */}
                   <th />
@@ -584,6 +591,27 @@ export function GradeDeCustos({
           </div>
         </>
       )}
+
+      {/*
+        A ÚNICA explicação dos três dinheiros que existe na aplicação.
+        Antes ela morava em comentário de código, o que serve ao programador e a
+        ninguém mais: a tela mostrava três números parecidos e nenhuma frase
+        dizendo qual é qual. Mesmo lugar e mesmo formato da nota do imposto na
+        grade de receitas — pé da tabela, uma linha, sem competir com o número.
+      */}
+      {custos.length > 0 ? (
+        <p className="flex items-start gap-2 border-t border-linha-sutil px-5 py-4 text-xs leading-relaxed text-tinta3">
+          <IconeInfo className="mt-px size-4 shrink-0" />
+          <span>
+            <span className="font-semibold text-tinta2">{ROTULO_CENARIO_CUSTO.orcado}</span> é o que
+            você planejou gastar;{' '}
+            <span className="font-semibold text-tinta2">{ROTULO_CENARIO_CUSTO.realizado}</span>, quanto
+            o custo acabou sendo. O que já saiu do caixa é o{' '}
+            <span className="font-semibold text-tinta2">pago</span>, e fica em Contas a pagar — um
+            cachê de valor final R$ 1.200 com R$ 600 de sinal tem R$ 600 pagos.
+          </span>
+        </p>
+      ) : null}
     </section>
   )
 
@@ -795,7 +823,7 @@ function LinhaDeCusto({
           <CelulaValor
             linha={indice}
             coluna="orcado"
-            rotulo={`Previsto de ${daLinha}`}
+            rotulo={`${ROTULO_CENARIO_CUSTO.orcado} de ${daLinha}`}
             desabilitada={!podeEditar}
             centavos={custo.percentualBps}
             aoGravar={(valor) => aoEditar({ percentual: ((valor ?? 0) / 100).toFixed(2) })}
@@ -805,7 +833,7 @@ function LinhaDeCusto({
           <CelulaValor
             linha={indice}
             coluna="orcado"
-            rotulo={`Previsto de ${daLinha}`}
+            rotulo={`${ROTULO_CENARIO_CUSTO.orcado} de ${daLinha}`}
             desabilitada={!podeEditar}
             centavos={custo.valorOrcadoCentavos}
             aoGravar={(valor) => aoEditar({ valorOrcadoCentavos: valor ?? 0 })}
@@ -818,15 +846,15 @@ function LinhaDeCusto({
       </td>
 
       {/*
-        Pago de custo percentual é CALCULADO sobre a receita realizada, não
-        digitado (ver relatorios/domain/calculos.ts).
+        O valor final de um custo percentual é CALCULADO sobre a receita
+        realizada, não digitado (ver relatorios/domain/calculos.ts).
       */}
       <td>
         {ehPercentual ? (
           <CelulaCalculada
             linha={indice}
             coluna="realizado"
-            rotulo={`Pago de ${daLinha}`}
+            rotulo={`${ROTULO_CENARIO_CUSTO.realizado} de ${daLinha}`}
             titulo={`${formatarPercentual(custo.percentualBps)} da receita realizada`}
           >
             <Valor centavos={aplicarBps(receitaBrutaRealizada, custo.percentualBps)} semSimbolo />
@@ -1074,7 +1102,7 @@ function CartaoDeCusto({
             <CelulaValor
               linha={indice}
               coluna="orcado"
-              rotulo={`Orçado de ${daLinha}`}
+              rotulo={`${ROTULO_CENARIO_CUSTO.orcado} de ${daLinha}`}
               desabilitada={!podeEditar}
               centavos={custo.percentualBps}
               aoGravar={(valor) => aoEditar({ percentual: ((valor ?? 0) / 100).toFixed(2) })}
@@ -1084,7 +1112,7 @@ function CartaoDeCusto({
             <CelulaValor
               linha={indice}
               coluna="orcado"
-              rotulo={`Orçado de ${daLinha}`}
+              rotulo={`${ROTULO_CENARIO_CUSTO.orcado} de ${daLinha}`}
               desabilitada={!podeEditar}
               centavos={custo.valorOrcadoCentavos}
               aoGravar={(valor) => aoEditar({ valorOrcadoCentavos: valor ?? 0 })}

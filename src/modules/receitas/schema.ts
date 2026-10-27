@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PREVISTO, RECEBIDO } from '@/modules/relatorios/domain/cenario'
 
 /**
  * Contratos da linha de receita.
@@ -64,11 +65,14 @@ export type EntradaReordenarReceitas = z.infer<typeof reordenarReceitas>
 /**
  * Como a tela CHAMA os dois cenarios de uma receita.
  *
- * Em receita o par certo nao e previsto/pago e sim esperado/recebido: dinheiro
- * que entra se recebe, nao se paga. Ver ROTULO_CENARIO_CUSTO em
- * modules/custos/schema.ts para o porque da troca de vocabulario.
+ * O lado do plano e a MESMA palavra do custo — "Previsto" —, porque e ali que
+ * a confusao morava: antes o Inicio dizia "Orcado", custos diziam "Previsto" e
+ * receitas diziam "Esperado", tres palavras para uma ideia.
+ *
+ * O lado do que aconteceu, nao: dinheiro que entra se RECEBE, nao se paga.
+ * Ver relatorios/domain/cenario.ts para o raciocinio inteiro.
  */
 export const ROTULO_CENARIO_RECEITA = {
-  orcado: "Esperado",
-  realizado: "Recebido",
+  orcado: PREVISTO,
+  realizado: RECEBIDO,
 } as const

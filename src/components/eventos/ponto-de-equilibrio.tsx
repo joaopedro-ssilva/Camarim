@@ -239,7 +239,7 @@ export function PontoDeEquilibrio({
 
             {pagantesEsperados !== null && folga !== null && folga < 0 ? (
               <FaixaDeAviso tom="atencao" icone={<IconeAlerta />}>
-                A bilheteria esperada — {plural(pagantesEsperados, 'pagante', 'pagantes')} a{' '}
+                A bilheteria prevista — {plural(pagantesEsperados, 'pagante', 'pagantes')} a{' '}
                 {formatarBRL(ticketMedioCentavos)} — fica{' '}
                 <span className="font-semibold text-atencao">
                   {plural(Math.abs(folga), 'pagante abaixo', 'pagantes abaixo')}
@@ -311,7 +311,7 @@ export function PontoDeEquilibrio({
 
 /**
  * A régua de lotação: violeta até o equilíbrio (o que ainda precisa
- * acontecer), marca lima na bilheteria esperada, escala até a capacidade.
+ * acontecer), marca lima na bilheteria prevista, escala até a capacidade.
  */
 function BarraDeEquilibrio({
   necessarios,
@@ -359,7 +359,7 @@ function BarraDeEquilibrio({
             className="num absolute -translate-x-1/2 whitespace-nowrap text-2xs font-semibold text-acento"
             style={{ left: pos(esperados) }}
           >
-            bilheteria esperada · {esperados.toLocaleString('pt-BR')}
+            bilheteria prevista · {esperados.toLocaleString('pt-BR')}
           </span>
         ) : null}
       </div>

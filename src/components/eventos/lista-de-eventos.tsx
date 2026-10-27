@@ -591,7 +591,7 @@ function LinhaDeEvento({
           previsto={estado === 'previsto'}
           className={cn('block text-md font-semibold', estado === 'apagado' && '!text-tinta3')}
         />
-        {!evento.temRealizado ? <span className="block text-2xs text-tinta3">orçado</span> : null}
+        {!evento.temRealizado ? <span className="block text-2xs text-tinta3">previsto</span> : null}
       </td>
       <td className="whitespace-nowrap text-right text-sm font-medium">
         {cenario.receitaLiquida === 0 ? (
@@ -681,7 +681,7 @@ function CartaoDeEvento({ evento, timezone }: { evento: EventoNaLista; timezone:
               className="text-md"
             />
             {!evento.temRealizado ? (
-              <span className="block text-2xs text-tinta3">orçado</span>
+              <span className="block text-2xs text-tinta3">previsto</span>
             ) : null}
           </span>
         </div>

@@ -145,6 +145,13 @@ export function ListaDeCanais({
               ticket médio {resumo.ticketMedioCentavos > 0 ? formatarBRL(resumo.ticketMedioCentavos) : '—'}
             </span>
           </Metrica>
+          {/*
+            Esta cifra e INFORMATIVA e o rotulo tem de dizer isso. Ela e a soma
+            da taxa de cada canal sobre o que aquele canal recebeu no mes, e nao
+            entra no resultado de evento nenhum (DESAFIOS.md 1.37). Numero com
+            cara de custo que nao aparece em nenhuma conta e da mesma familia de
+            defeito que "Pago" significar duas coisas: parece contar e nao conta.
+          */}
           <Metrica rotulo="Taxas e comissões">
             <Valor
               centavos={-resumo.taxasCentavos}
@@ -154,6 +161,9 @@ export function ListaDeCanais({
               {resumo.vendidoPorCanalCentavos > 0
                 ? `${formatarPercentual(razaoEmBps(resumo.taxasCentavos, resumo.vendidoPorCanalCentavos), 1)} do que foi vendido`
                 : 'nada vendido por canal no mês'}
+            </span>
+            <span className="text-2xs text-tinta3">
+              referência: não é descontada do resultado do evento
             </span>
           </Metrica>
         </dl>
@@ -462,7 +472,7 @@ function FormularioDeCanal({
         </div>
 
         {tipo === 'venda' ? (
-          <Campo rotulo="Taxa ou comissão" ajuda="Sobre o valor de cada venda. Zero se o canal não cobra.">
+          <Campo rotulo="Taxa ou comissão" ajuda="Sobre o valor de cada venda. Entra no total de taxas do mês, não no resultado do evento. Zero se o canal não cobra.">
             {(props) => (
               <EntradaValor
                 {...props}

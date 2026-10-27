@@ -157,7 +157,7 @@ function Inicio() {
         <div className="flex flex-col gap-2.5">
           <span className="rotulo !text-tinta2">Resultado do mês</span>
           <span className="cifra num text-2xl text-[var(--valor-apurado)]">R$ 134.077,44</span>
-          <BarraDaPrevia rotulo="Orçado" largura="w-[42%]" cor="bg-[linear-gradient(180deg,#8b5cff,#6e3ae8)]" atraso="[animation-delay:0.2s]" />
+          <BarraDaPrevia rotulo="Previsto" largura="w-[42%]" cor="bg-[linear-gradient(180deg,#8b5cff,#6e3ae8)]" atraso="[animation-delay:0.2s]" />
           <BarraDaPrevia rotulo="Apurado" largura="w-[92%]" cor="bg-[linear-gradient(180deg,#ddff7a,#bcf23f)]" atraso="[animation-delay:0.45s]" />
         </div>
         <div className="flex flex-col gap-2">

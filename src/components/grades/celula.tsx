@@ -54,7 +54,7 @@ interface PropsBase extends Coordenada {
   titulo?: string
   className?: string
   /**
-   * Nome acessível da célula: coluna + qual linha. Ex.: "Orçado de cachê
+   * Nome acessível da célula: coluna + qual linha. Ex.: "Previsto de cachê
    * headliner".
    *
    * Numa grade, o cabeçalho da coluna não chega ao leitor de tela quando o foco

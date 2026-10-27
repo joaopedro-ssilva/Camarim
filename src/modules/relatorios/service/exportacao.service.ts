@@ -16,6 +16,7 @@ import * as servicoDeCustos from '@/modules/custos/service/custo.service'
 import * as servicoDeEventos from '@/modules/eventos/service/evento.service'
 import * as servicoDeReceitas from '@/modules/receitas/service/receita.service'
 import { ROTULO_STATUS_PAGAMENTO, ROTULO_TIPO_VALOR } from '@/modules/custos/schema'
+import { APURADO, PREVISTO } from '../domain/cenario'
 import { dataParaCsv, montarCsv, nomeDeArquivo, valorParaCsv } from '../domain/csv'
 
 export interface ArquivoExportado {
@@ -70,7 +71,7 @@ export async function exportarEvento(eventoId: string): Promise<ArquivoExportado
     'Descrição',
     'Pessoa',
     'Tipo',
-    'Orçado',
+    PREVISTO,
     'Realizado',
     'Vencimento',
     'Status',
@@ -98,7 +99,7 @@ export async function exportarEvento(eventoId: string): Promise<ArquivoExportado
   }
   linhas.push([])
 
-  linhas.push(['RESUMO', 'Orçado', 'Realizado'])
+  linhas.push(['RESUMO', PREVISTO, APURADO])
   linhas.push([
     'Receita bruta',
     valorParaCsv(evento.orcado.receitaBruta),
