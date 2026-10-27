@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation'
 import { ApuracaoMensal } from '@/components/mensal/apuracao-mensal'
 import {
   primeiroDiaDoMes,
@@ -32,6 +33,18 @@ const MESES_NO_HISTORICO = 12
  */
 export default async function PaginaMensal() {
   const contexto = await getContextoOrg()
+
+  /*
+   * Esconder o item da barra lateral nao esconde a tela: a URL continua
+   * digitavel, e o usuario que desligou Mensal em Configuracoes a abriria
+   * por um link antigo ou pelo historico. `notFound()` e nao `redirect()`
+   * porque, para esta organizacao, esta rota de fato nao existe.
+   *
+   * Isto e simplificacao de interface, nao fronteira de seguranca: a API
+   * continua respondendo. Quem desligou a tela nao e adversario — e alguem que
+   * pediu menos tela.
+   */
+  if (!contexto.ajustes.mostrarMensal) notFound()
   const agora = partesNoTimezone(new Date(), contexto.timezone)
 
   const meses = ultimosMeses(MESES_NO_HISTORICO, contexto.timezone)

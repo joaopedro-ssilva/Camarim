@@ -6,7 +6,11 @@ import * as servicoDeCategorias from '@/modules/categorias/service/categoria.ser
 import { naoEncontrado } from '@/lib/erros'
 import * as repositorio from '../repository/organizacao.repo'
 import {
+  ajustesDaLinha,
+  atualizarAjustes,
   atualizarDadosDaOrganizacao,
+  type AjustesDeTela,
+  type EntradaAtualizarAjustes,
   type EntradaAtualizarDadosDaOrganizacao,
 } from '../schema'
 import type { EquipeVisivel } from '../types'
@@ -44,12 +48,60 @@ export async function obterPerfil(): Promise<{
   nomeFantasia: string | null
   timezone: string
   criadoEm: Date | null
+  ajustes: AjustesDeTela
+  onboardingEm: Date | null
 }> {
   const contexto = await getContextoOrg()
   const perfil = await comOrg(contexto.organizacaoId, (tx) =>
     repositorio.obterPerfil(contexto.organizacaoId, tx),
   )
-  return perfil ?? { nomeFantasia: null, timezone: TIMEZONE_PADRAO, criadoEm: null }
+  return {
+    nomeFantasia: perfil?.nomeFantasia ?? null,
+    timezone: perfil?.timezone ?? TIMEZONE_PADRAO,
+    criadoEm: perfil?.criadoEm ?? null,
+    ajustes: ajustesDaLinha(perfil),
+    onboardingEm: perfil?.onboardingEm ?? null,
+  }
+}
+
+/**
+ * Grava os ajustes de tela.
+ *
+ * Exige `gerenciar_cadastros` e nao `editar_dados`: esconder uma aba muda o que
+ * a EQUIPE INTEIRA ve, e isso nao e edicao de dado, e configuracao da conta.
+ *
+ * `marcarOnboarding` entra na MESMA transacao: as perguntas iniciais gravam
+ * ajuste e carimbam a data juntas, senao um erro no meio deixaria a organizacao
+ * com os ajustes escolhidos e o convite para responder de novo na tela.
+ */
+export async function salvarAjustes(
+  entradaBruta: EntradaAtualizarAjustes,
+  opcoes: { encerrarOnboarding?: boolean } = {},
+): Promise<AjustesDeTela> {
+  const contexto = await contextoComPermissao('gerenciar_cadastros')
+  const ajustes = atualizarAjustes.parse(entradaBruta)
+  await comOrg(contexto.organizacaoId, async (tx) => {
+    await repositorio.garantirPerfil(contexto.organizacaoId, tx, TIMEZONE_PADRAO)
+    await repositorio.atualizarAjustes(contexto.organizacaoId, tx, ajustes)
+    if (opcoes.encerrarOnboarding) {
+      await repositorio.marcarOnboarding(contexto.organizacaoId, tx, new Date())
+    }
+  })
+  return ajustes
+}
+
+/**
+ * Encerra as perguntas iniciais sem mexer em ajuste nenhum — e o "pular".
+ *
+ * Pular TEM de levar a um sistema funcionando: os padroes sao todos `true`,
+ * entao quem pula recebe o sistema de hoje inteiro e nunca mais ve o convite.
+ */
+export async function pularOnboarding(): Promise<void> {
+  const contexto = await contextoComPermissao('gerenciar_cadastros')
+  await comOrg(contexto.organizacaoId, async (tx) => {
+    await repositorio.garantirPerfil(contexto.organizacaoId, tx, TIMEZONE_PADRAO)
+    await repositorio.marcarOnboarding(contexto.organizacaoId, tx, new Date())
+  })
 }
 
 /**

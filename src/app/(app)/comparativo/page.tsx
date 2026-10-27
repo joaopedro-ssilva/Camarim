@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation'
 import { ComparativoDeEventos } from '@/components/relatorios/comparativo-de-eventos'
 import { getContextoOrg } from '@/lib/tenant'
 import * as servicoDeEventos from '@/modules/eventos/service/evento.service'
@@ -25,6 +26,18 @@ export default async function PaginaDeComparativo() {
     getContextoOrg(),
     servicoDeEventos.listar({}),
   ])
+
+  /*
+   * Esconder o item da barra lateral nao esconde a tela: a URL continua
+   * digitavel, e quem desligou Comparativo em Configuracoes a abriria por um
+   * link antigo ou pelo historico. `notFound()` e nao `redirect()` porque,
+   * para esta organizacao, esta rota de fato nao existe.
+   *
+   * Isto e simplificacao de interface, nao fronteira de seguranca: a API
+   * continua respondendo. Quem desligou a tela nao e adversario — e alguem
+   * que pediu menos tela.
+   */
+  if (!contexto.ajustes.mostrarComparativo) notFound()
 
   return <ComparativoDeEventos inicial={eventos} timezone={contexto.timezone} />
 }

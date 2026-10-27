@@ -7,7 +7,7 @@ import { CabecalhoDePagina, Rota, Voltar } from '@/components/layout/cabecalho'
 import { Botao } from '@/components/ui/botao'
 import { Barra, Etiqueta, Percentual, Selo, Valor, Vidro } from '@/components/ui/basicos'
 import { EmblemaDeEvento } from '@/components/ui/identidade'
-import { Abas } from '@/components/ui/abas'
+import { Abas, type DefinicaoAba } from '@/components/ui/abas'
 import { FaixaDeAviso } from '@/components/ui/faixa-de-aviso'
 import {
   IconeBaixar,
@@ -38,6 +38,7 @@ import { TOM_STATUS } from '@/modules/eventos/domain/evento'
 import { ROTULO_STATUS } from '@/modules/eventos/schema'
 import type { EventoDetalhado } from '@/modules/eventos/types'
 import type { CategoriaVisivel } from '@/modules/categorias/types'
+import type { AjustesDeTela } from '@/lib/ajustes'
 import type { CustoVisivel } from '@/modules/custos/types'
 import type { ReceitaVisivel } from '@/modules/receitas/types'
 import type { PessoaParaSelecao } from '@/modules/pessoas/types'
@@ -72,6 +73,7 @@ export function VisaoDoEvento({
   referenciaDeTicket,
   cronograma,
   canais,
+  ajustes,
 }: {
   evento: EventoDetalhado
   custosIniciais: CustoVisivel[]
@@ -84,6 +86,8 @@ export function VisaoDoEvento({
   referenciaDeTicket: { centavos: number; eventoNome: string } | null
   cronograma: Cronograma
   canais: CanalVisivel[]
+  /** Quais abas esta organização escolheu ver. Ver lib/ajustes.ts. */
+  ajustes: AjustesDeTela
 }) {
   const [abaAtiva, setAbaAtiva] = useState('custos')
   const [editando, setEditando] = useState(false)
@@ -320,10 +324,20 @@ export function VisaoDoEvento({
        * criaria contexto de rolagem e mataria o `position: sticky` do cabeçalho
        * da grade, que segura os nomes das colunas numa lista longa.
        */}
+      {/*
+        As abas são MONTADAS e não literais porque quatro delas dependem de
+        ajuste da organização. O `satisfies` dá o tipo às entradas e o `flatMap`
+        tira as desligadas — escrever `{cond ? aba : null}` dentro do literal
+        faria o `Abas` receber buraco e a contagem sair errada.
+
+        Custos e Receitas não têm ajuste, e isso é proposital: são o produto.
+        Organização que não quer lançar custo nem receita não quer este sistema.
+      */}
       <Abas
         ativa={abaAtiva}
         aoMudar={setAbaAtiva}
-        abas={[
+        abas={(
+          [
           {
             valor: 'custos',
             rotulo: 'Custos',
@@ -338,6 +352,7 @@ export function VisaoDoEvento({
                 receitaBrutaOrcada={resultado.orcado.receitaBruta}
                 receitaBrutaRealizada={resultado.realizado.receitaBruta}
                 podeEditar={podeEditar}
+                ajustes={ajustes}
               />
             ),
           },
@@ -353,11 +368,14 @@ export function VisaoDoEvento({
                 categorias={categoriasDeReceita}
                 impostoBps={evento.percentualImpostoBps}
                 podeEditar={podeEditar}
-                aoIrParaVendas={() => setAbaAtiva('vendas')}
+                comVendasExternas={ajustes.mostrarVendasExternas}
+                aoIrParaVendas={
+                  ajustes.mostrarVendasExternas ? () => setAbaAtiva('vendas') : undefined
+                }
               />
             ),
           },
-          {
+          ajustes.mostrarContasAPagar && {
             valor: 'contas',
             rotulo: 'Contas a pagar',
             contagem: pendentes,
@@ -373,7 +391,7 @@ export function VisaoDoEvento({
               />
             ),
           },
-          {
+          ajustes.mostrarVendasExternas && {
             valor: 'vendas',
             rotulo: 'Vendas externas',
             conteudo: (
@@ -386,7 +404,7 @@ export function VisaoDoEvento({
               />
             ),
           },
-          {
+          ajustes.mostrarDivulgacao && {
             /*
              * "Divulgação" (e não "Cronograma", como antes): o design nomeia a
              * aba pelo que ela serve — a campanha que enche a festa —, não pela
@@ -406,7 +424,7 @@ export function VisaoDoEvento({
               />
             ),
           },
-          {
+          ajustes.mostrarPontoDeEquilibrio && {
             valor: 'equilibrio',
             rotulo: 'Ponto de equilíbrio',
             conteudo: (
@@ -419,7 +437,8 @@ export function VisaoDoEvento({
               />
             ),
           },
-        ]}
+          ] satisfies Array<DefinicaoAba | false>
+        ).flatMap((aba) => (aba === false ? [] : [aba]))}
       />
 
       {/* Os formulários só montam quando abrem (DESAFIOS.md 1.17). */}

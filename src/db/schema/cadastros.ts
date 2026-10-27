@@ -13,6 +13,7 @@ import {
   numeric,
   pgTable,
   text,
+  timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
@@ -25,13 +26,56 @@ import {
 } from './comum'
 import { organization } from './auth'
 
-/** Extensão 1-para-1 de `organization`, para não tocar no schema do Better Auth. */
+/**
+ * Extensão 1-para-1 de `organization`, para não tocar no schema do Better Auth.
+ *
+ * Guarda também os AJUSTES DE TELA. Eles existem porque os perfis de produtor
+ * não pedem recursos diferentes: pedem QUANTIDADES diferentes da mesma tela.
+ * Quem faz uma festa por mês recebia seis abas, oito colunas e três valores por
+ * linha — o sistema inteiro de quem faz trinta.
+ *
+ * Três decisões sobre eles, e as três importam:
+ *
+ *  1. **Lista FIXA, não sistema de chaves de funcionalidade.** São oito telas e
+ *     cerca de dez chaves possíveis: testar as combinações de um mecanismo
+ *     genérico custa mais do que ele resolve. Coluna por ajuste, lida num lugar
+ *     só (`lib/tenant.ts`), e o typecheck cobra quem esquecer uma.
+ *  2. **Escondem, NUNCA apagam.** Desligar não toca em linha nenhuma de dado.
+ *     Quem desligar Divulgação e religar em seis meses encontra os posts que
+ *     escreveu. Apagar dado por configuração é a dívida que a especificação
+ *     manda evitar.
+ *  3. **Todo default é `true`.** Organização que já existe não muda de
+ *     comportamento ao migrar, e quem pular o questionário inicial recebe o
+ *     sistema de hoje, inteiro.
+ *
+ * `usarOrcamento` é o único que não esconde tela: ele decide se a linha de
+ * custo tem dois valores ou três. Ver modules/organizacao/schema.ts.
+ */
 export const perfilOrganizacao = pgTable('perfil_organizacao', {
   organizacaoId: uuid('organizacao_id')
     .primaryKey()
     .references(() => organization.id, { onDelete: 'cascade' }),
   nomeFantasia: text('nome_fantasia'),
   timezone: text('timezone').notNull().default('America/Sao_Paulo'),
+
+  /** Previsto E valor final na linha de custo. Desligado, é um valor só. */
+  usarOrcamento: boolean('usar_orcamento').notNull().default(true),
+  mostrarContasAPagar: boolean('mostrar_contas_a_pagar').notNull().default(true),
+  mostrarDivulgacao: boolean('mostrar_divulgacao').notNull().default(true),
+  mostrarVendasExternas: boolean('mostrar_vendas_externas').notNull().default(true),
+  mostrarPontoDeEquilibrio: boolean('mostrar_ponto_de_equilibrio').notNull().default(true),
+  mostrarComparativo: boolean('mostrar_comparativo').notNull().default(true),
+  mostrarMensal: boolean('mostrar_mensal').notNull().default(true),
+  /** A coluna Pessoa na grade de custos. Vazia em bebida, estrutura e taxas. */
+  mostrarPessoaNoCusto: boolean('mostrar_pessoa_no_custo').notNull().default(true),
+
+  /**
+   * Quando as perguntas iniciais foram respondidas. null = ainda não foram, e
+   * a organização vê o convite para responder. Data e não booleano: quem
+   * responde PULANDO também fica com data, e assim o convite não volta.
+   */
+  onboardingEm: timestamp('onboarding_em', { withTimezone: true }),
+
   ...colunasTempo(),
 })
 

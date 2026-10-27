@@ -19,6 +19,8 @@ import {
 import type { CustoVisivel } from '@/modules/custos/types'
 import { servePara } from '@/modules/categorias/schema'
 import type { CategoriaVisivel } from '@/modules/categorias/types'
+import type { AjustesDeTela } from '@/lib/ajustes'
+import { VALOR_UNICO } from '@/modules/relatorios/domain/cenario'
 import type { PessoaParaSelecao } from '@/modules/pessoas/types'
 import { CampoDoCartao, SetasDeOrdem } from './cartao'
 import { CelulaCalculada, CelulaData, CelulaSelecao, CelulaTexto, CelulaValor } from './celula'
@@ -48,6 +50,7 @@ export function GradeDeCustos({
   receitaBrutaOrcada,
   receitaBrutaRealizada,
   podeEditar,
+  ajustes,
 }: {
   eventoId: string
   inicial: CustoVisivel[]
@@ -56,6 +59,13 @@ export function GradeDeCustos({
   receitaBrutaOrcada: number
   receitaBrutaRealizada: number
   podeEditar: boolean
+  /**
+   * Quantas colunas esta organização quer. Dois ajustes mordem aqui:
+   * `mostrarPessoaNoCusto` tira uma coluna de 12rem que fica vazia em bebida,
+   * estrutura e taxas; `usarOrcamento` decide se a linha tem duas colunas de
+   * dinheiro ou uma. Ver lib/ajustes.ts.
+   */
+  ajustes: AjustesDeTela
 }) {
   const avisos = useAvisos()
   const ehCompacto = useEhCompacto()
@@ -66,6 +76,38 @@ export function GradeDeCustos({
   const [arrastando, setArrastando] = useState<number | null>(null)
   // Agrupado é o padrão: é como se lê um orçamento de festa.
   const [agrupado, setAgrupado] = useState(true)
+
+  /*
+   * MODO ORÇAMENTO
+   *
+   * Ligado, a linha tem duas colunas de dinheiro: Previsto e Valor final.
+   * Desligado, tem UMA, chamada Valor — e o segundo número não sai do banco,
+   * só para de ser digitável aqui.
+   *
+   * Por que isso basta, e por que não foi preciso mexer em cálculo nenhum: o
+   * botão "Pagar" da própria linha JÁ preenche o valor final com o previsto.
+   * Quem não planeja orçamento digita um número e clica em Pagar quando o
+   * dinheiro sai — e previsto, final e pago ficam coerentes sem que a tela
+   * tenha mostrado três campos.
+   *
+   * A tentação era a coluna única escrever os DOIS campos de uma vez. Seria
+   * errado: `temRealizado` passaria a ser verdadeiro em toda festa, e uma festa
+   * de dezembro apareceria como apurada em novembro, em lima, no Início e no
+   * comparativo. Ver relatorios/domain/calculos.ts.
+   *
+   * O que se perde: registrar que o cachê foi previsto em 1.000 e fechou em
+   * 1.200. É a troca que o ajuste oferece — e quem precisa disso religa o
+   * orçamento e encontra os dois campos como os deixou.
+   */
+  const comOrcamento = ajustes.usarOrcamento
+  const mostrarPessoa = ajustes.mostrarPessoaNoCusto
+
+  /*
+   * O mínimo da tabela é a soma das larguras declaradas, e ela MUDA com os
+   * ajustes: Pessoa vale 12rem e a segunda coluna de dinheiro 7rem. Número
+   * fixo faria a grade rolar de lado sem ter coluna para mostrar.
+   */
+  const minimoDaTabela = 66 - (mostrarPessoa ? 0 : 12) - (comOrcamento ? 0 : 7)
   const [recolhidas, setRecolhidas] = useState<Set<string>>(() => new Set())
 
   /**
@@ -308,12 +350,14 @@ export function GradeDeCustos({
 
       <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-3">
         <dl className="flex items-end gap-5">
-          <Total rotulo={ROTULO_CENARIO_CUSTO.orcado}>
+          <Total rotulo={comOrcamento ? ROTULO_CENARIO_CUSTO.orcado : VALOR_UNICO}>
             <Valor centavos={totais.orcado} className="text-sm font-semibold text-tinta-forte" />
           </Total>
-          <Total rotulo={ROTULO_CENARIO_CUSTO.realizado}>
-            <Valor centavos={totalPago} className="text-sm font-semibold text-tinta2" />
-          </Total>
+          {comOrcamento ? (
+            <Total rotulo={ROTULO_CENARIO_CUSTO.realizado}>
+              <Valor centavos={totalPago} className="text-sm font-semibold text-tinta2" />
+            </Total>
+          ) : null}
           <Total rotulo="Em aberto">
             <Valor
               centavos={totalEmAberto}
@@ -361,7 +405,11 @@ export function GradeDeCustos({
         <Vazio
           icone={<IconeRecibo />}
           titulo="Nenhum custo lançado"
-          descricao={`Comece pelo cachê da atração: ${ROTULO_CENARIO_CUSTO.orcado.toLowerCase()} é o que você planeja gastar, ${ROTULO_CENARIO_CUSTO.realizado.toLowerCase()} é quanto acabou sendo. No próximo evento, duplicar já traz tudo isso pronto.`}
+          descricao={
+            comOrcamento
+              ? `Comece pelo cachê da atração: ${ROTULO_CENARIO_CUSTO.orcado.toLowerCase()} é o que você planeja gastar, ${ROTULO_CENARIO_CUSTO.realizado.toLowerCase()} é quanto acabou sendo. No próximo evento, duplicar já traz tudo isso pronto.`
+              : 'Comece pelo cachê da atração. Um valor por linha, e o botão Pagar quando o dinheiro sair. No próximo evento, duplicar já traz tudo isso pronto.'
+          }
           acao={
             podeEditar ? (
               <Botao variante="secundario" onClick={adicionarLinha}>
@@ -394,6 +442,8 @@ export function GradeDeCustos({
                 podeEditar={podeEditar}
                 opcoesDeCategoria={opcoesDeCategoria}
                 opcoesDePessoa={opcoesDePessoa}
+                mostrarPessoa={mostrarPessoa}
+                comOrcamento={comOrcamento}
                 pessoas={pessoas}
                 receitaBrutaRealizada={receitaBrutaRealizada}
                 aoEditar={(mudanca) => editar.mutate({ id: custo.id, mudanca })}
@@ -429,7 +479,7 @@ export function GradeDeCustos({
               O mínimo é a soma das colunas: a grade rola de lado quando a
               janela não comporta, e nenhuma coluna corta um número.
             */}
-            <table className="grade-densa w-full min-w-[66rem]">
+            <table className="grade-densa w-full" style={{ minWidth: `${minimoDaTabela}rem` }}>
               <thead>
                 <tr>
                   <th className="w-9" />
@@ -437,18 +487,22 @@ export function GradeDeCustos({
                     {agrupado ? 'Categoria · descrição' : 'Descrição'}
                   </th>
                   {agrupado ? null : <th className="w-36">Categoria</th>}
-                  <th className="w-48">Pessoa</th>
+                  {mostrarPessoa ? <th className="w-48">Pessoa</th> : null}
                   <th className="w-32">Tipo</th>
                   <th className="w-32">Vence</th>
                   {/*
                     As duas larguras trocaram de lugar quando a coluna "Pago"
                     virou "Valor final": medido com Archivo 600 a 11px e o
-                    espacejamento do cabeçalho, "Previsto" pede 5,50rem e
-                    "Valor final" pede 6,77rem. Soma zero no min-width da
-                    tabela. Ver CLAUDE.md seção 8, "Meça, não estime".
+                    espacejamento do cabeçalho, "Previsto" pede 5,50rem,
+                    "Valor final" 6,77rem e "Valor" 4,06rem. Soma zero no
+                    min-width. Ver CLAUDE.md seção 8, "Meça, não estime".
                   */}
-                  <th className="w-24 text-right">{ROTULO_CENARIO_CUSTO.orcado}</th>
-                  <th className="w-28 text-right">{ROTULO_CENARIO_CUSTO.realizado}</th>
+                  <th className="w-24 text-right">
+                    {comOrcamento ? ROTULO_CENARIO_CUSTO.orcado : VALOR_UNICO}
+                  </th>
+                  {comOrcamento ? (
+                    <th className="w-28 text-right">{ROTULO_CENARIO_CUSTO.realizado}</th>
+                  ) : null}
                   <th className="w-32">Situação</th>
                   {/* Sem largura: é ESTA que absorve a sobra (table-layout no globals.css). */}
                   <th />
@@ -531,6 +585,8 @@ export function GradeDeCustos({
                             podeEditar={podeEditar}
                             opcoesDeCategoria={opcoesDeCategoria}
                             opcoesDePessoa={opcoesDePessoa}
+                            mostrarPessoa={mostrarPessoa}
+                            comOrcamento={comOrcamento}
                             pessoas={pessoas}
                             receitaBrutaRealizada={receitaBrutaRealizada}
                             arrastando={false}
@@ -558,6 +614,8 @@ export function GradeDeCustos({
                       podeEditar={podeEditar}
                       opcoesDeCategoria={opcoesDeCategoria}
                       opcoesDePessoa={opcoesDePessoa}
+                      mostrarPessoa={mostrarPessoa}
+                      comOrcamento={comOrcamento}
                       pessoas={pessoas}
                       receitaBrutaRealizada={receitaBrutaRealizada}
                       arrastando={arrastando === indice}
@@ -572,15 +630,25 @@ export function GradeDeCustos({
               <tfoot>
                 <tr className="bg-afundado">
                   <td />
-                  <td colSpan={agrupado ? 4 : 5} className="px-2.5 py-3 text-sm font-semibold text-tinta2">
+                  {/*
+                    Descrição + categoria + pessoa + tipo + vence, menos o que o
+                    ajuste escondeu. Errar aqui desalinha a linha de total das
+                    colunas de dinheiro, que é o pior lugar para desalinhar.
+                  */}
+                  <td
+                    colSpan={(agrupado ? 4 : 5) - (mostrarPessoa ? 0 : 1)}
+                    className="px-2.5 py-3 text-sm font-semibold text-tinta2"
+                  >
                     Total · {plural(custos.length, 'linha', 'linhas')}
                   </td>
                   <td className="px-2.5 py-3 text-right">
                     <Valor centavos={totais.orcado} destacado semSimbolo className="text-tinta-forte" />
                   </td>
-                  <td className="px-2.5 py-3 text-right">
-                    <Valor centavos={totalPago} destacado semSimbolo className="text-tinta2" />
-                  </td>
+                  {comOrcamento ? (
+                    <td className="px-2.5 py-3 text-right">
+                      <Valor centavos={totalPago} destacado semSimbolo className="text-tinta2" />
+                    </td>
+                  ) : null}
                   <td className="px-2.5 py-3 text-xs font-medium text-atencao">
                     {totais.pendentes > 0 ? `${totais.pendentes} em aberto` : ''}
                   </td>
@@ -602,14 +670,24 @@ export function GradeDeCustos({
       {custos.length > 0 ? (
         <p className="flex items-start gap-2 border-t border-linha-sutil px-5 py-4 text-xs leading-relaxed text-tinta3">
           <IconeInfo className="mt-px size-4 shrink-0" />
-          <span>
-            <span className="font-semibold text-tinta2">{ROTULO_CENARIO_CUSTO.orcado}</span> é o que
-            você planejou gastar;{' '}
-            <span className="font-semibold text-tinta2">{ROTULO_CENARIO_CUSTO.realizado}</span>, quanto
-            o custo acabou sendo. O que já saiu do caixa é o{' '}
-            <span className="font-semibold text-tinta2">pago</span>, e fica em Contas a pagar — um
-            cachê de valor final R$ 1.200 com R$ 600 de sinal tem R$ 600 pagos.
-          </span>
+          {comOrcamento ? (
+            <span>
+              <span className="font-semibold text-tinta2">{ROTULO_CENARIO_CUSTO.orcado}</span> é o
+              que você planejou gastar;{' '}
+              <span className="font-semibold text-tinta2">{ROTULO_CENARIO_CUSTO.realizado}</span>,
+              quanto o custo acabou sendo. O que já saiu do caixa é o{' '}
+              <span className="font-semibold text-tinta2">pago</span>, e fica em Contas a pagar —
+              um cachê de valor final R$ 1.200 com R$ 600 de sinal tem R$ 600 pagos.
+            </span>
+          ) : (
+            <span>
+              <span className="font-semibold text-tinta2">{VALOR_UNICO}</span> é quanto o custo é.
+              Clicar em <span className="font-semibold text-tinta2">Pagar</span> registra que o
+              dinheiro saiu. Para separar o que você planejou do que fechou, ligue{' '}
+              <span className="font-semibold text-tinta2">Planejar orçamento antes</span> em
+              Configurações.
+            </span>
+          )}
         </p>
       ) : null}
     </section>
@@ -640,6 +718,8 @@ function LinhaDeCusto({
   podeEditar,
   opcoesDeCategoria,
   opcoesDePessoa,
+  mostrarPessoa,
+  comOrcamento,
   pessoas,
   receitaBrutaRealizada,
   arrastando,
@@ -654,6 +734,8 @@ function LinhaDeCusto({
   podeEditar: boolean
   opcoesDeCategoria: Array<{ valor: string; rotulo: string }>
   opcoesDePessoa: Array<{ valor: string; rotulo: string }>
+  mostrarPessoa: boolean
+  comOrcamento: boolean
   pessoas: PessoaParaSelecao[]
   receitaBrutaRealizada: number
   arrastando: boolean
@@ -761,29 +843,31 @@ function LinhaDeCusto({
         </td>
       )}
 
-      <td>
-        <span className="flex items-center gap-1.5 pl-2.5">
-          {custo.pessoaNome ? (
-            <span
-              aria-hidden
-              className="grid size-6 shrink-0 place-items-center rounded-full border border-linha-forte bg-realce text-2xs font-bold tracking-tight text-tinta2"
-            >
-              {iniciais(custo.pessoaNome)}
-            </span>
-          ) : null}
-          <CelulaSelecao
-            linha={indice}
-            coluna="pessoa"
-            rotulo={`Pessoa de ${daLinha}`}
-            desabilitada={!podeEditar}
-            valor={custo.pessoaId}
-            placeholder="—"
-            opcoes={opcoesDePessoa}
-            aoGravar={escolherPessoa}
-            className={custo.pessoaNome ? '!pl-1' : '-ml-2.5'}
-          />
-        </span>
-      </td>
+      {mostrarPessoa ? (
+        <td>
+          <span className="flex items-center gap-1.5 pl-2.5">
+            {custo.pessoaNome ? (
+              <span
+                aria-hidden
+                className="grid size-6 shrink-0 place-items-center rounded-full border border-linha-forte bg-realce text-2xs font-bold tracking-tight text-tinta2"
+              >
+                {iniciais(custo.pessoaNome)}
+              </span>
+            ) : null}
+            <CelulaSelecao
+              linha={indice}
+              coluna="pessoa"
+              rotulo={`Pessoa de ${daLinha}`}
+              desabilitada={!podeEditar}
+              valor={custo.pessoaId}
+              placeholder="—"
+              opcoes={opcoesDePessoa}
+              aoGravar={escolherPessoa}
+              className={custo.pessoaNome ? '!pl-1' : '-ml-2.5'}
+            />
+          </span>
+        </td>
+      ) : null}
 
       <td>
         <CelulaSelecao
@@ -849,29 +933,31 @@ function LinhaDeCusto({
         O valor final de um custo percentual é CALCULADO sobre a receita
         realizada, não digitado (ver relatorios/domain/calculos.ts).
       */}
-      <td>
-        {ehPercentual ? (
-          <CelulaCalculada
-            linha={indice}
-            coluna="realizado"
-            rotulo={`${ROTULO_CENARIO_CUSTO.realizado} de ${daLinha}`}
-            titulo={`${formatarPercentual(custo.percentualBps)} da receita realizada`}
-          >
-            <Valor centavos={aplicarBps(receitaBrutaRealizada, custo.percentualBps)} semSimbolo />
-          </CelulaCalculada>
-        ) : (
-          <CelulaValor
-            linha={indice}
-            coluna="realizado"
-            rotulo={`${ROTULO_CENARIO_CUSTO.realizado} de ${daLinha}`}
-            desabilitada={!podeEditar}
-            centavos={custo.valorRealizadoCentavos}
-            permiteVazio
-            aoGravar={(valor) => aoEditar({ valorRealizadoCentavos: valor })}
-            className="text-tinta2"
-          />
-        )}
-      </td>
+      {comOrcamento ? (
+        <td>
+          {ehPercentual ? (
+            <CelulaCalculada
+              linha={indice}
+              coluna="realizado"
+              rotulo={`${ROTULO_CENARIO_CUSTO.realizado} de ${daLinha}`}
+              titulo={`${formatarPercentual(custo.percentualBps)} da receita realizada`}
+            >
+              <Valor centavos={aplicarBps(receitaBrutaRealizada, custo.percentualBps)} semSimbolo />
+            </CelulaCalculada>
+          ) : (
+            <CelulaValor
+              linha={indice}
+              coluna="realizado"
+              rotulo={`${ROTULO_CENARIO_CUSTO.realizado} de ${daLinha}`}
+              desabilitada={!podeEditar}
+              centavos={custo.valorRealizadoCentavos}
+              permiteVazio
+              aoGravar={(valor) => aoEditar({ valorRealizadoCentavos: valor })}
+              className="text-tinta2"
+            />
+          )}
+        </td>
+      ) : null}
 
       <td className="px-2.5">
         <SituacaoDoCusto custo={custo} />
@@ -978,6 +1064,8 @@ function CartaoDeCusto({
   podeEditar,
   opcoesDeCategoria,
   opcoesDePessoa,
+  mostrarPessoa,
+  comOrcamento,
   pessoas,
   receitaBrutaRealizada,
   aoEditar,
@@ -990,6 +1078,8 @@ function CartaoDeCusto({
   podeEditar: boolean
   opcoesDeCategoria: Array<{ valor: string; rotulo: string }>
   opcoesDePessoa: Array<{ valor: string; rotulo: string }>
+  mostrarPessoa: boolean
+  comOrcamento: boolean
   pessoas: PessoaParaSelecao[]
   receitaBrutaRealizada: number
   aoEditar: (mudanca: EntradaAtualizarCusto) => void
@@ -1057,30 +1147,32 @@ function CartaoDeCusto({
           />
         </CampoDoCartao>
 
-        <CampoDoCartao rotulo="Pessoa">
-          <CelulaSelecao
-            linha={indice}
-            coluna="pessoa"
-            rotulo={`Pessoa de ${daLinha}`}
-            desabilitada={!podeEditar}
-            valor={custo.pessoaId}
-            placeholder="—"
-            opcoes={opcoesDePessoa}
-            aoGravar={(valor) => {
-              const escolhida = pessoas.find((pessoa) => pessoa.id === valor)
-              const preencheValor =
-                escolhida?.valorPadraoCentavos != null &&
-                custo.valorOrcadoCentavos === 0 &&
-                custo.tipoValor === 'fixo'
-              aoEditar({
-                pessoaId: valor,
-                ...(preencheValor
-                  ? { valorOrcadoCentavos: escolhida.valorPadraoCentavos as number }
-                  : {}),
-              })
-            }}
-          />
-        </CampoDoCartao>
+        {mostrarPessoa ? (
+          <CampoDoCartao rotulo="Pessoa">
+            <CelulaSelecao
+              linha={indice}
+              coluna="pessoa"
+              rotulo={`Pessoa de ${daLinha}`}
+              desabilitada={!podeEditar}
+              valor={custo.pessoaId}
+              placeholder="—"
+              opcoes={opcoesDePessoa}
+              aoGravar={(valor) => {
+                const escolhida = pessoas.find((pessoa) => pessoa.id === valor)
+                const preencheValor =
+                  escolhida?.valorPadraoCentavos != null &&
+                  custo.valorOrcadoCentavos === 0 &&
+                  custo.tipoValor === 'fixo'
+                aoEditar({
+                  pessoaId: valor,
+                  ...(preencheValor
+                    ? { valorOrcadoCentavos: escolhida.valorPadraoCentavos as number }
+                    : {}),
+                })
+              }}
+            />
+          </CampoDoCartao>
+        ) : null}
 
         <CampoDoCartao rotulo="Tipo">
           <CelulaSelecao
@@ -1097,7 +1189,11 @@ function CartaoDeCusto({
           />
         </CampoDoCartao>
 
-        <CampoDoCartao rotulo={ehPercentual ? 'Percentual' : ROTULO_CENARIO_CUSTO.orcado}>
+        <CampoDoCartao
+          rotulo={
+            ehPercentual ? 'Percentual' : comOrcamento ? ROTULO_CENARIO_CUSTO.orcado : VALOR_UNICO
+          }
+        >
           {ehPercentual ? (
             <CelulaValor
               linha={indice}
@@ -1120,28 +1216,30 @@ function CartaoDeCusto({
           )}
         </CampoDoCartao>
 
-        <CampoDoCartao rotulo={ROTULO_CENARIO_CUSTO.realizado}>
-          {ehPercentual ? (
-            <CelulaCalculada
-              linha={indice}
-              coluna="realizado"
-              rotulo={`Realizado de ${daLinha}`}
-              titulo={`${formatarPercentual(custo.percentualBps)} da receita realizada`}
-            >
-              <Valor centavos={aplicarBps(receitaBrutaRealizada, custo.percentualBps)} semSimbolo />
-            </CelulaCalculada>
-          ) : (
-            <CelulaValor
-              linha={indice}
-              coluna="realizado"
-              rotulo={`Realizado de ${daLinha}`}
-              desabilitada={!podeEditar}
-              centavos={custo.valorRealizadoCentavos}
-              permiteVazio
-              aoGravar={(valor) => aoEditar({ valorRealizadoCentavos: valor })}
-            />
-          )}
-        </CampoDoCartao>
+        {comOrcamento ? (
+          <CampoDoCartao rotulo={ROTULO_CENARIO_CUSTO.realizado}>
+            {ehPercentual ? (
+              <CelulaCalculada
+                linha={indice}
+                coluna="realizado"
+                rotulo={`${ROTULO_CENARIO_CUSTO.realizado} de ${daLinha}`}
+                titulo={`${formatarPercentual(custo.percentualBps)} da receita realizada`}
+              >
+                <Valor centavos={aplicarBps(receitaBrutaRealizada, custo.percentualBps)} semSimbolo />
+              </CelulaCalculada>
+            ) : (
+              <CelulaValor
+                linha={indice}
+                coluna="realizado"
+                rotulo={`${ROTULO_CENARIO_CUSTO.realizado} de ${daLinha}`}
+                desabilitada={!podeEditar}
+                centavos={custo.valorRealizadoCentavos}
+                permiteVazio
+                aoGravar={(valor) => aoEditar({ valorRealizadoCentavos: valor })}
+              />
+            )}
+          </CampoDoCartao>
+        ) : null}
 
         <CampoDoCartao rotulo="Vencimento">
           <CelulaData

@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { Valor } from '@/components/ui/basicos'
 import { IconeCalendario, IconeChevron, IconePessoas, IconeRecibo } from '@/components/ui/icones'
+import type { AjustesDeTela } from '@/lib/ajustes'
 import { formatarHora } from '@/lib/dates'
 import { formatarBRL } from '@/lib/money'
 import { cn, plural } from '@/lib/ui'
@@ -25,6 +26,7 @@ export function Indicadores({
   equilibrio,
   ticketDeReferenciaCentavos,
   timezone,
+  ajustes,
 }: {
   totalEmAberto: number
   contasEmAberto: number
@@ -34,6 +36,8 @@ export function Indicadores({
   equilibrio: PontoDeEquilibrio | null
   ticketDeReferenciaCentavos: number | null
   timezone: string
+  /** Quais cartões esta organização vê. Ver lib/ajustes.ts. */
+  ajustes: AjustesDeTela
 }) {
   const acimaDaCapacidade =
     equilibrio?.viavel &&
@@ -42,33 +46,49 @@ export function Indicadores({
 
   const destinoDoProximo = proximo ? `/eventos/${proximo.id}` : '/eventos'
 
+  /*
+   * Quantas colunas a grade tem é quantos cartões existem. Fixar em três
+   * deixaria, com "A pagar" desligado, um vazio do tamanho de um cartão no fim
+   * da linha — moldura sem destino, que a seção 8 do CLAUDE.md chama de
+   * decoração.
+   */
+  const colunas = ajustes.mostrarContasAPagar ? 'md:grid-cols-3' : 'md:grid-cols-2'
+
   return (
-    <div className="grid gap-5 md:grid-cols-3">
-      <Cartao rotulo="A pagar em aberto" icone={<IconeRecibo />} tom="rosa" href={destinoDoProximo}>
-        {contasEmAberto === 0 ? (
-          <>
-            <Numero>Nada em aberto</Numero>
-            <Apoio>todos os custos lançados estão pagos</Apoio>
-          </>
-        ) : (
-          <>
-            <Numero>
-              <Valor centavos={totalEmAberto} />
-            </Numero>
-            <Apoio>
-              {plural(contasEmAberto, 'conta', 'contas')}
-              {contasVencidas > 0 ? (
-                <>
-                  ,{' '}
-                  <span className="font-semibold text-critico">
-                    {contasVencidas === 1 ? '1 vencida' : `${contasVencidas} vencidas`}
-                  </span>
-                </>
-              ) : null}
-            </Apoio>
-          </>
-        )}
-      </Cartao>
+    <div className={cn('grid gap-5', colunas)}>
+      {/*
+        Leva para a fila da organização, não para o próximo evento. O cartão soma
+        as contas de TODAS as festas; mandar para uma delas respondia uma
+        pergunta que o cartão não fez. Antes de /a-pagar existir não havia
+        destino certo para este clique.
+      */}
+      {ajustes.mostrarContasAPagar ? (
+        <Cartao rotulo="A pagar em aberto" icone={<IconeRecibo />} tom="rosa" href="/a-pagar">
+          {contasEmAberto === 0 ? (
+            <>
+              <Numero>Nada em aberto</Numero>
+              <Apoio>todos os custos lançados estão pagos</Apoio>
+            </>
+          ) : (
+            <>
+              <Numero>
+                <Valor centavos={totalEmAberto} />
+              </Numero>
+              <Apoio>
+                {plural(contasEmAberto, 'conta', 'contas')}
+                {contasVencidas > 0 ? (
+                  <>
+                    ,{' '}
+                    <span className="font-semibold text-critico">
+                      {contasVencidas === 1 ? '1 vencida' : `${contasVencidas} vencidas`}
+                    </span>
+                  </>
+                ) : null}
+              </Apoio>
+            </>
+          )}
+        </Cartao>
+      ) : null}
 
       <Cartao rotulo="Próxima festa" icone={<IconeCalendario />} tom="violeta" href={destinoDoProximo}>
         {proximo ? (

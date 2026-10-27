@@ -2,20 +2,37 @@
  * Perfil da organizacao: a extensao 1-para-1 de `organization`, para nao tocar
  * no schema gerado pelo Better Auth.
  */
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, isNull } from 'drizzle-orm'
 import type { Executor } from '@/db/escopo'
 import { invitation, member, organization, perfilOrganizacao, user } from '@/db/schema'
+import type { AjustesDeTela } from '../schema'
 import type { ConviteVisivel, MembroVisivel } from '../types'
+
+export type LinhaDePerfil = AjustesDeTela & {
+  nomeFantasia: string | null
+  timezone: string
+  criadoEm: Date
+  onboardingEm: Date | null
+}
 
 export async function obterPerfil(
   organizacaoId: string,
   executor: Executor,
-): Promise<{ nomeFantasia: string | null; timezone: string; criadoEm: Date } | null> {
+): Promise<LinhaDePerfil | null> {
   const linhas = await executor
     .select({
       nomeFantasia: perfilOrganizacao.nomeFantasia,
       timezone: perfilOrganizacao.timezone,
       criadoEm: perfilOrganizacao.criadoEm,
+      usarOrcamento: perfilOrganizacao.usarOrcamento,
+      mostrarContasAPagar: perfilOrganizacao.mostrarContasAPagar,
+      mostrarDivulgacao: perfilOrganizacao.mostrarDivulgacao,
+      mostrarVendasExternas: perfilOrganizacao.mostrarVendasExternas,
+      mostrarPontoDeEquilibrio: perfilOrganizacao.mostrarPontoDeEquilibrio,
+      mostrarComparativo: perfilOrganizacao.mostrarComparativo,
+      mostrarMensal: perfilOrganizacao.mostrarMensal,
+      mostrarPessoaNoCusto: perfilOrganizacao.mostrarPessoaNoCusto,
+      onboardingEm: perfilOrganizacao.onboardingEm,
     })
     .from(perfilOrganizacao)
     .where(eq(perfilOrganizacao.organizacaoId, organizacaoId))
@@ -33,6 +50,44 @@ export async function garantirPerfil(
     .insert(perfilOrganizacao)
     .values({ organizacaoId, timezone })
     .onConflictDoNothing({ target: perfilOrganizacao.organizacaoId })
+}
+
+/**
+ * Grava os ajustes de tela.
+ *
+ * Escreve os oito de uma vez, e nao "os que mudaram": a tela de Configuracoes
+ * manda o estado completo dos interruptores, e PATCH parcial de booleano abre a
+ * porta para dois cliques rapidos gravarem estados misturados.
+ */
+export async function atualizarAjustes(
+  organizacaoId: string,
+  executor: Executor,
+  ajustes: AjustesDeTela,
+): Promise<void> {
+  await executor
+    .update(perfilOrganizacao)
+    .set(ajustes)
+    .where(eq(perfilOrganizacao.organizacaoId, organizacaoId))
+}
+
+/**
+ * Carimba o fim das perguntas iniciais. Idempotente por `where`: so grava se
+ * ainda estava nulo, para responder de novo nao reescrever a data original.
+ */
+export async function marcarOnboarding(
+  organizacaoId: string,
+  executor: Executor,
+  quando: Date,
+): Promise<void> {
+  await executor
+    .update(perfilOrganizacao)
+    .set({ onboardingEm: quando })
+    .where(
+      and(
+        eq(perfilOrganizacao.organizacaoId, organizacaoId),
+        isNull(perfilOrganizacao.onboardingEm),
+      ),
+    )
 }
 
 export async function atualizarPerfil(

@@ -62,7 +62,8 @@ export default async function PaginaDoEvento({ params }: Contexto) {
         cronograma={cronograma}
         canais={canais}
         timezone={contexto.timezone}
-        podeEditar={podeExecutar(contexto.papel, 'editar_dados')}
+        ajustes={contexto.ajustes}
+      podeEditar={podeExecutar(contexto.papel, 'editar_dados')}
       />
     )
   } catch (erro) {

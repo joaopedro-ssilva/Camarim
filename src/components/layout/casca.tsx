@@ -3,7 +3,7 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Marca, SinalDaMarca } from '@/components/layout/marca'
 import { Botao } from '@/components/ui/botao'
 import { Tecla, useAtalho } from '@/components/ui/atalho'
@@ -20,12 +20,14 @@ import {
   IconeMegafone,
   IconeMensal,
   IconePessoas,
+  IconeRecibo,
   IconeTrocar,
 } from '@/components/ui/icones'
 import { useTema } from '@/components/providers/tema'
 import { authClient, signOut } from '@/lib/auth-client'
 import { ROTULO_PAPEL } from '@/lib/papeis'
 import type { ContextoOrg } from '@/lib/tenant'
+import type { AjustesDeTela, NomeDeAjuste } from '@/lib/ajustes'
 import { cn, iniciais } from '@/lib/ui'
 
 /**
@@ -47,6 +49,16 @@ interface Destino {
   /** Prefixo para marcar como ativo em subrotas. */
   prefixo?: string
   tecla?: string
+  /**
+   * Ajuste que governa este destino. Ausente = sempre visível.
+   *
+   * Fica na DEFINIÇÃO do destino, e não num `if` na renderização, por um motivo
+   * concreto: o atalho de teclado e a barra do celular leem esta mesma lista.
+   * Com o ajuste aqui, desligar uma tela esconde o item, apaga o atalho e tira
+   * da barra do celular de uma vez — e não há como esconder o item e esquecer o
+   * atalho, que deixaria uma tecla levando a uma tela escondida.
+   */
+  ajuste?: NomeDeAjuste
 }
 
 interface Grupo {
@@ -60,8 +72,9 @@ const GRUPOS: Grupo[] = [
     destinos: [
       { href: '/dashboard', rotulo: 'Início', Icone: IconeCasa, tecla: 'I' },
       { href: '/eventos', rotulo: 'Eventos', Icone: IconeCalendario, tecla: 'E' },
-      { href: '/comparativo', rotulo: 'Comparativo', Icone: IconeComparativo, tecla: 'C' },
-      { href: '/mensal', rotulo: 'Mensal', Icone: IconeMensal, tecla: 'M' },
+      { href: '/a-pagar', rotulo: 'Contas a pagar', Icone: IconeRecibo, tecla: 'P', ajuste: 'mostrarContasAPagar' },
+      { href: '/comparativo', rotulo: 'Comparativo', Icone: IconeComparativo, tecla: 'C', ajuste: 'mostrarComparativo' },
+      { href: '/mensal', rotulo: 'Mensal', Icone: IconeMensal, tecla: 'M', ajuste: 'mostrarMensal' },
     ],
   },
   {
@@ -83,7 +96,9 @@ const GRUPOS: Grupo[] = [
 const NO_CELULAR: Destino[] = [
   { href: '/dashboard', rotulo: 'Início', Icone: IconeCasa },
   { href: '/eventos', rotulo: 'Eventos', Icone: IconeCalendario },
-  { href: '/mensal', rotulo: 'Mensal', Icone: IconeMensal },
+  // A pagar entra no lugar de Mensal: pagar conta é o que se faz do telefone,
+  // na fila do banco; fechar o mês se faz sentado.
+  { href: '/a-pagar', rotulo: 'A pagar', Icone: IconeRecibo, ajuste: 'mostrarContasAPagar' },
   { href: '/cadastros/pessoas', rotulo: 'Cadastros', Icone: IconePessoas, prefixo: '/cadastros' },
 ]
 
@@ -92,9 +107,33 @@ function estaAtivo(caminho: string, destino: Destino): boolean {
   return caminho === prefixo || caminho.startsWith(`${prefixo}/`)
 }
 
+/** Destino sem ajuste, ou destino cujo ajuste está ligado. */
+function visivel(destino: Destino, ajustes: AjustesDeTela): boolean {
+  return destino.ajuste === undefined || ajustes[destino.ajuste]
+}
+
 export function Casca({ contexto, children }: { contexto: ContextoOrg; children: ReactNode }) {
   const caminho = usePathname()
   const router = useRouter()
+  const { ajustes } = contexto
+
+  /*
+   * A navegação filtrada pelos ajustes da organização. `useMemo` porque a régua
+   * lima do item ativo mede os itens num `useLayoutEffect`: lista nova a cada
+   * render remediria a cada render.
+   */
+  const grupos = useMemo(
+    () =>
+      GRUPOS.map((grupo) => ({
+        ...grupo,
+        destinos: grupo.destinos.filter((destino) => visivel(destino, ajustes)),
+      })).filter((grupo) => grupo.destinos.length > 0),
+    [ajustes],
+  )
+  const noCelular = useMemo(
+    () => NO_CELULAR.filter((destino) => visivel(destino, ajustes)),
+    [ajustes],
+  )
 
   useAtalho('i', () => router.push('/dashboard'), {
     descricao: 'Ir para o início',
@@ -104,13 +143,26 @@ export function Casca({ contexto, children }: { contexto: ContextoOrg; children:
     descricao: 'Ir para eventos',
     grupo: 'navegação',
   })
+  /*
+   * Atalho de tela escondida não existe: com `ativo: false` o `useAtalho` não
+   * registra. Sem isso a tecla levaria a uma tela que a organização desligou, e
+   * o painel do `?` anunciaria um destino que não está na barra.
+   */
   useAtalho('c', () => router.push('/comparativo'), {
     descricao: 'Ir para o comparativo',
     grupo: 'navegação',
+    ativo: ajustes.mostrarComparativo,
   })
   useAtalho('m', () => router.push('/mensal'), {
     descricao: 'Ir para o mensal',
     grupo: 'navegação',
+    ativo: ajustes.mostrarMensal,
+  })
+  // P de pagar. "A", de "a pagar", é inicial de nada e colide com a leitura.
+  useAtalho('p', () => router.push('/a-pagar'), {
+    descricao: 'Ir para contas a pagar',
+    grupo: 'navegação',
+    ativo: ajustes.mostrarContasAPagar,
   })
 
   const nomeDaConta = contexto.nomeFantasia ?? contexto.nomeOrganizacao
@@ -147,7 +199,7 @@ export function Casca({ contexto, children }: { contexto: ContextoOrg; children:
         <div className="px-3.5 pb-1.5">
           <SeletorDeOrganizacao contexto={contexto} nome={nomeDaConta} />
         </div>
-        <NavegacaoLateral caminho={caminho} />
+        <NavegacaoLateral caminho={caminho} grupos={grupos} />
         <RodapeDoUsuario contexto={contexto} />
       </aside>
 
@@ -165,7 +217,7 @@ export function Casca({ contexto, children }: { contexto: ContextoOrg; children:
 
       {/* Barra inferior no celular: onde o polegar alcança. */}
       <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-linha bg-afundado/95 backdrop-blur-lg md:hidden">
-        {NO_CELULAR.map((destino) => {
+        {noCelular.map((destino) => {
           const ativo = estaAtivo(caminho, destino)
           return (
             <Link
@@ -302,15 +354,15 @@ function SeletorDeOrganizacao({ contexto, nome }: { contexto: ContextoOrg; nome:
  * É um único elemento posicionado por medição, e não uma borda por item: assim
  * a transição é de `transform`, que a GPU resolve sem recalcular layout.
  */
-function NavegacaoLateral({ caminho }: { caminho: string }) {
+function NavegacaoLateral({ caminho, grupos }: { caminho: string; grupos: Grupo[] }) {
   const itens = useRef(new Map<string, HTMLAnchorElement>())
   const [marcador, setMarcador] = useState<number | null>(null)
 
   useLayoutEffect(() => {
     function medir() {
-      const ativo = GRUPOS.flatMap((grupo) => grupo.destinos).find((destino) =>
-        estaAtivo(caminho, destino),
-      )
+      const ativo = grupos
+        .flatMap((grupo) => grupo.destinos)
+        .find((destino) => estaAtivo(caminho, destino))
       const elemento = ativo ? itens.current.get(ativo.href) : undefined
       if (!elemento) {
         setMarcador(null)
@@ -324,7 +376,7 @@ function NavegacaoLateral({ caminho }: { caminho: string }) {
     const quadro = requestAnimationFrame(medir)
     document.fonts?.ready.then(medir).catch(() => undefined)
     return () => cancelAnimationFrame(quadro)
-  }, [caminho])
+  }, [caminho, grupos])
 
   return (
     <nav className="relative flex-1 overflow-y-auto px-3.5 pb-4">
@@ -337,7 +389,7 @@ function NavegacaoLateral({ caminho }: { caminho: string }) {
         }}
       />
 
-      {GRUPOS.map((grupo) => (
+      {grupos.map((grupo) => (
         <div key={grupo.titulo}>
           <p className="px-3 pb-2 pt-5 text-2xs font-semibold uppercase tracking-[0.16em] text-tinta3">
             {grupo.titulo}

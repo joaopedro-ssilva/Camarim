@@ -49,6 +49,7 @@ export function GradeDeReceitas({
   impostoBps = 0,
   podeEditar,
   aoIrParaVendas,
+  comVendasExternas,
 }: {
   eventoId: string
   inicial: ReceitaVisivel[]
@@ -58,6 +59,16 @@ export function GradeDeReceitas({
   podeEditar: boolean
   /** Leva à aba de vendas externas, pela linha fixa de vendas. */
   aoIrParaVendas?: () => void
+  /**
+   * Se a aba Vendas externas existe nesta organização.
+   *
+   * Importa porque `comprador` e `observacoes` SÓ se digitam lá. Desligar a aba
+   * sem mais nada esconderia dado já gravado — o nome de quem comprou o
+   * camarote —, e esconder dado é exatamente o que os ajustes prometem não
+   * fazer. Com a aba desligada, o comprador aparece aqui, ao lado da descrição,
+   * em leitura.
+   */
+  comVendasExternas: boolean
 }) {
   const clienteDeQuery = useQueryClient()
   const avisos = useAvisos()
@@ -509,6 +520,14 @@ export function GradeDeReceitas({
                         }
                         className="font-medium text-tinta-forte"
                       />
+                      {!comVendasExternas && receita.comprador ? (
+                        <span
+                          className="block truncate px-2.5 pb-1.5 text-2xs text-tinta3"
+                          title={receita.observacoes ?? undefined}
+                        >
+                          {receita.comprador}
+                        </span>
+                      ) : null}
                     </td>
                     {agrupado ? null : (
                       <td>
@@ -623,7 +642,7 @@ export function GradeDeReceitas({
                 Vendas externas também são receita, e entram aqui sozinhas — a
                 linha fixa diz isso e leva para a aba onde se registra uma.
               */}
-              {agrupado && !temGrupoDeVendas ? (
+              {agrupado && comVendasExternas && !temGrupoDeVendas ? (
                 <tr>
                   <td />
                   <td className="py-3 !pl-2.5">

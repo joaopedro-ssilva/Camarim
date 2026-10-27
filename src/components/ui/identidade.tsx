@@ -40,6 +40,8 @@ export function iniciaisDoEvento(nome: string): string {
    cabeçalho do evento. Raio acompanha — quadrado grande com raio pequeno lê
    como botão. */
 const TAMANHOS = {
+  /* Dentro de uma linha de texto de 12,5px, como a conta na fila de pagamento. */
+  mini: 'size-5 text-2xs rounded-[6px]',
   pequeno: 'size-8 text-2xs rounded-[10px]',
   normal: 'size-9 text-xs rounded-[10px]',
   medio: 'size-11 text-sm rounded-[13px]',

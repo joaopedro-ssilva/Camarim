@@ -54,3 +54,90 @@ export const atualizarDadosDaOrganizacao = z.object({
 })
 
 export type EntradaAtualizarDadosDaOrganizacao = z.input<typeof atualizarDadosDaOrganizacao>
+
+/* ------------------------------------------------------------------------ */
+/* Ajustes de tela                                                          */
+/* ------------------------------------------------------------------------ */
+
+/**
+ * Os ajustes que esta organizacao escolheu, e o que cada um esconde.
+ *
+ * A FORMA deles (os nomes, o tipo, o padrao) mora em `lib/ajustes.ts`, porque
+ * `lib/tenant.ts` precisa dela e `lib/` nao pode importar modulo. Aqui fica o
+ * que e de dominio: como a tela de Configuracoes apresenta cada um, e o
+ * contrato de entrada.
+ *
+ * Reexportados para quem le os ajustes nao ter de saber que a forma esta no
+ * outro lado da fronteira.
+ */
+import { NOMES_DE_AJUSTE, type NomeDeAjuste } from '@/lib/ajustes'
+
+export {
+  AJUSTES_PADRAO,
+  NOMES_DE_AJUSTE,
+  ajustesDaLinha,
+  type AjustesDeTela,
+  type NomeDeAjuste,
+} from '@/lib/ajustes'
+
+/**
+ * Como Configuracoes apresenta cada ajuste.
+ *
+ * `consequencia` nao e texto de ajuda: e o que a tela PERDE ao desligar. Um
+ * interruptor que nao diz o que esconde nao se mexe, e o nosso esconde abas
+ * inteiras.
+ */
+export const ROTULO_AJUSTE: Record<
+  NomeDeAjuste,
+  { titulo: string; consequencia: string }
+> = {
+  usarOrcamento: {
+    titulo: 'Planejar orçamento antes',
+    consequencia:
+      'Ligado, cada custo tem previsto e valor final, e o sistema compara os dois. Desligado, tem um valor só — e os resumos somam esse valor único. Nada se apaga: religar devolve os dois números.',
+  },
+  mostrarContasAPagar: {
+    titulo: 'Controlar vencimento',
+    consequencia:
+      'Esconde a fila de pagamento da barra lateral, a aba do evento e o indicador do Início. Desligue se você paga na hora e não acompanha prazo.',
+  },
+  mostrarDivulgacao: {
+    titulo: 'Cronograma de divulgação',
+    consequencia:
+      'Esconde a aba Divulgação do evento. Os posts já escritos ficam guardados.',
+  },
+  mostrarVendasExternas: {
+    titulo: 'Vendas externas',
+    consequencia:
+      'Esconde a aba de camarote e pacote com nome do comprador. O dinheiro continua em Receitas, que é o mesmo dado, e o nome do comprador aparece na linha.',
+  },
+  mostrarPontoDeEquilibrio: {
+    titulo: 'Ponto de equilíbrio',
+    consequencia:
+      'Esconde a aba que calcula quantos pagantes zeram a festa, e com ela a capacidade do evento. Desligue se você não vende ingresso.',
+  },
+  mostrarComparativo: {
+    titulo: 'Comparativo entre festas',
+    consequencia:
+      'Esconde a tela que põe todas as edições lado a lado. Rende pouco para quem faz um ou dois eventos por ano.',
+  },
+  mostrarMensal: {
+    titulo: 'Custo fixo mensal',
+    consequencia:
+      'Esconde a tela Mensal e os custos recorrentes — aluguel, contador, salário. Desligue se você não tem custo que corre fora das festas.',
+  },
+  mostrarPessoaNoCusto: {
+    titulo: 'Pessoa na linha de custo',
+    consequencia:
+      'Esconde a coluna Pessoa da grade de custos. Ela se preenche em cachê de DJ e de equipe, e fica vazia em bebida, estrutura e taxas.',
+  },
+}
+
+export const atualizarAjustes = z.object(
+  Object.fromEntries(NOMES_DE_AJUSTE.map((nome) => [nome, z.boolean()])) as Record<
+    NomeDeAjuste,
+    z.ZodBoolean
+  >,
+)
+
+export type EntradaAtualizarAjustes = z.infer<typeof atualizarAjustes>

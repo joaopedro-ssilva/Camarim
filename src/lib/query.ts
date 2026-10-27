@@ -46,6 +46,13 @@ export const chaves = {
   eventos: (filtro?: Record<string, string | undefined>) => ['eventos', filtro ?? {}] as const,
   evento: (id: string) => ['evento', id] as const,
   custosDoEvento: (eventoId: string) => ['custos', eventoId] as const,
+  /**
+   * A fila de pagamento da organizacao inteira. Chave PROPRIA, e nao uma
+   * variacao de custosDoEvento: o dado e outro (traz o evento de cada conta) e
+   * a tela e outra. Pagar numa das duas invalida a outra -- ver
+   * components/contas/usar-pendencias.ts.
+   */
+  pendencias: () => ['pendencias'] as const,
   receitasDoEvento: (eventoId: string) => ['receitas', eventoId] as const,
   resumoDoEvento: (eventoId: string) => ['resumo-evento', eventoId] as const,
   recorrentes: () => ['recorrentes'] as const,

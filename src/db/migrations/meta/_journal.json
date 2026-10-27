@@ -71,6 +71,13 @@
       "when": 1790141915676,
       "tag": "0009_capa_do_evento",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1793076798258,
+      "tag": "0010_ordinary_jack_flag",
+      "breakpoints": true
     }
   ]
 }

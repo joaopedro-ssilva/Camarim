@@ -115,6 +115,8 @@ export async function pendencias(
     .select({
       ...colunas,
       eventoNome: evento.nome,
+      eventoCor: evento.cor,
+      eventoStatus: evento.status,
       eventoDataInicio: evento.dataInicio,
     })
     .from(custoEvento)
@@ -131,6 +133,8 @@ export async function pendencias(
     return {
       ...visivel,
       eventoNome: linha.eventoNome,
+      eventoCor: linha.eventoCor,
+      eventoStatus: linha.eventoStatus,
       eventoDataInicio: linha.eventoDataInicio,
       // Custo percentual só ganha valor quando há receita; a tela de contas a
       // pagar recebe esse número já resolvido pelo service.

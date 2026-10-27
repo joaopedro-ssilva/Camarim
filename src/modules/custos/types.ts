@@ -1,3 +1,4 @@
+import type { StatusEvento } from '@/modules/eventos/schema'
 import type { FormaPagamento, StatusPagamento, TipoValorCusto } from './schema'
 
 /**
@@ -36,6 +37,9 @@ export interface CustoVisivel {
 /** Linha de contas a pagar: o custo mais o evento a que pertence. */
 export interface PendenciaVisivel extends CustoVisivel {
   eventoNome: string
+  /** Slug da paleta, para o emblema na fila da organizacao. null = deriva do nome. */
+  eventoCor: string | null
+  eventoStatus: StatusEvento
   eventoDataInicio: Date
   /** O que efetivamente está em aberto, já resolvendo fixo x percentual. */
   valorEmAbertoCentavos: number

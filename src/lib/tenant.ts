@@ -19,6 +19,7 @@ import { auth } from './auth'
 import { naoAutenticado, semOrganizacao, semPermissao } from './erros'
 import { ehPapelValido, fraseDaAcao, podeExecutar, type Acao, type Papel } from './papeis'
 import { TIMEZONE_PADRAO } from './dates'
+import { ajustesDaLinha, type AjustesDeTela } from './ajustes'
 
 export interface ContextoOrg {
   organizacaoId: string
@@ -31,6 +32,19 @@ export interface ContextoOrg {
   timezone: string
   nomeUsuario: string
   emailUsuario: string
+  /**
+   * Quais telas e campos esta organização vê.
+   *
+   * Vem daqui e não de um provedor próprio por uma razão de desempenho que
+   * importa: `getContextoOrg` já é chamado em toda requisição, já é
+   * deduplicado por `cache()` e já faz o join com `perfil_organizacao`. Ler os
+   * ajustes aqui custa ZERO ida extra ao banco; um segundo caminho custaria uma
+   * por tela e abriria a segunda fonte de verdade sobre o tenant que a regra 4
+   * da especificação existe para impedir.
+   */
+  ajustes: AjustesDeTela
+  /** null = as perguntas iniciais ainda não foram respondidas nem puladas. */
+  onboardingEm: Date | null
 }
 
 /**
@@ -53,6 +67,15 @@ export const getContextoOrg = cache(async (): Promise<ContextoOrg> => {
         nomeOrganizacao: organization.name,
         timezone: perfilOrganizacao.timezone,
         nomeFantasia: perfilOrganizacao.nomeFantasia,
+        usarOrcamento: perfilOrganizacao.usarOrcamento,
+        mostrarContasAPagar: perfilOrganizacao.mostrarContasAPagar,
+        mostrarDivulgacao: perfilOrganizacao.mostrarDivulgacao,
+        mostrarVendasExternas: perfilOrganizacao.mostrarVendasExternas,
+        mostrarPontoDeEquilibrio: perfilOrganizacao.mostrarPontoDeEquilibrio,
+        mostrarComparativo: perfilOrganizacao.mostrarComparativo,
+        mostrarMensal: perfilOrganizacao.mostrarMensal,
+        mostrarPessoaNoCusto: perfilOrganizacao.mostrarPessoaNoCusto,
+        onboardingEm: perfilOrganizacao.onboardingEm,
       })
       .from(member)
       .innerJoin(organization, eq(organization.id, member.organizationId))
@@ -80,6 +103,10 @@ export const getContextoOrg = cache(async (): Promise<ContextoOrg> => {
     timezone: encontrado.timezone ?? TIMEZONE_PADRAO,
     nomeUsuario: sessao.user.name,
     emailUsuario: sessao.user.email,
+    // `leftJoin`: organização sem linha de perfil ainda (o instante entre criar
+    // e `prepararOrganizacao`) cai no padrão, que é ver tudo.
+    ajustes: ajustesDaLinha(encontrado),
+    onboardingEm: encontrado.onboardingEm ?? null,
   }
 })
 

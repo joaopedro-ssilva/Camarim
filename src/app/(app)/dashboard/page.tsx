@@ -182,6 +182,7 @@ export default async function PaginaDeInicio() {
         equilibrio={equilibrio}
         ticketDeReferenciaCentavos={referenciaDeTicket?.centavos ?? null}
         timezone={contexto.timezone}
+        ajustes={contexto.ajustes}
       />
 
       <AvisosDoInicio
