@@ -934,6 +934,87 @@ ou transform, todas as camadas da pilha precisam ser posicionadas.**
 
 ---
 
+### 1.41 O papel padrão do Neon ignora RLS, e a região da função muda tudo
+
+Dois achados do primeiro deploy, que só aparecem fora da máquina de desenvolvimento.
+
+**a) `neondb_owner` tem `BYPASSRLS`.** O Neon entrega UM papel, e a documentação não diz isso em
+lugar nenhum visível: `select rolbypassrls from pg_roles where rolname = 'neondb_owner'` devolve
+`true`. Papel com `BYPASSRLS` **não é alcançado nem por `FORCE ROW LEVEL SECURITY`** — a cláusula
+força o DONO da tabela a respeitar a policy, não quem tem o atributo de bypass.
+
+Consequência direta: apontar `DATABASE_URL` para `neondb_owner` deixa o sistema com UMA camada de
+isolamento, a do `where` do repository, e as policies viram decoração. A separação em
+`camarim_app` (sem `BYPASSRLS`, sem posse das tabelas) **é obrigatória no Neon, não cautela** —
+e é o que `scripts/migrar.ts` garante com `garantirPapelDeAplicacao`.
+
+O script também teve de mudar ali: ele fazia `alter role ... nosuperuser nobypassrls` sem
+condição, e o Neon recusa com `42501` mesmo quando se tenta REMOVER um atributo que o papel não
+tem. Agora ele lê `pg_roles` primeiro e só retira o que de fato está lá.
+
+**b) A função da Vercel tem de ficar na mesma região do banco.** Com o banco em `sa-east-1` e a
+função no padrão `iad1` (Virginia), `/eventos` levava **~1,06 s**; em `gru1` (São Paulo),
+**170–250 ms**. Não é limite de plano: é a ida e volta até os Estados Unidos, multiplicada pelas
+1–2 consultas que `getContextoOrg` faz mais as da própria rota. `vercel.json` fixa `gru1`.
+
+---
+
+### 1.42 O fuso da organização nunca foi lido, e o RLS escondia isso
+
+`lib/tenant.ts` montava o contexto numa consulta só: `member` e `organization` com `leftJoin` em
+`perfil_organizacao`, tudo dentro de `semEscopo`.
+
+As duas primeiras são tabelas do Better Auth e estão **fora** do RLS de propósito — são lidas no
+login, antes de existir organização ativa. `perfil_organizacao` **não**: ela tem coluna
+`organizacao_id`, então `rls.sql` a varre e protege como qualquer tabela de dados. Sem
+`app.organizacao_id` setado, a policy nega, e um `leftJoin` que não casa **não levanta erro**:
+devolve NULL em todas as colunas da tabela ausente, calado.
+
+O que isso produzia, por meses:
+
+- `contexto.timezone` caía **sempre** em `TIMEZONE_PADRAO`.
+- `contexto.nomeFantasia` era **sempre** null — o nome curto da barra lateral nunca apareceu.
+
+E o jeito mais cruel: a tela de Configurações mostrava o fuso **certo**, porque ela lê pelo
+service, que usa `comOrg`. Gravava certo, exibia certo, e o resto do sistema calculava dia civil
+em São Paulo. Para uma produtora em Manaus, a virada do dia — e portanto o mês inteiro, o
+comparativo e o mensal — sairia deslocada. É exatamente o cenário que a seção 6 do CLAUDE.md
+descreve ao fechar a lista de fusos: "um fuso digitado errado desloca o mês inteiro sem ninguém
+perceber".
+
+**Por que ninguém viu.** O único ambiente de teste é São Paulo, onde o valor certo e o valor
+padrão são o mesmo byte. O bug só se revelou quando os ajustes de tela passaram pelo mesmo
+caminho: ali o padrão (`true`, mostrar tudo) também mascarava, mas `onboardingEm` não — ele vinha
+null, o questionário de boas-vindas reaparecia a cada acesso, e **isso se vê**.
+
+**Correção:** dois passos. O vínculo em `semEscopo` (tabelas sem RLS, como tem de ser) e o perfil
+num `comOrg` logo depois. Custa uma segunda ida ao banco, dentro do orçamento de 1–2 por
+requisição que a seção 7 do CLAUDE.md documenta, e `cache()` a deduplica.
+
+**A lição, que vale além deste caso:** falha fechada de RLS num `leftJoin` não parece falha —
+parece ausência de dado, e ausência de dado cai no padrão. Toda leitura de tabela com
+`organizacao_id` passa por `comOrg`, **inclusive a que monta o próprio contexto**.
+
+O teste de integração trava isso, e o fuso do cenário de teste passou de `America/Sao_Paulo` para
+`America/Manaus`: fuso de teste igual ao padrão não distingue "li o valor da organização" de
+"caí no padrão calado", e foi essa coincidência que escondeu o bug.
+
+---
+
+### 1.43 Prettier não é deste projeto
+
+O código é formatado à mão, em ~100 colunas, sem ponto e vírgula e com aspas simples. **Não há
+`.prettierrc` e o pacote não é dependência.** Rodar `npx prettier --write` sem opções usa o padrão
+dele — 80 colunas, ponto e vírgula, aspas duplas — e reescreve o arquivo inteiro: um diff de 900
+linhas onde a mudança real eram 40, impossível de revisar.
+
+Aconteceu nesta rodada e foi desfeito com `git checkout` dos arquivos afetados, reaplicando as
+mudanças sobre a formatação original. Se algum dia valer adotar o Prettier, que seja com config
+versionada e num commit só de formatação, separado de qualquer mudança de comportamento.
+
+---
+
+
 ## Parte 2 — Pela frente
 
 ### 2.20 A landing page: o que ficou para o dono do produto decidir

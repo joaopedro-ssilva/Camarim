@@ -35,7 +35,8 @@ npm run verificar        # typecheck + lint + testes + isolamento de tenant  <- 
 
 npm run docker:up        # sobe o Postgres local (porta 5433)
 npm run db:migrate       # migrations + RLS + constraints + papel de aplicação
-npm run db:seed          # organização de exemplo: 5 festas, 14 eventos, 127 custos
+npm run db:seed          # organização de exemplo: 7 eventos (um por situação), 35 custos
+                         # com `-- --repopular`, APAGA os dados da organização demo e semeia de novo
 npm run db:reset         # DERRUBA o schema public (só banco local) e o schema drizzle
 npm run db:generate      # gera migration a partir do schema Drizzle
 
@@ -78,10 +79,14 @@ comentário caro.
 
 ### Mais três, do resto da especificação
 
-6. **Dinheiro é inteiro em centavos, sempre.** Nunca float, nem temporariamente. Toda conta
+6. **O vocabulário de cenário tem UM lugar:** `modules/relatorios/domain/cenario.ts`.
+   "Previsto" é o lado do plano em TODA a aplicação — Início, comparativo, as duas grades, o
+   CSV e a landing. "Pago" significa **uma coisa só**: dinheiro que saiu do caixa. O que o custo
+   acabou sendo chama-se "Valor final". Para trocar o par, troque lá e em lugar nenhum mais.
+7. **Dinheiro é inteiro em centavos, sempre.** Nunca float, nem temporariamente. Toda conta
    passa por `lib/money.ts`. Percentual é inteiro em pontos-base (bps): 10% = 1000.
-7. **Nada de `new Date()` para lógica de fuso.** Tudo passa por `lib/dates.ts`.
-8. **`revalidatePath` após edição de célula é proibido.** A grade é cache do TanStack Query
+8. **Nada de `new Date()` para lógica de fuso.** Tudo passa por `lib/dates.ts`.
+9. **`revalidatePath` após edição de célula é proibido.** A grade é cache do TanStack Query
    atualizado linha a linha.
 
 ---
@@ -110,10 +115,13 @@ src/
   components/
     ui/                primitivos próprios sobre Radix
     layout/ grades/ inicio/ eventos/ relatorios/ cadastros/ providers/
+    contas/            a fila de pagamento da organização e a linha de conta que
+                       ela compartilha com a aba do evento
     site/              a landing page (rota /) — peças que NÃO entram no app
     grades/agrupar.ts  pasta por categoria, usada pelas grades e por contas a pagar
   lib/
     tenant.ts          getContextoOrg() — única forma de descobrir o tenant
+    ajustes.ts         quais telas a organização vê (a FORMA; o rótulo é do módulo)
     money.ts           aritmética em centavos
     dates.ts           fuso e virada de dia
     auth.ts            Better Auth (servidor) / auth-client.ts (navegador)
@@ -151,6 +159,13 @@ importado — a regra 2, como escrita, continua valendo e o lint continua verde.
 `current_setting('app.organizacao_id')`, setada por `comOrg()` com `set_config(..., true)` —
 **local à transação**, senão a variável vazaria para o próximo request pelo pool.
 
+**`getContextoOrg` lê em DOIS passos, e isso não é estilo.** O vínculo (`member`,
+`organization`) vem por `semEscopo`, porque são tabelas do Better Auth fora do RLS. O perfil
+(`perfil_organizacao`) vem por `comOrg`, porque tem `organizacao_id` e **é protegido como
+qualquer tabela de dados**. Ler o perfil no mesmo `leftJoin` sem escopo devolvia NULL em toda
+coluna, calado, e o fuso da organização nunca chegava à aplicação. Ver DESAFIOS.md 1.42 antes
+de "simplificar" isso numa consulta só.
+
 **Duas URLs de banco, e isto importa:**
 
 | variável | papel | usada por |
@@ -161,6 +176,10 @@ importado — a regra 2, como escrita, continua valendo e o lint continua verde.
 **Nunca coloque `DATABASE_URL_ADMIN` como `DATABASE_URL` na Vercel.** Superusuário e dono de
 tabela ignoram RLS; se a aplicação conectar com um deles, as policies viram decoração. Isto
 não é teórico — foi exatamente o que aconteceu na primeira tentativa aqui (ver `DESAFIOS.md`).
+
+**No Neon isso é pior do que parece:** o papel que ele entrega, `neondb_owner`, tem
+`rolbypassrls = true`, e papel com `BYPASSRLS` **não é alcançado nem por `FORCE ROW LEVEL
+SECURITY`**. Separar `camarim_app` lá é obrigatório, não cautela. DESAFIOS.md 1.41.
 
 `npm run test:integracao` prova as duas camadas com banco de verdade e **é bloqueante no CI**.
 Ele também falha se aparecer um repository novo sem cobertura.
@@ -454,7 +473,9 @@ aberto com `?` é gerado a partir do que existe de verdade na tela, e não de um
 mão que envelhece. Atalho nunca dispara com o foco num campo de texto. A legenda aparece dentro
 do botão, pela prop `tecla` do `Botao`.
 
-Hoje: **N** criar evento, **I** início, **E** eventos, **C** comparativo, **?** lista de atalhos.
+Hoje: **N** criar evento, **I** início, **E** eventos, **P** contas a pagar, **C** comparativo,
+**M** mensal, **?** lista de atalhos. Atalho de tela que o ajuste desligou recebe `ativo: false` e
+não se registra.
 
 O provedor usa **dois contextos** — a função de registrar e a lista dos registrados. Num só, a
 lista mudava o valor do contexto, o que re-disparava o efeito de registro de todo atalho, que
@@ -508,7 +529,7 @@ quebrado sobreviveram em todas as telas por duas rodadas. Leia o console junto: 
 
 | Fase | Situação | Onde o código mora | Divergiu do plano? |
 |---|---|---|---|
-| 0 | **parcial** | `db/`, `lib/`, `eslint.config.mjs`, `instrumentation*.ts` | **Sim.** O plano inclui Neon, deploy na Vercel e Sentry ligado. Nada disso existe: o banco é Postgres local em Docker, não há deploy, e o Sentry é no-op sem DSN. O CÓDIGO da fase está pronto; a INFRAESTRUTURA não. Ver "Dívidas conhecidas" e DESAFIOS.md 2.12. |
+| 0 | **parcial** | `db/`, `lib/`, `eslint.config.mjs`, `instrumentation*.ts`, `vercel.json` | **Em parte.** Neon (`sa-east-1`) e Vercel (`gru1`, fixado em `vercel.json`) **estão no ar** como demo, com os dez migrations e o seed aplicados e o RLS provado no banco de verdade. Falta o Sentry, que segue no-op sem DSN, e o domínio próprio. DESAFIOS.md 1.41 e 2.12. |
 | 1 | pronto | `modules/{pessoas,categorias,canais,locais}`, `components/cadastros/` | Ganhou um cadastro a mais que o plano: **locais** (migrations 0006 e 0007). |
 | 2 | pronto | `modules/eventos`, `components/eventos/` | Ganhou editar evento (nome, cor, data, situação), que o plano não previa. |
 | 3 | pronto | `components/grades/grade-de-custos.tsx` | Não. Grade de desktop e cartão de celular, como pedido. |
@@ -551,6 +572,10 @@ sozinha não vai encontrá-los:
 | Eventos em **cartaz** (modo padrão) com foto pré-estruturada | `eventos/cartaz-de-evento.tsx`, `ui/cartaz.tsx`, migration 0009 |
 | Entrar com mural de cartazes, "manter conectado" e a mesma moldura em toda tela de auth | `app/(auth)/layout.tsx`, `layout/cartao-de-entrada.tsx` |
 | **Landing page** na rota `/` | `app/page.tsx`, `components/site/`, DESAFIOS.md 2.20 |
+| **Fila de pagamento da organização** (`/a-pagar`), atalho **P** | `components/contas/` |
+| **Ajustes de tela por organização**, com as seis perguntas do primeiro acesso | `lib/ajustes.ts`, `organizacao/domain/primeiras-perguntas.ts`, migration 0010 |
+| **Modo orçamento**: desligado, a linha de custo tem UM valor | `grades/grade-de-custos.tsx` |
+| **Resumo da festa em uma página**, para mandar ao sócio | `eventos/resumo-em-uma-pagina.tsx` |
 
 **Pagamento parcial** é `valor_pago_centavos` com status binário: "Parcial" é DERIVADO (pendente
 com pago > 0) e "em aberto" é devido − pago em toda soma de pendência. **O comprovante é só a
@@ -582,13 +607,53 @@ substituiria a urgência pela ordem dos grupos. Lá a categoria entra como tira 
 filtráveis no topo, que responde "quanto devo para Atração?" sem reordenar nada.
 
 ### Atalhos e navegação
-**I** início · **E** eventos · **C** comparativo · **M** mensal · **N** criar evento · **?** lista.
+**I** início · **E** eventos · **P** contas a pagar · **C** comparativo · **M** mensal ·
+**N** criar evento · **?** lista.
 
 ### Módulos, e o que cada um resolve
 `categorias`, `canais`, `pessoas`, `locais` (cadastros globais) · `eventos` · `custos` · `receitas` ·
 `recorrentes` (custo fixo mensal, fase 8) · `cronograma` (campanha e posts, fase 9) ·
 `relatorios` (cálculos puros + exportação CSV; **não tem repository**, lê pelos services dos
 outros) · `organizacao` (perfil e equipe).
+
+### Os ajustes de tela, e como mexer neles
+
+Oito interruptores por organização, em `perfil_organizacao` (migration 0010). Eles existem porque
+os perfis de produtor **não pedem recursos diferentes: pedem quantidades diferentes da mesma
+tela**. Quem faz uma festa por mês recebia seis abas, oito colunas e três valores por linha.
+
+Quatro regras, e as quatro são de desenho, não de gosto:
+
+1. **A FORMA mora em `lib/ajustes.ts`, o RÓTULO em `modules/organizacao/schema.ts`.** A forma
+   está em `lib/` porque `lib/tenant.ts` precisa dela e a fronteira do ESLint não deixa `lib`
+   importar módulo — e porque `getContextoOrg` já lê `perfil_organizacao`, então os ajustes
+   chegam a toda tela **sem uma ida extra ao banco**.
+2. **Escondem, NUNCA apagam.** Desligar Divulgação guarda os posts. Quem religar em seis meses
+   encontra o que digitou.
+3. **Todo padrão é `true`.** Organização que já existe não muda de comportamento ao migrar, e
+   quem pular o questionário recebe o sistema de hoje inteiro. Simplificar é opt-in.
+4. **Esconder o item de menu NÃO é esconder a tela.** A rota também responde `notFound()`. E
+   atalho de tela escondida não se registra, senão a tecla leva a um lugar que não está na barra.
+
+**Lista fixa, nunca sistema genérico de chaves de funcionalidade.** São oito telas e cerca de dez
+chaves possíveis: testar as combinações de um mecanismo genérico custa mais do que ele resolve.
+Ajuste novo entra em `NOMES_DE_AJUSTE` e o typecheck cobra o resto.
+
+**O modo orçamento é o único que não esconde tela.** Desligado, a linha de custo tem UMA coluna
+de dinheiro. E ele **não mudou cálculo nenhum**, porque o botão "Pagar" da própria linha já
+preenchia o valor final com o previsto. A tentação é fazer a coluna única escrever os dois
+campos de uma vez: **não faça.** `temRealizado` passaria a ser verdadeiro em toda festa, e uma
+festa de dezembro apareceria como apurada em novembro, em lima, no Início e no comparativo.
+
+**Imposto ficou DE FORA da lista, de propósito.** Esconder um imposto que continua entrando em
+toda soma deixa o resultado inexplicável; zerar destrói dado. Quem não emite nota deixa o campo
+em zero, que já é o padrão.
+
+**As seis perguntas** (`organizacao/domain/primeiras-perguntas.ts`) são função pura com teste,
+e não um `if` no formulário: resposta ligada ao ajuste errado esconde uma tela que a pessoa
+precisava, e ela não tem como saber que existia. O mapa **só desliga**, nunca liga.
+
+---
 
 ### Três lugares onde a arquitetura foi dobrada de propósito
 
@@ -674,6 +739,12 @@ Antes de aplicar migration destrutiva em produção, teste num branch do Neon.
 - Não instalar biblioteca de calendário, de máscara de input, de date picker pesado ou de state
   manager global. Radix, `Intl` e estado local resolvem.
 - Não montar monorepo.
+- **Não rodar `prettier`.** O código é formatado à mão, em ~100 colunas, sem ponto e vírgula e
+  com aspas simples; não há config nem dependência. Rodar sem opções reescreve o arquivo
+  inteiro e produz um diff de 900 linhas onde a mudança eram 40. DESAFIOS.md 1.43.
+- **Não ler tabela com `organizacao_id` fora de `comOrg`**, nem num `leftJoin`. O RLS nega em
+  silêncio e o join devolve NULL em toda coluna — o que cai no padrão e parece funcionar.
+  DESAFIOS.md 1.42.
 - Não implementar cobrança de assinatura.
 - Não aceitar `organizacao_id` vindo do cliente.
 - Não atualizar `better-auth` nem `drizzle-orm` no meio do desenvolvimento (versões fixadas sem

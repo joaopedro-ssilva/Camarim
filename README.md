@@ -14,7 +14,7 @@ npm install
 cp .env.example .env.local          # ajuste BETTER_AUTH_SECRET
 npm run docker:up                   # Postgres na porta 5433
 npm run db:migrate                  # migrations + RLS + constraints + papel de aplicação
-npm run db:seed                     # organização de exemplo: 5 festas, 14 eventos
+npm run db:seed                     # organização de exemplo: 7 eventos, um por situação
 npm run dev
 ```
 

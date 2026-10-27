@@ -1,15 +1,17 @@
 /**
- * Seed de desenvolvimento (seção 9 da especificação).
+ * Seed de demonstração (seção 9 da especificação).
  *
- * Cria uma organização de exemplo com categorias e canais padrão, cinco
- * pessoas, três eventos passados com custos e receitas preenchidos e um evento
- * futuro. Sem isso não dá para desenvolver dashboard nenhum: gráfico com dado
- * inventado na hora mente sobre como a tela vai se comportar de verdade.
+ * Cria a organização de exemplo com o MÍNIMO que mostra cada recurso uma vez:
+ * sete eventos — um por situação, mais o histórico que o comparativo precisa —,
+ * seis pessoas, dois locais e duas contas fixas. Cada linha está ali para
+ * responder "onde eu vejo isso?", e não para fazer volume.
  *
- * `npm run db:seed`
+ * `npm run db:seed`                  semeia se a organização ainda está vazia
+ * `npm run db:seed -- --repopular`   APAGA os dados da organização demo e semeia de novo
  *
- * Idempotente: rodar de novo não duplica. Só roda contra banco local, a menos
- * que CONFIRMAR_SEED=sim seja passado explicitamente.
+ * Só roda contra banco local, a menos que CONFIRMAR_SEED=sim seja passado
+ * explicitamente. O `--repopular` só alcança a organização do usuário demo:
+ * as outras organizações do mesmo banco ficam intactas, pelo `where` e pelo RLS.
  *
  * Nota de arquitetura: este script escreve pelo Drizzle direto, sem passar
  * pelos services. É deliberado — service começa por `getContextoOrg()`, que
@@ -28,6 +30,8 @@ if (!bancoEhLocal() && process.env.CONFIRMAR_SEED !== 'sim') {
   )
   process.exit(1)
 }
+
+const REPOPULAR = process.argv.includes('--repopular')
 
 const { db, pool } = await import('../src/db/index')
 const { comOrg, semEscopo } = await import('../src/db/escopo')
@@ -75,16 +79,26 @@ async function garantirUsuario(): Promise<string> {
 }
 
 async function garantirOrganizacao(usuarioId: string): Promise<string> {
+  // Pela FILIAÇÃO do usuário demo, e não pelo nome: a organização pode ter sido
+  // renomeada na tela de configurações, e procurar pelo nome antigo criaria uma
+  // segunda — ou, com `--repopular`, apagaria os dados da organização errada.
   const existentes = await semEscopo((banco) =>
     banco
-      .select({ id: esquema.organization.id })
-      .from(esquema.organization)
-      .where(eq(esquema.organization.name, NOME_ORG)),
+      .select({ id: esquema.organization.id, nome: esquema.organization.name })
+      .from(esquema.member)
+      .innerJoin(esquema.organization, eq(esquema.organization.id, esquema.member.organizationId))
+      .where(eq(esquema.member.userId, usuarioId)),
   )
+  if (existentes.length > 1) {
+    throw new Error(
+      `o usuário ${EMAIL} participa de ${existentes.length} organizações; ` +
+        'não dá para saber qual é a de demonstração',
+    )
+  }
   let organizacaoId = existentes[0]?.id ?? null
 
   if (organizacaoId) {
-    console.log(`→ organização "${NOME_ORG}" já existe`)
+    console.log(`→ organização "${existentes[0]?.nome}" já existe`)
   } else {
     const criadas = await semEscopo((banco) =>
       banco
@@ -120,57 +134,57 @@ async function garantirOrganizacao(usuarioId: string): Promise<string> {
 
   return organizacaoId
 }
-const CATEGORIAS_CUSTO = [
-  'Atração',
-  'Equipe',
-  'Estrutura',
-  'Segurança',
-  'Bebida',
-  'Marketing',
-  'Locação',
-  'Conteúdo',
-  'Taxas',
-]
+
+// ---------------------------------------------------------------------------
+// Cadastros globais
+// ---------------------------------------------------------------------------
+
 /**
- * Categoria de receita, e quais delas são BILHETERIA.
- *
- * A marca virou propriedade da categoria (ver `db/schema/cadastros.ts`), então
- * é aqui que ela se declara — uma vez, e não em cada uma das 50 receitas.
+ * Categoria de custo e onde ela aparece: no evento, no custo fixo mensal, ou
+ * nos dois. Uma de cada, para o filtro de uso do cadastro ter o que mostrar.
+ */
+const CATEGORIAS_CUSTO: ReadonlyArray<{ nome: string; uso: 'evento' | 'fixo' | 'ambos' }> = [
+  { nome: 'Atração', uso: 'evento' },
+  { nome: 'Estrutura', uso: 'evento' },
+  { nome: 'Equipe', uso: 'evento' },
+  { nome: 'Bebida', uso: 'evento' },
+  { nome: 'Divulgação', uso: 'evento' },
+  { nome: 'Locação', uso: 'ambos' },
+  { nome: 'Administrativo', uso: 'fixo' },
+]
+
+/**
+ * Categoria de receita, e qual delas é BILHETERIA.
  *
  * Só ingresso conta: é o que divide por público para dar ticket médio, e o que
- * ESCALA com lotação no ponto de equilíbrio. Bar e camarote crescem com o
- * público também, mas não por cabeça paga, e patrocínio não cresce nada.
+ * ESCALA com lotação no ponto de equilíbrio.
  */
 const CATEGORIAS_RECEITA: ReadonlyArray<{ nome: string; bilheteria: boolean }> = [
   { nome: 'Bilheteria', bilheteria: true },
   { nome: 'Bar', bilheteria: false },
   { nome: 'Camarote', bilheteria: false },
-  { nome: 'Aniversário', bilheteria: false },
   { nome: 'Patrocínio', bilheteria: false },
 ]
-const CANAIS = ['Instagram', 'Stories', 'TikTok', 'WhatsApp']
 
-/**
- * Canais de VENDA (design system, tela Canais): de onde vem o pagante, e
- * quanto cada um cobra. A bilheteria realizada entra pelo ingresso online e a
- * venda externa pela lista de promoter — é o que dá à tela de canais o que
- * mostrar.
- */
+/** Canais de VENDA: de onde vem o pagante, e quanto cada um cobra. */
 const CANAIS_DE_VENDA: ReadonlyArray<{ nome: string; taxa: string }> = [
   { nome: 'Ingresso online', taxa: '8.00' },
-  { nome: 'Bilheteria na porta', taxa: '0.00' },
   { nome: 'Lista de promoter', taxa: '10.00' },
 ]
 
-/** Categorias de custo que também servem ao custo fixo mensal. */
-const USADAS_NO_FIXO = new Set(['Locação', 'Taxas', 'Marketing'])
+/** Canais de DIVULGAÇÃO, um com @ e um com telefone — as duas formas de contato. */
+const CANAIS_DE_DIVULGACAO: ReadonlyArray<{
+  nome: string
+  instagram: string | null
+  telefone: string | null
+}> = [
+  { nome: 'Instagram', instagram: 'sextabaile', telefone: null },
+  { nome: 'WhatsApp', instagram: null, telefone: '11999990000' },
+]
 
 /**
- * Os locais onde as festas acontecem.
- *
- * Com endereço porque é o que o produtor manda para DJ, fornecedor e público —
- * e hoje ele procura isso no WhatsApp. A capacidade aqui é a LOTAÇÃO FÍSICA do
- * lugar; a do evento pode ser menor, e por isso são campos diferentes.
+ * A capacidade aqui é a LOTAÇÃO FÍSICA do lugar; a do evento pode ser menor
+ * (o Sexta Baile opera o galpão com 450), e por isso são campos diferentes.
  */
 const LOCAIS: ReadonlyArray<{
   nome: string
@@ -182,475 +196,367 @@ const LOCAIS: ReadonlyArray<{
     nome: 'Galpão 7',
     endereco: 'Rua das Oficinas, 740 — Barra Funda, São Paulo',
     capacidade: 600,
-    observacoes: 'Carga e descarga pela lateral até 22h. Gerador próprio.',
-  },
-  {
-    nome: 'Arena Cubo',
-    endereco: 'Av. Marginal, 9000 — Santo Amaro, São Paulo',
-    capacidade: 1200,
-    observacoes: 'Exige brigada e ambulância acima de 800 pessoas.',
+    observacoes: 'Carga e descarga pela lateral até 22h.',
   },
   {
     nome: 'Praia Clube',
     endereco: 'Estrada do Lago, km 4 — Represa',
     capacidade: 400,
-    observacoes: 'Só evento diurno: som tem que parar às 23h por alvará.',
-  },
-  {
-    nome: 'Bar do Léo',
-    endereco: 'Rua Aurora, 118 — Centro',
-    capacidade: 250,
-    observacoes: null,
+    observacoes: 'Só evento diurno: o som para às 23h por alvará.',
   },
 ]
 
-/**
- * Doze pessoas, cobrindo os quatro tipos.
- *
- * Vale mais que cinco por um motivo de tela: a coluna "Pessoa" da grade e o
- * filtro de cadastros só revelam problema de largura e de ordenação com nome
- * curto e nome comprido no mesmo lugar. "MC Tigrão" e "Estrutura Norte
- * Locações" lado a lado mostram o que quatro nomes parecidos escondem.
- */
-const PESSOAS = [
-  { nome: 'Bia Marques', tipos: ['dj'], valor: reais(2500), instagram: 'biamarques' },
-  { nome: 'DJ Noronha', tipos: ['dj'], valor: reais(1800), instagram: 'djnoronha' },
-  { nome: 'Selma Dub', tipos: ['dj'], valor: reais(3200), instagram: 'selmadub' },
-  { nome: 'MC Tigrão', tipos: ['dj'], valor: reais(1200), instagram: 'mctigrao' },
-  { nome: 'Rafa Coelho', tipos: ['promoter'], valor: reais(600), instagram: 'rafacoelho' },
-  { nome: 'Juca Prado', tipos: ['promoter'], valor: reais(500), instagram: 'jucaprado' },
-  {
-    nome: 'Som & Luz Produções',
-    tipos: ['fornecedor'],
-    valor: reais(3200),
-    instagram: null,
-  },
-  {
-    nome: 'Estrutura Norte Locações',
-    tipos: ['fornecedor'],
-    valor: reais(5200),
-    instagram: null,
-  },
-  { nome: 'Segurança Alfa', tipos: ['fornecedor'], valor: reais(1600), instagram: null },
-  { nome: 'Bar do Léo', tipos: ['fornecedor'], valor: reais(2100), instagram: 'bardoleo' },
-  { nome: 'Equipe de Bar', tipos: ['equipe'], valor: reais(1400), instagram: null },
-  { nome: 'Lia Torres', tipos: ['equipe'], valor: reais(700), instagram: 'liatorres.foto' },
+/** Seis pessoas, cobrindo os quatro tipos. */
+const PESSOAS: ReadonlyArray<{
+  nome: string
+  tipos: string[]
+  valor: number
+  instagram: string | null
+  chavePix: string | null
+}> = [
+  { nome: 'Bia Marques', tipos: ['dj'], valor: 2500, instagram: 'biamarques', chavePix: 'bia@biamarques.com' },
+  { nome: 'DJ Noronha', tipos: ['dj'], valor: 1500, instagram: 'djnoronha', chavePix: '11988887777' },
+  { nome: 'Rafa Coelho', tipos: ['promoter'], valor: 600, instagram: 'rafacoelho', chavePix: null },
+  { nome: 'Equipe de Bar', tipos: ['equipe'], valor: 1400, instagram: null, chavePix: null },
+  { nome: 'Som & Luz Produções', tipos: ['fornecedor'], valor: 3000, instagram: null, chavePix: null },
+  { nome: 'Distribuidora Gelada', tipos: ['fornecedor'], valor: 2500, instagram: null, chavePix: null },
 ]
 
-/**
- * As festas do catálogo, cada uma com o próprio modelo de custo e receita.
- *
- * ## Por que cinco festas diferentes, e não quinze edições da mesma
- *
- * A seed anterior tinha só "Sexta Baile · edição 12..15". Quatro linhas com o
- * mesmo nome, mesmo local, mesma capacidade e mesmo orçamento escondem
- * exatamente o que o produto existe para mostrar: qual festa dá dinheiro. O
- * comparativo virava quatro barras iguais, a cor de identidade derivada do nome
- * dava a MESMA cor para tudo (o hash ignora dígitos de propósito), e nenhuma
- * tela era testada com nome longo, margem negativa ou evento cancelado.
- *
- * Agora há cinco séries com portes e vocações diferentes — e uma que dá
- * prejuízo, porque a regra de cor da seção 8 diz que margem negativa é a
- * informação mais importante da tela e isso não se verifica sem uma.
- *
- * ## Sem Math.random, de propósito
- *
- * Toda variação sai de `jitter()`, que é determinístico. Seed aleatória produz
- * um dashboard diferente a cada execução, e aí nenhuma captura de tela serve de
- * referência e nenhum bug de cálculo é reproduzível.
- */
+/** O que a produtora paga com festa ou sem festa — aparece só na tela Mensal. */
+const RECORRENTES = [
+  { categoria: 'Locação', descricao: 'Aluguel do escritório', valor: 1800, dia: 5, desde: -200 },
+  { categoria: 'Administrativo', descricao: 'Contabilidade', valor: 600, dia: 10, desde: -200 },
+] as const
+
+// ---------------------------------------------------------------------------
+// Eventos
+// ---------------------------------------------------------------------------
+
 const HORA = {
   noturna: { inicio: '22:00', fim: '05:00', viraODia: true },
-  madrugada: { inicio: '23:00', fim: '06:00', viraODia: true },
   diurna: { inicio: '16:00', fim: '23:00', viraODia: false },
-  cedo: { inicio: '21:00', fim: '02:00', viraODia: true },
 } as const
 
-interface ModeloDeCusto {
+type FormaPagamento = 'pix' | 'transferencia' | 'dinheiro' | 'cartao' | 'boleto'
+
+interface Custo {
   categoria: string
-  pessoa: string | null
+  pessoa?: string
   descricao: string
-  valor: number
-  /** Presente = custo percentual sobre a receita bruta, e `valor` é ignorado. */
+  /** Em reais. Ignorado quando há `percentual`. */
+  orcado: number
+  /** Em reais. Ausente = ainda não realizado. */
+  realizado?: number
+  /** Presente = custo percentual sobre a receita bruta. */
   percentual?: string
+  /** Vencimento em dias a partir do evento. Padrão: 3. */
+  vence?: number
+  /** Presente = conta QUITADA por esta forma. */
+  pago?: FormaPagamento
+  /** Dia do pagamento, em dias a partir do evento. Padrão: 2. */
+  pagoEm?: number
+  /** Em reais: o que já saiu do caixa numa conta que segue em aberto. */
+  parcial?: number
+  /** Só o nome do arquivo — upload está fora do escopo. */
+  comprovante?: string
 }
 
-interface ModeloDeReceita {
+interface Receita {
   categoria: string
   descricao: string
-  bilheteria: boolean
-  valor: number
+  /** Em reais. */
+  previsto: number
+  /** Em reais. Ausente = ainda não recebido. */
+  realizado?: number
+  canal?: string
+  /** Comprador ou anotação fazem da receita uma VENDA EXTERNA. */
+  comprador?: string
+  observacoes?: string
+}
+
+interface Post {
+  /** Dias a partir do evento (negativo = antes). */
+  dias: number
+  hora: string
+  canal: string
+  titulo: string
+  status: 'planejado' | 'publicado' | 'cancelado'
+}
+
+interface EventoDeExemplo {
+  nome: string
+  /** null = a cor é derivada do nome. */
+  cor: string | null
+  local: string
+  capacidade: number | null
+  status: 'rascunho' | 'planejado' | 'confirmado' | 'realizado' | 'cancelado'
+  /** Dias a partir de hoje. Negativo = passado. */
+  dias: number
+  horario: (typeof HORA)[keyof typeof HORA]
+  imposto: string
+  pagantes?: number
+  cortesias?: number
+  custos: Custo[]
+  receitas: Receita[]
+  campanha?: { nome: string; comecaEm: number; posts: Post[] }
 }
 
 /**
- * Venda externa: a que foi feita por fora da plataforma de ingresso.
+ * Sete eventos, cada um com um papel.
  *
- * Existe na seed porque a aba Vendas externas mostra as receitas que têm
- * COMPRADOR ou ANOTAÇÃO — e sem nenhuma no banco a aba nasce vazia e ninguém
- * descobre que ela existe, nem consegue julgar o desenho dela.
+ * | evento                     | situação   | o que mostra                                    |
+ * |----------------------------|------------|-------------------------------------------------|
+ * | Sexta Baile · edição 1     | realizado  | tudo pago, lucro pequeno — a base do histórico  |
+ * | Sexta Baile · edição 2     | realizado  | lucro maior, vendas externas, contas em aberto  |
+ * | Domingo Solar · edição 1   | realizado  | PREJUÍZO e conta vencida                        |
+ * | Sexta Baile · edição 3     | confirmado | orçamento, sinal pago, campanha de divulgação   |
+ * | Domingo Solar · edição 2   | cancelado  | fica fora de toda agregação                     |
+ * | Baile de Aniversário       | planejado  | só orçado, cor escolhida à mão                  |
+ * | Verão no Lago              | rascunho   | quase vazio                                     |
  *
- * São entradas individuais de propósito: três camarotes vendidos separadamente,
- * e não uma linha "camarotes R$ 3.000". É essa a diferença que o dono do produto
- * pediu — cada venda com nome e contexto.
+ * As três edições do Sexta Baile repetem as mesmas linhas de propósito: é o
+ * que um evento duplicado do anterior produz, e é o que torna o comparativo
+ * legível — muda o número, não a estrutura.
+ *
+ * Os números são escritos à mão, sem sorteio: a bilheteria realizada é sempre
+ * pagantes × ticket (R$ 50 no Sexta Baile, R$ 40 no Domingo Solar), senão o
+ * ticket médio da tela não fecharia com a bilheteria da mesma linha.
  */
-interface ModeloDeVenda {
-  categoria: string
-  descricao: string
-  comprador: string
-  observacoes: string
-  valor: number
-}
-
-interface Ocorrencia {
-  /** Dias a partir de hoje. Negativo = passado, e passado vira "realizado". */
-  dias: number
-  sufixo: string
-  pagantes: number | null
-  cortesias: number | null
-  /** Só para o evento cancelado, que precisa ficar fora das agregações. */
-  cancelado?: boolean
-}
-
-interface Festa {
-  nome: string
-  /** null = a cor é derivada do nome. Duas escolhidas à mão, para provar as duas vias. */
-  cor: string | null
-  local: string
-  capacidade: number
-  imposto: string
-  horario: (typeof HORA)[keyof typeof HORA]
-  ocorrencias: Ocorrencia[]
-  custos: ModeloDeCusto[]
-  receitas: ModeloDeReceita[]
-  /** Vendas externas, lançadas só na ocorrência mais recente já realizada. */
-  vendas?: ModeloDeVenda[]
-}
-
-const FESTAS: Festa[] = [
+const EVENTOS: EventoDeExemplo[] = [
   {
-    nome: 'Sexta Baile',
+    nome: 'Sexta Baile · edição 1',
     cor: null,
     local: 'Galpão 7',
     capacidade: 450,
-    imposto: '6.00',
+    status: 'realizado',
+    dias: -34,
     horario: HORA.noturna,
-    ocorrencias: [
-      { dias: -21, sufixo: ' · edição 12', pagantes: 312, cortesias: 38 },
-      { dias: -14, sufixo: ' · edição 13', pagantes: 268, cortesias: 41 },
-      { dias: -7, sufixo: ' · edição 14', pagantes: 355, cortesias: 33 },
-      { dias: 7, sufixo: ' · edição 15', pagantes: null, cortesias: null },
-    ],
+    imposto: '6.00',
+    pagantes: 280,
+    cortesias: 35,
     custos: [
-      { categoria: 'Atração', pessoa: 'Bia Marques', descricao: 'cachê headliner', valor: 2500 },
-      { categoria: 'Atração', pessoa: 'DJ Noronha', descricao: 'cachê abertura', valor: 1800 },
-      {
-        categoria: 'Estrutura',
-        pessoa: 'Som & Luz Produções',
-        descricao: 'som e iluminação',
-        valor: 3200,
-      },
-      {
-        categoria: 'Segurança',
-        pessoa: 'Segurança Alfa',
-        descricao: 'equipe de segurança',
-        valor: 1600,
-      },
-      { categoria: 'Equipe', pessoa: 'Equipe de Bar', descricao: 'bartenders e apoio', valor: 1400 },
-      { categoria: 'Bebida', pessoa: 'Bar do Léo', descricao: 'reposição de bebida', valor: 2100 },
-      {
-        categoria: 'Marketing',
-        pessoa: 'Rafa Coelho',
-        descricao: 'impulsionamento e panfletagem',
-        valor: 900,
-      },
-      { categoria: 'Locação', pessoa: null, descricao: 'locação do galpão', valor: 4000 },
-      {
-        categoria: 'Taxas',
-        pessoa: 'Rafa Coelho',
-        descricao: 'comissão do produtor',
-        valor: 0,
-        percentual: '10.00',
-      },
+      { categoria: 'Atração', pessoa: 'Bia Marques', descricao: 'cachê principal', orcado: 2500, realizado: 2500, pago: 'pix' },
+      { categoria: 'Atração', pessoa: 'DJ Noronha', descricao: 'cachê abertura', orcado: 1500, realizado: 1500, pago: 'pix' },
+      { categoria: 'Estrutura', pessoa: 'Som & Luz Produções', descricao: 'som e iluminação', orcado: 3000, realizado: 3200, pago: 'transferencia' },
+      { categoria: 'Equipe', pessoa: 'Equipe de Bar', descricao: 'bartenders e apoio', orcado: 1400, realizado: 1400, pago: 'dinheiro' },
+      { categoria: 'Bebida', pessoa: 'Distribuidora Gelada', descricao: 'carga de bebida', orcado: 2500, realizado: 2700, pago: 'boleto' },
+      { categoria: 'Locação', descricao: 'locação do galpão', orcado: 4000, realizado: 4000, pago: 'transferencia' },
+      { categoria: 'Divulgação', pessoa: 'Rafa Coelho', descricao: 'comissão do promoter', orcado: 0, percentual: '10.00', pago: 'pix' },
     ],
     receitas: [
-      { categoria: 'Bilheteria', descricao: 'ingressos', bilheteria: true, valor: 18000 },
-      { categoria: 'Bar', descricao: 'consumo de bar', bilheteria: false, valor: 9000 },
-      { categoria: 'Camarote', descricao: 'camarotes', bilheteria: false, valor: 3000 },
-      { categoria: 'Patrocínio', descricao: 'patrocínio de bebida', bilheteria: false, valor: 2500 },
+      { categoria: 'Bilheteria', descricao: 'ingressos', previsto: 15000, realizado: 14000, canal: 'Ingresso online' },
+      { categoria: 'Bar', descricao: 'consumo de bar', previsto: 8000, realizado: 7400 },
+      { categoria: 'Patrocínio', descricao: 'patrocínio de bebida', previsto: 2000, realizado: 2000 },
     ],
-    vendas: [
+  },
+  {
+    nome: 'Sexta Baile · edição 2',
+    cor: null,
+    local: 'Galpão 7',
+    capacidade: 450,
+    status: 'realizado',
+    dias: -13,
+    horario: HORA.noturna,
+    imposto: '6.00',
+    pagantes: 360,
+    cortesias: 40,
+    custos: [
+      { categoria: 'Atração', pessoa: 'Bia Marques', descricao: 'cachê principal', orcado: 2500, realizado: 2500, pago: 'pix' },
+      { categoria: 'Atração', pessoa: 'DJ Noronha', descricao: 'cachê abertura', orcado: 1500, realizado: 1500, pago: 'pix' },
+      // Pagamento PARCIAL e já vencido: metade saiu, o resto segue em aberto.
+      { categoria: 'Estrutura', pessoa: 'Som & Luz Produções', descricao: 'som e iluminação', orcado: 3000, realizado: 3000, parcial: 1500 },
+      { categoria: 'Equipe', pessoa: 'Equipe de Bar', descricao: 'bartenders e apoio', orcado: 1400, realizado: 1500, pago: 'dinheiro' },
+      { categoria: 'Bebida', pessoa: 'Distribuidora Gelada', descricao: 'carga de bebida', orcado: 2500, realizado: 3100, vence: 20 },
+      { categoria: 'Locação', descricao: 'locação do galpão', orcado: 4000, realizado: 4000, pago: 'transferencia', comprovante: 'comprovante-galpao-edicao-2.pdf' },
+      { categoria: 'Divulgação', pessoa: 'Rafa Coelho', descricao: 'comissão do promoter', orcado: 0, percentual: '10.00', vence: 15 },
+    ],
+    receitas: [
+      { categoria: 'Bilheteria', descricao: 'ingressos', previsto: 15000, realizado: 18000, canal: 'Ingresso online' },
+      { categoria: 'Bar', descricao: 'consumo de bar', previsto: 8000, realizado: 9800 },
+      { categoria: 'Patrocínio', descricao: 'patrocínio de bebida', previsto: 2000, realizado: 2000 },
+      // Vendas externas: fechadas por fora do ingresso, com nome e contexto.
       {
         categoria: 'Camarote',
         descricao: 'Camarote 4 pessoas',
+        previsto: 1200,
+        realizado: 1200,
+        canal: 'Lista de promoter',
         comprador: 'Ana Prado',
         observacoes: 'Lista: Ana, Léo, Bel e +1. Fechou no direct, pix adiantado.',
-        valor: 1200,
       },
       {
-        categoria: 'Aniversário',
-        descricao: 'Pacote aniversário 10 pessoas',
+        categoria: 'Camarote',
+        descricao: 'Camarote aniversário 10 pessoas',
+        previsto: 900,
+        realizado: 900,
+        canal: 'Lista de promoter',
         comprador: 'Rafa Menezes',
-        observacoes: 'Aniversário da irmã. Levou combo de bebida junto, adiantado no pix. Chega 23h.',
-        valor: 900,
+        observacoes: 'Aniversário da irmã. Levou combo de bebida junto. Chega 23h.',
       },
     ],
   },
   {
-    nome: 'Baile da Meia-Noite',
-    cor: 'violeta',
-    local: 'Arena Cubo',
-    capacidade: 900,
-    imposto: '8.00',
-    horario: HORA.madrugada,
-    ocorrencias: [
-      { dias: -45, sufixo: ' · abril', pagantes: 742, cortesias: 64 },
-      { dias: -16, sufixo: ' · maio', pagantes: 688, cortesias: 71 },
-      { dias: 21, sufixo: ' · junho', pagantes: null, cortesias: null },
-    ],
-    custos: [
-      { categoria: 'Atração', pessoa: 'Selma Dub', descricao: 'cachê nacional', valor: 12000 },
-      { categoria: 'Atração', pessoa: 'Bia Marques', descricao: 'cachê abertura', valor: 2500 },
-      {
-        categoria: 'Estrutura',
-        pessoa: 'Estrutura Norte Locações',
-        descricao: 'palco, som e LED',
-        valor: 9800,
-      },
-      {
-        categoria: 'Segurança',
-        pessoa: 'Segurança Alfa',
-        descricao: 'segurança e brigada',
-        valor: 4200,
-      },
-      { categoria: 'Equipe', pessoa: 'Equipe de Bar', descricao: 'equipe ampliada', valor: 3600 },
-      { categoria: 'Bebida', pessoa: 'Bar do Léo', descricao: 'carga de bebida', valor: 7400 },
-      { categoria: 'Marketing', pessoa: 'Juca Prado', descricao: 'mídia paga', valor: 3200 },
-      { categoria: 'Conteúdo', pessoa: 'Lia Torres', descricao: 'foto e vídeo', valor: 1400 },
-      { categoria: 'Locação', pessoa: null, descricao: 'locação da arena', valor: 11000 },
-      {
-        categoria: 'Taxas',
-        pessoa: null,
-        descricao: 'ECAD e alvarás',
-        valor: 2800,
-      },
-      {
-        categoria: 'Taxas',
-        pessoa: 'Juca Prado',
-        descricao: 'comissão do produtor',
-        valor: 0,
-        percentual: '8.00',
-      },
-    ],
-    receitas: [
-      { categoria: 'Bilheteria', descricao: 'ingressos', bilheteria: true, valor: 62000 },
-      { categoria: 'Bar', descricao: 'consumo de bar', bilheteria: false, valor: 28000 },
-      { categoria: 'Camarote', descricao: 'camarotes e mesas', bilheteria: false, valor: 14000 },
-      {
-        categoria: 'Patrocínio',
-        descricao: 'patrocínio de energético',
-        bilheteria: false,
-        valor: 9000,
-      },
-    ],
-  },
-  {
-    nome: 'Domingo Solar',
-    cor: 'ambar',
+    // O prejuízo: sem um evento de margem negativa, o rosa de `--critico`
+    // nunca aparece e a regra de cor da seção 8 fica sem verificação em tela.
+    nome: 'Domingo Solar · edição 1',
+    cor: null,
     local: 'Praia Clube',
     capacidade: 300,
-    imposto: '6.00',
+    status: 'realizado',
+    dias: -4,
     horario: HORA.diurna,
-    ocorrencias: [
-      { dias: -30, sufixo: ' · #4', pagantes: 241, cortesias: 22 },
-      { dias: 14, sufixo: ' · #5', pagantes: null, cortesias: null },
-    ],
-    custos: [
-      { categoria: 'Atração', pessoa: 'MC Tigrão', descricao: 'cachê convidado', valor: 1200 },
-      { categoria: 'Atração', pessoa: 'DJ Noronha', descricao: 'cachê residente', valor: 1800 },
-      {
-        categoria: 'Estrutura',
-        pessoa: 'Som & Luz Produções',
-        descricao: 'som de open air',
-        valor: 2600,
-      },
-      { categoria: 'Segurança', pessoa: 'Segurança Alfa', descricao: 'portaria', valor: 1100 },
-      { categoria: 'Equipe', pessoa: 'Equipe de Bar', descricao: 'bar e copa', valor: 1200 },
-      { categoria: 'Bebida', pessoa: 'Bar do Léo', descricao: 'chope e drinks', valor: 3100 },
-      { categoria: 'Marketing', pessoa: 'Rafa Coelho', descricao: 'divulgação local', valor: 700 },
-      { categoria: 'Conteúdo', pessoa: 'Lia Torres', descricao: 'cobertura de foto', valor: 700 },
-      { categoria: 'Locação', pessoa: null, descricao: 'locação do clube', valor: 2800 },
-    ],
-    receitas: [
-      { categoria: 'Bilheteria', descricao: 'ingressos', bilheteria: true, valor: 11000 },
-      { categoria: 'Bar', descricao: 'consumo de bar', bilheteria: false, valor: 7200 },
-      { categoria: 'Aniversário', descricao: 'pacotes de aniversário', bilheteria: false, valor: 2400 },
-    ],
-  },
-  {
-    nome: 'Quarta Universitária',
-    cor: null,
-    local: 'Bar do Léo',
-    capacidade: 250,
     imposto: '6.00',
-    horario: HORA.cedo,
-    /*
-     * Esta série existe para dar PREJUÍZO.
-     *
-     * Sem um evento de margem negativa, o vermelho de `--critico` nunca aparece
-     * e a regra de cor da seção 8 — "se todo lucro brilha, a margem negativa
-     * deixa de saltar" — fica sem verificação em tela.
-     */
-    ocorrencias: [
-      { dias: -10, sufixo: ' · 21/05', pagantes: 128, cortesias: 44 },
-      { dias: -3, sufixo: ' · 28/05', pagantes: 96, cortesias: 51 },
-      { dias: 4, sufixo: ' · 04/06', pagantes: null, cortesias: null },
-    ],
+    pagantes: 110,
+    cortesias: 30,
     custos: [
-      { categoria: 'Atração', pessoa: 'MC Tigrão', descricao: 'cachê da noite', valor: 1200 },
-      { categoria: 'Estrutura', pessoa: 'Som & Luz Produções', descricao: 'som básico', valor: 900 },
-      { categoria: 'Segurança', pessoa: 'Segurança Alfa', descricao: 'dois seguranças', valor: 800 },
-      { categoria: 'Equipe', pessoa: 'Equipe de Bar', descricao: 'dois bartenders', valor: 600 },
-      { categoria: 'Bebida', pessoa: 'Bar do Léo', descricao: 'bebida de promoção', valor: 2400 },
-      { categoria: 'Marketing', pessoa: 'Juca Prado', descricao: 'lista e divulgação', valor: 500 },
+      { categoria: 'Atração', pessoa: 'DJ Noronha', descricao: 'cachê residente', orcado: 1500, realizado: 1500, pago: 'pix', pagoEm: 1 },
+      { categoria: 'Estrutura', pessoa: 'Som & Luz Produções', descricao: 'som de open air', orcado: 2600, realizado: 2600 },
+      { categoria: 'Equipe', pessoa: 'Equipe de Bar', descricao: 'bar e copa', orcado: 1000, realizado: 1000, pago: 'dinheiro', pagoEm: 0 },
+      { categoria: 'Bebida', pessoa: 'Distribuidora Gelada', descricao: 'chope e drinks', orcado: 2000, realizado: 1800, pago: 'boleto', pagoEm: 1 },
+      { categoria: 'Locação', descricao: 'locação do clube', orcado: 2500, realizado: 2500, vence: 12 },
     ],
     receitas: [
-      { categoria: 'Bilheteria', descricao: 'ingressos', bilheteria: true, valor: 3600 },
-      { categoria: 'Bar', descricao: 'consumo de bar', bilheteria: false, valor: 2900 },
+      { categoria: 'Bilheteria', descricao: 'ingressos', previsto: 9000, realizado: 4400, canal: 'Ingresso online' },
+      { categoria: 'Bar', descricao: 'consumo de bar', previsto: 5000, realizado: 2600 },
     ],
   },
   {
-    nome: 'Aniversário da Casa',
+    nome: 'Sexta Baile · edição 3',
     cor: null,
     local: 'Galpão 7',
-    capacidade: 1200,
-    imposto: '8.00',
-    horario: HORA.madrugada,
-    ocorrencias: [
-      { dias: -60, sufixo: ' · 8 anos', pagantes: 1080, cortesias: 120 },
-      // Cancelado: tem que ficar FORA de toda agregação (seção 7). Sem um no
-      // seed, essa regra nunca é exercitada em tela.
-      { dias: 35, sufixo: ' · prévia', pagantes: null, cortesias: null, cancelado: true },
-    ],
+    capacidade: 450,
+    status: 'confirmado',
+    dias: 8,
+    horario: HORA.noturna,
+    imposto: '6.00',
     custos: [
-      { categoria: 'Atração', pessoa: 'Selma Dub', descricao: 'headliner nacional', valor: 24000 },
-      { categoria: 'Atração', pessoa: 'Bia Marques', descricao: 'cachê convidada', valor: 3500 },
-      { categoria: 'Atração', pessoa: 'DJ Noronha', descricao: 'cachê abertura', valor: 1800 },
-      {
-        categoria: 'Estrutura',
-        pessoa: 'Estrutura Norte Locações',
-        descricao: 'estrutura completa',
-        valor: 18500,
-      },
-      {
-        categoria: 'Segurança',
-        pessoa: 'Segurança Alfa',
-        descricao: 'segurança, brigada e ambulância',
-        valor: 7800,
-      },
-      { categoria: 'Equipe', pessoa: 'Equipe de Bar', descricao: 'equipe completa', valor: 6200 },
-      { categoria: 'Bebida', pessoa: 'Bar do Léo', descricao: 'carga dobrada', valor: 13400 },
-      { categoria: 'Marketing', pessoa: 'Juca Prado', descricao: 'campanha de aniversário', valor: 8600 },
-      { categoria: 'Conteúdo', pessoa: 'Lia Torres', descricao: 'making of e aftermovie', valor: 3200 },
-      { categoria: 'Locação', pessoa: null, descricao: 'locação estendida', valor: 14000 },
-      { categoria: 'Taxas', pessoa: null, descricao: 'ECAD, alvarás e seguro', valor: 5400 },
+      // Sinal de 40% adiantado; o resto vence no dia da festa.
+      { categoria: 'Atração', pessoa: 'Bia Marques', descricao: 'cachê principal', orcado: 2500, parcial: 1000, vence: 0 },
+      { categoria: 'Atração', pessoa: 'DJ Noronha', descricao: 'cachê abertura', orcado: 1500 },
+      { categoria: 'Estrutura', pessoa: 'Som & Luz Produções', descricao: 'som e iluminação', orcado: 3000 },
+      { categoria: 'Equipe', pessoa: 'Equipe de Bar', descricao: 'bartenders e apoio', orcado: 1400 },
+      { categoria: 'Bebida', pessoa: 'Distribuidora Gelada', descricao: 'carga de bebida', orcado: 2500, vence: 20 },
+      { categoria: 'Locação', descricao: 'locação do galpão', orcado: 4000, realizado: 4000, pago: 'pix', pagoEm: -10, comprovante: 'comprovante-galpao-edicao-3.pdf' },
+      { categoria: 'Divulgação', pessoa: 'Rafa Coelho', descricao: 'comissão do promoter', orcado: 0, percentual: '10.00', vence: 15 },
     ],
     receitas: [
-      { categoria: 'Bilheteria', descricao: 'ingressos', bilheteria: true, valor: 108000 },
-      { categoria: 'Bar', descricao: 'consumo de bar', bilheteria: false, valor: 52000 },
-      { categoria: 'Camarote', descricao: 'camarotes e open bar', bilheteria: false, valor: 38000 },
-      {
-        categoria: 'Patrocínio',
-        descricao: 'patrocínio master de bebida',
-        bilheteria: false,
-        valor: 30000,
-      },
-      { categoria: 'Aniversário', descricao: 'pacotes de mesa', bilheteria: false, valor: 9000 },
+      { categoria: 'Bilheteria', descricao: 'ingressos', previsto: 16000, canal: 'Ingresso online' },
+      { categoria: 'Bar', descricao: 'consumo de bar', previsto: 9000 },
+      { categoria: 'Patrocínio', descricao: 'patrocínio de bebida', previsto: 2000 },
     ],
-    vendas: [
-      {
-        categoria: 'Camarote',
-        descricao: 'Camarote VIP 10 pessoas',
-        comprador: 'Grupo Vinhedo',
-        observacoes:
-          'Lista fechada: 10 nomes enviados no WhatsApp. Open bar incluso. Pagaram 50% adiantado, resto na porta.',
-        valor: 6800,
-      },
-      {
-        categoria: 'Camarote',
-        descricao: 'Camarote 6 pessoas',
-        comprador: 'Duda Ferraz',
-        observacoes: 'Cliente antiga. Pediu mesa perto do palco. Pix integral.',
-        valor: 3600,
-      },
-      {
-        categoria: 'Aniversário',
-        descricao: 'Pacote aniversário 20 pessoas',
-        comprador: 'Tiago Brum',
-        observacoes: 'Bolo entra 1h. Lista de 20 nomes no direct. Cortesia para o aniversariante.',
-        valor: 2400,
-      },
+    campanha: {
+      nome: 'Divulgação da edição 3',
+      comecaEm: -14,
+      posts: [
+        { dias: -13, hora: '19:00', canal: 'Instagram', titulo: 'Anúncio da data', status: 'publicado' },
+        { dias: -11, hora: '12:00', canal: 'WhatsApp', titulo: 'Lista aberta no grupo', status: 'publicado' },
+        { dias: -9, hora: '19:00', canal: 'Instagram', titulo: 'Atração: Bia Marques', status: 'publicado' },
+        { dias: -6, hora: '19:00', canal: 'Instagram', titulo: 'Vídeo da edição 2', status: 'planejado' },
+        { dias: -5, hora: '18:00', canal: 'Instagram', titulo: 'Sorteio de ingressos', status: 'cancelado' },
+        { dias: -3, hora: '12:00', canal: 'WhatsApp', titulo: 'Último lote', status: 'planejado' },
+        { dias: -1, hora: '20:00', canal: 'Instagram', titulo: 'É amanhã', status: 'planejado' },
+      ],
+    },
+  },
+  {
+    // Cancelado: tem que ficar FORA de toda agregação (seção 7). Sem um no
+    // seed, essa regra nunca é exercitada em tela.
+    nome: 'Domingo Solar · edição 2',
+    cor: null,
+    local: 'Praia Clube',
+    capacidade: 300,
+    status: 'cancelado',
+    dias: 24,
+    horario: HORA.diurna,
+    imposto: '6.00',
+    custos: [
+      { categoria: 'Atração', pessoa: 'DJ Noronha', descricao: 'cachê residente', orcado: 1500 },
+      { categoria: 'Locação', descricao: 'locação do clube', orcado: 2500 },
+    ],
+    receitas: [{ categoria: 'Bilheteria', descricao: 'ingressos', previsto: 9000, canal: 'Ingresso online' }],
+  },
+  {
+    nome: 'Baile de Aniversário',
+    cor: 'violeta',
+    local: 'Galpão 7',
+    capacidade: 600,
+    status: 'planejado',
+    dias: 37,
+    horario: HORA.noturna,
+    imposto: '6.00',
+    custos: [
+      { categoria: 'Atração', descricao: 'atração nacional (a definir)', orcado: 12000 },
+      { categoria: 'Atração', pessoa: 'Bia Marques', descricao: 'cachê abertura', orcado: 2500 },
+      { categoria: 'Estrutura', pessoa: 'Som & Luz Produções', descricao: 'palco, som e LED', orcado: 7000 },
+      { categoria: 'Equipe', pessoa: 'Equipe de Bar', descricao: 'equipe ampliada', orcado: 2500 },
+      { categoria: 'Bebida', pessoa: 'Distribuidora Gelada', descricao: 'carga dobrada', orcado: 6000 },
+      { categoria: 'Locação', descricao: 'locação do galpão', orcado: 5000 },
+    ],
+    receitas: [
+      { categoria: 'Bilheteria', descricao: 'ingressos', previsto: 36000, canal: 'Ingresso online' },
+      { categoria: 'Bar', descricao: 'consumo de bar', previsto: 18000 },
+      { categoria: 'Camarote', descricao: 'camarotes', previsto: 6000 },
+      { categoria: 'Patrocínio', descricao: 'patrocínio de bebida', previsto: 5000 },
     ],
   },
+  {
+    nome: 'Verão no Lago',
+    cor: null,
+    local: 'Praia Clube',
+    capacidade: null,
+    status: 'rascunho',
+    dias: 73,
+    horario: HORA.diurna,
+    imposto: '0.00',
+    custos: [{ categoria: 'Locação', descricao: 'locação do clube', orcado: 2500 }],
+    receitas: [],
+  },
 ]
-
-/**
- * Variação determinística de ±12% a partir de duas chaves inteiras.
- *
- * Substitui `Math.random()` porque seed precisa ser reproduzível: com aleatório,
- * o dashboard muda a cada `db:seed`, nenhuma captura serve de referência e um
- * erro de cálculo não se reproduz duas vezes. Mesmo motivo pelo qual a cor de
- * identidade usa hash e não sorteio (lib/cores.ts).
- */
-function jitter(a: number, b: number): number {
-  const passo = ((a * 7 + b * 13) % 25) - 12
-  return 1 + passo / 100
-}
-
-/**
- * O ticket médio que a festa planeja praticar.
- *
- * Sai da bilheteria prevista dividida por 75% da capacidade — a lotação que se
- * planeja, não a lotação máxima. É usado para derivar a bilheteria REALIZADA a
- * partir do público pagante, e isso importa: se bilheteria, pagantes e ticket
- * fossem três números soltos, o ticket médio que a tela calcula não fecharia
- * com a bilheteria da mesma linha e o seed se contradiria.
- */
-function ticketDaFesta(festa: Festa): number {
-  const bilheteria = festa.receitas.find((receita) => receita.bilheteria)
-  if (!bilheteria) return 0
-  return Math.round(bilheteria.valor / (festa.capacidade * 0.75))
-}
 
 async function principal(): Promise<void> {
   const usuarioId = await garantirUsuario()
   const organizacaoId = await garantirOrganizacao(usuarioId)
 
   await comOrg(organizacaoId, async (tx) => {
-    const jaTemEvento = await tx
-      .select({ id: esquema.evento.id })
-      .from(esquema.evento)
-      .limit(1)
-    if (jaTemEvento.length > 0) {
-      console.log('→ já existem eventos; nada a semear')
-      return
+    if (REPOPULAR) {
+      // Filhos antes dos pais, e cadastros por último: custo, receita e post
+      // seguram categoria, pessoa, local e canal com `restrict`. Tudo dentro da
+      // mesma transação do seed — se a carga nova falhar, a antiga volta.
+      await tx.delete(esquema.postPlanejado).where(eq(esquema.postPlanejado.organizacaoId, organizacaoId))
+      await tx.delete(esquema.campanha).where(eq(esquema.campanha.organizacaoId, organizacaoId))
+      await tx.delete(esquema.custoEvento).where(eq(esquema.custoEvento.organizacaoId, organizacaoId))
+      await tx.delete(esquema.receitaEvento).where(eq(esquema.receitaEvento.organizacaoId, organizacaoId))
+      await tx.delete(esquema.evento).where(eq(esquema.evento.organizacaoId, organizacaoId))
+      await tx.delete(esquema.custoRecorrente).where(eq(esquema.custoRecorrente.organizacaoId, organizacaoId))
+      await tx.delete(esquema.pessoa).where(eq(esquema.pessoa.organizacaoId, organizacaoId))
+      await tx.delete(esquema.categoria).where(eq(esquema.categoria.organizacaoId, organizacaoId))
+      await tx.delete(esquema.local).where(eq(esquema.local.organizacaoId, organizacaoId))
+      await tx.delete(esquema.canalPost).where(eq(esquema.canalPost.organizacaoId, organizacaoId))
+      console.log('→ dados anteriores da organização demo apagados')
+    } else {
+      const jaTemEvento = await tx.select({ id: esquema.evento.id }).from(esquema.evento).limit(1)
+      if (jaTemEvento.length > 0) {
+        console.log('→ já existem eventos; nada a semear (use --repopular para refazer)')
+        return
+      }
     }
 
     // ---- cadastros globais -------------------------------------------------
     const categorias = new Map<string, string>()
-    for (const [indice, nome] of CATEGORIAS_CUSTO.entries()) {
+    for (const [indice, dados] of CATEGORIAS_CUSTO.entries()) {
       const [linha] = await tx
         .insert(esquema.categoria)
         .values({
           organizacaoId,
-          nome,
+          nome: dados.nome,
           natureza: 'custo',
-          uso: USADAS_NO_FIXO.has(nome) ? 'ambos' : 'evento',
+          uso: dados.uso,
           ordem: indice,
           criadoPor: usuarioId,
           atualizadoPor: usuarioId,
         })
         .returning({ id: esquema.categoria.id })
-      if (linha) categorias.set(`custo:${nome}`, linha.id)
+      if (linha) categorias.set(`custo:${dados.nome}`, linha.id)
     }
     for (const [indice, dados] of CATEGORIAS_RECEITA.entries()) {
       const [linha] = await tx
@@ -668,7 +574,7 @@ async function principal(): Promise<void> {
       if (linha) categorias.set(`receita:${dados.nome}`, linha.id)
     }
 
-    const canaisDeVenda = new Map<string, string>()
+    const canais = new Map<string, string>()
     for (const [indice, dados] of CANAIS_DE_VENDA.entries()) {
       const [linha] = await tx
         .insert(esquema.canalPost)
@@ -682,17 +588,23 @@ async function principal(): Promise<void> {
           atualizadoPor: usuarioId,
         })
         .returning({ id: esquema.canalPost.id })
-      if (linha) canaisDeVenda.set(dados.nome, linha.id)
+      if (linha) canais.set(dados.nome, linha.id)
     }
-    for (const [indice, nome] of CANAIS.entries()) {
-      await tx.insert(esquema.canalPost).values({
-        organizacaoId,
-        nome,
-        tipo: 'divulgacao',
-        ordem: CANAIS_DE_VENDA.length + indice,
-        criadoPor: usuarioId,
-        atualizadoPor: usuarioId,
-      })
+    for (const [indice, dados] of CANAIS_DE_DIVULGACAO.entries()) {
+      const [linha] = await tx
+        .insert(esquema.canalPost)
+        .values({
+          organizacaoId,
+          nome: dados.nome,
+          tipo: 'divulgacao',
+          instagram: dados.instagram,
+          telefone: dados.telefone,
+          ordem: CANAIS_DE_VENDA.length + indice,
+          criadoPor: usuarioId,
+          atualizadoPor: usuarioId,
+        })
+        .returning({ id: esquema.canalPost.id })
+      if (linha) canais.set(dados.nome, linha.id)
     }
 
     const locais = new Map<string, string>()
@@ -722,7 +634,8 @@ async function principal(): Promise<void> {
           nome: pessoa.nome,
           tipos: pessoa.tipos,
           instagram: pessoa.instagram,
-          valorPadraoCentavos: pessoa.valor,
+          chavePix: pessoa.chavePix,
+          valorPadraoCentavos: reais(pessoa.valor),
           telefone: '11999990000',
           criadoPor: usuarioId,
           atualizadoPor: usuarioId,
@@ -732,200 +645,150 @@ async function principal(): Promise<void> {
     }
 
     console.log(
-      `→ ${categorias.size} categorias, ${CANAIS.length + CANAIS_DE_VENDA.length} canais, ${locais.size} locais e ${pessoas.size} pessoas`,
+      `→ ${categorias.size} categorias, ${canais.size} canais, ${locais.size} locais e ${pessoas.size} pessoas`,
     )
 
-    // ---- eventos -----------------------------------------------------------
-    const categoriaId = (chave: string): string => {
-      const id = categorias.get(chave)
-      if (!id) throw new Error(`categoria ${chave} não encontrada`)
+    // Nome errado numa linha de exemplo tem que quebrar o seed, não gravar null.
+    const buscar = (mapa: Map<string, string>, chave: string, oQue: string): string => {
+      const id = mapa.get(chave)
+      if (!id) throw new Error(`${oQue} "${chave}" não encontrado`)
       return id
     }
 
-
+    // ---- eventos -----------------------------------------------------------
     const hoje = hojeISO(TIMEZONE)
-    let eventosCriados = 0
     let custosCriados = 0
     let receitasCriadas = 0
+    let postsCriados = 0
 
-    for (const [indiceFesta, festa] of FESTAS.entries()) {
-      for (const [indiceOcorrencia, ocorrencia] of festa.ocorrencias.entries()) {
-        const dia = somarDias(hoje, ocorrencia.dias)
-        const diaDoFim = festa.horario.viraODia ? somarDias(dia, 1) : dia
-        const passado = ocorrencia.pagantes !== null && !ocorrencia.cancelado
+    for (const exemplo of EVENTOS) {
+      const dia = somarDias(hoje, exemplo.dias)
+      const diaDoFim = exemplo.horario.viraODia ? somarDias(dia, 1) : dia
 
-        const status = ocorrencia.cancelado
-          ? 'cancelado'
-          : passado
-            ? 'realizado'
-            : // A ocorrência mais distante fica em "planejado": a lista de
-              // eventos tem três estados e o seed precisa mostrar os três.
-              ocorrencia.dias > 20
-              ? 'planejado'
-              : 'confirmado'
+      const [criado] = await tx
+        .insert(esquema.evento)
+        .values({
+          organizacaoId,
+          nome: exemplo.nome,
+          cor: exemplo.cor,
+          localId: buscar(locais, exemplo.local, 'local'),
+          dataInicio: localParaUtc(`${dia}T${exemplo.horario.inicio}`, TIMEZONE),
+          dataFim: localParaUtc(`${diaDoFim}T${exemplo.horario.fim}`, TIMEZONE),
+          capacidade: exemplo.capacidade,
+          status: exemplo.status,
+          percentualImposto: exemplo.imposto,
+          publicoPagante: exemplo.pagantes ?? null,
+          publicoCortesia: exemplo.cortesias ?? null,
+          criadoPor: usuarioId,
+          atualizadoPor: usuarioId,
+        })
+        .returning({ id: esquema.evento.id })
+      if (!criado) throw new Error(`não consegui criar "${exemplo.nome}"`)
 
-        const [criado] = await tx
-          .insert(esquema.evento)
+      for (const [indice, custo] of exemplo.custos.entries()) {
+        const ehPercentual = custo.percentual !== undefined
+        const quitado = custo.pago !== undefined
+        const realizado = custo.realizado !== undefined ? reais(custo.realizado) : null
+
+        // Conta quitada guarda o total que saiu; conta em aberto guarda só o
+        // parcial. Percentual fica sem valor pago: o devido dele sai da
+        // receita, calculada na tela.
+        const valorPago = ehPercentual
+          ? null
+          : quitado
+            ? (realizado ?? reais(custo.orcado))
+            : custo.parcial !== undefined
+              ? reais(custo.parcial)
+              : null
+
+        await tx.insert(esquema.custoEvento).values({
+          organizacaoId,
+          eventoId: criado.id,
+          categoriaId: buscar(categorias, `custo:${custo.categoria}`, 'categoria'),
+          pessoaId: custo.pessoa ? buscar(pessoas, custo.pessoa, 'pessoa') : null,
+          descricao: custo.descricao,
+          tipoValor: ehPercentual ? 'percentual' : 'fixo',
+          valorOrcadoCentavos: ehPercentual ? 0 : reais(custo.orcado),
+          valorRealizadoCentavos: ehPercentual ? null : realizado,
+          // O schema aceita string ou ausência, nunca null: em custo fixo o
+          // campo não existe, e escrever null seria dizer "percentual zero".
+          ...(custo.percentual !== undefined && { percentual: custo.percentual }),
+          statusPagamento: quitado ? 'pago' : 'pendente',
+          dataVencimento: somarDias(dia, custo.vence ?? 3),
+          dataPagamento: quitado ? somarDias(dia, custo.pagoEm ?? 2) : null,
+          valorPagoCentavos: valorPago,
+          formaPagamento: custo.pago ?? (custo.parcial !== undefined ? 'pix' : null),
+          comprovanteNome: custo.comprovante ?? null,
+          ordem: indice,
+          criadoPor: usuarioId,
+          atualizadoPor: usuarioId,
+        })
+        custosCriados += 1
+      }
+
+      for (const [indice, receita] of exemplo.receitas.entries()) {
+        await tx.insert(esquema.receitaEvento).values({
+          organizacaoId,
+          eventoId: criado.id,
+          categoriaId: buscar(categorias, `receita:${receita.categoria}`, 'categoria'),
+          descricao: receita.descricao,
+          comprador: receita.comprador ?? null,
+          observacoes: receita.observacoes ?? null,
+          canalId: receita.canal ? buscar(canais, receita.canal, 'canal') : null,
+          valorPrevistoCentavos: reais(receita.previsto),
+          valorRealizadoCentavos: receita.realizado !== undefined ? reais(receita.realizado) : null,
+          ordem: indice,
+          criadoPor: usuarioId,
+          atualizadoPor: usuarioId,
+        })
+        receitasCriadas += 1
+      }
+
+      if (exemplo.campanha) {
+        const [campanha] = await tx
+          .insert(esquema.campanha)
           .values({
             organizacaoId,
-            nome: `${festa.nome}${ocorrencia.sufixo}`,
-            cor: festa.cor,
-            localId: locais.get(festa.local) ?? null,
-            dataInicio: localParaUtc(`${dia}T${festa.horario.inicio}`, TIMEZONE),
-            dataFim: localParaUtc(`${diaDoFim}T${festa.horario.fim}`, TIMEZONE),
-            capacidade: festa.capacidade,
-            status,
-            percentualImposto: festa.imposto,
-            publicoPagante: ocorrencia.pagantes,
-            publicoCortesia: ocorrencia.cortesias,
-            criadoPor: usuarioId,
-            atualizadoPor: usuarioId,
-          })
-          .returning({ id: esquema.evento.id })
-        if (!criado) throw new Error(`não consegui criar "${festa.nome}"`)
-        eventosCriados += 1
-
-        // ---- custos da ocorrência ----
-        for (const [indice, modelo] of festa.custos.entries()) {
-          const ehPercentual = modelo.percentual !== undefined
-          const orcado = reais(modelo.valor)
-          /*
-           * O realizado difere do previsto de propósito, e não por pouco.
-           *
-           * Um seed em que realizado == previsto faz a tela parecer certa e
-           * esconde justamente o que o produto mede: a distância entre os dois.
-           * O jitter é determinístico (ver o comentário dele) para a captura de
-           * tela de ontem continuar valendo hoje.
-           */
-          const realizado = passado
-            ? Math.round(orcado * jitter(indiceFesta + indice, indiceOcorrencia))
-            : null
-
-          /*
-           * Contas em aberto nas DUAS ocorrências mais recentes de cada série.
-           *
-           * A tela de contas a pagar e a fila de atenção do Início só têm o que
-           * mostrar se existir pendência com vencimento no passado e no futuro.
-           * Pagar tudo do passado deixaria as duas telas vazias.
-           */
-          const emAberto = indice % 3 === 0 && ocorrencia.dias > -20
-          const pago = passado && !emAberto
-
-          await tx.insert(esquema.custoEvento).values({
-            organizacaoId,
             eventoId: criado.id,
-            categoriaId: categoriaId(`custo:${modelo.categoria}`),
-            pessoaId: modelo.pessoa ? (pessoas.get(modelo.pessoa) ?? null) : null,
-            descricao: modelo.descricao,
-            tipoValor: ehPercentual ? 'percentual' : 'fixo',
-            valorOrcadoCentavos: ehPercentual ? 0 : orcado,
-            valorRealizadoCentavos: ehPercentual ? null : realizado,
-            // O schema aceita string ou ausência, nunca null: em custo fixo o
-            // campo não existe, e escrever null seria dizer "percentual zero".
-            ...(modelo.percentual !== undefined && { percentual: modelo.percentual }),
-            statusPagamento: pago ? 'pago' : 'pendente',
-            dataVencimento: somarDias(dia, 3),
-            dataPagamento: pago ? somarDias(dia, 2) : null,
-            // Conta paga guarda o que saiu do caixa e como. Percentual fica sem
-            // valor pago: o devido dele sai da receita, calculada na tela.
-            valorPagoCentavos: pago && !ehPercentual ? (realizado ?? orcado) : null,
-            formaPagamento: pago ? (indice % 2 === 0 ? 'pix' : 'transferencia') : null,
-            ordem: indice,
+            nome: exemplo.campanha.nome,
+            dataInicio: somarDias(dia, exemplo.campanha.comecaEm),
+            dataFim: dia,
             criadoPor: usuarioId,
             atualizadoPor: usuarioId,
           })
-          custosCriados += 1
-        }
+          .returning({ id: esquema.campanha.id })
+        if (!campanha) throw new Error(`não consegui criar a campanha de "${exemplo.nome}"`)
 
-        /*
-         * As vendas externas entram SÓ na ocorrência realizada mais recente de
-         * cada série.
-         *
-         * Repetir a mesma venda em quatro edições diria que a Ana Prado comprou
-         * o mesmo camarote quatro vezes, e a aba passaria a ilustrar um erro de
-         * dado em vez do recurso. A mais recente é a que o usuário abre primeiro.
-         */
-        const ehVitrineDeVendas =
-          passado && ocorrencia.dias === Math.max(...festa.ocorrencias.filter((o) => o.pagantes !== null && !o.cancelado).map((o) => o.dias))
-
-        if (ehVitrineDeVendas) {
-          for (const [indice, venda] of (festa.vendas ?? []).entries()) {
-            const valor = reais(venda.valor)
-            await tx.insert(esquema.receitaEvento).values({
-              organizacaoId,
-              eventoId: criado.id,
-              categoriaId: categoriaId(`receita:${venda.categoria}`),
-              descricao: venda.descricao,
-              comprador: venda.comprador,
-              observacoes: venda.observacoes,
-              canalId: canaisDeVenda.get('Lista de promoter') ?? null,
-              // Venda externa já entrou: previsto e recebido são o mesmo número.
-              valorPrevistoCentavos: valor,
-              valorRealizadoCentavos: valor,
-              ordem: festa.receitas.length + indice,
-              criadoPor: usuarioId,
-              atualizadoPor: usuarioId,
-            })
-            receitasCriadas += 1
-          }
-        }
-
-        // ---- receitas da ocorrência ----
-        for (const [indice, modelo] of festa.receitas.entries()) {
-          const previsto = reais(modelo.valor)
-          /*
-           * Bilheteria realizada sai de pagantes × ticket, não de um número
-           * solto: é o único jeito de o ticket médio da tela fechar com a
-           * bilheteria e o público da mesma linha. Inventar os três em separado
-           * produz um seed que se contradiz.
-           */
-          const realizado = passado
-            ? modelo.bilheteria
-              ? reais(Math.round((ocorrencia.pagantes ?? 0) * ticketDaFesta(festa)))
-              : Math.round(previsto * jitter(indice, indiceFesta + indiceOcorrencia))
-            : null
-
-          await tx.insert(esquema.receitaEvento).values({
+        for (const post of exemplo.campanha.posts) {
+          await tx.insert(esquema.postPlanejado).values({
             organizacaoId,
-            eventoId: criado.id,
-            categoriaId: categoriaId(`receita:${modelo.categoria}`),
-            descricao: modelo.descricao,
-            // Bilheteria entra pelo ingresso online; o resto não tem canal.
-            canalId: modelo.bilheteria ? (canaisDeVenda.get('Ingresso online') ?? null) : null,
-            valorPrevistoCentavos: previsto,
-            valorRealizadoCentavos: realizado,
-            ordem: indice,
+            campanhaId: campanha.id,
+            canalId: buscar(canais, post.canal, 'canal'),
+            dataHora: localParaUtc(`${somarDias(dia, post.dias)}T${post.hora}`, TIMEZONE),
+            titulo: post.titulo,
+            status: post.status,
             criadoPor: usuarioId,
             atualizadoPor: usuarioId,
           })
-          receitasCriadas += 1
+          postsCriados += 1
         }
       }
 
-      console.log(
-        `→ "${festa.nome}": ${festa.ocorrencias.length} ocorrências, ` +
-          `${festa.custos.length} custos e ${festa.receitas.length} receitas cada`,
-      )
+      console.log(`→ "${exemplo.nome}" (${exemplo.status})`)
     }
 
     console.log(
-      `→ ${eventosCriados} eventos, ${custosCriados} custos e ${receitasCriadas} receitas`,
+      `→ ${EVENTOS.length} eventos, ${custosCriados} custos, ${receitasCriadas} receitas e ${postsCriados} posts`,
     )
 
     // ---- custos recorrentes ------------------------------------------------
-    // O que a produtora paga com festa ou sem festa. São eles que fazem a
-    // apuração mensal discordar da soma dos resultados dos eventos — e essa
-    // discordância é justamente o que a tela Mensal existe para mostrar.
-    const RECORRENTES = [
-      { categoria: 'custo:Taxas', descricao: 'Contabilidade', valor: 890, dia: 10, desde: -180 },
-      { categoria: 'custo:Locação', descricao: 'Aluguel da sala', valor: 2_400, dia: 5, desde: -240 },
-      { categoria: 'custo:Marketing', descricao: 'Assinatura de design', valor: 189, dia: 20, desde: -90 },
-    ] as const
-
+    // São eles que fazem a apuração mensal discordar da soma dos resultados
+    // dos eventos — e essa discordância é o que a tela Mensal existe para
+    // mostrar.
     for (const recorrente of RECORRENTES) {
       await tx.insert(esquema.custoRecorrente).values({
         organizacaoId,
-        categoriaId: categoriaId(recorrente.categoria),
+        categoriaId: buscar(categorias, `custo:${recorrente.categoria}`, 'categoria'),
         descricao: recorrente.descricao,
         valorCentavos: reais(recorrente.valor),
         diaVencimento: recorrente.dia,
