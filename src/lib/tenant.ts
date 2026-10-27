@@ -13,7 +13,7 @@
 import { cache } from 'react'
 import { and, asc, eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
-import { semEscopo } from '@/db/escopo'
+import { comOrg, semEscopo } from '@/db/escopo'
 import { member, organization, perfilOrganizacao } from '@/db/schema'
 import { auth } from './auth'
 import { naoAutenticado, semOrganizacao, semPermissao } from './erros'
@@ -59,27 +59,22 @@ export const getContextoOrg = cache(async (): Promise<ContextoOrg> => {
   const usuarioId = sessao.user.id
   const organizacaoAtiva = sessao.session.activeOrganizationId ?? null
 
+  /*
+   * PASSO 1 — o vínculo, sem escopo.
+   *
+   * `member` e `organization` são tabelas do Better Auth e estão fora do RLS de
+   * propósito: elas são lidas no login, antes de existir organização ativa. É
+   * exatamente por isso que esta consulta pode rodar em `semEscopo`.
+   */
   const vinculo = await semEscopo(async (banco) => {
     const consulta = banco
       .select({
         organizacaoId: member.organizationId,
         papel: member.role,
         nomeOrganizacao: organization.name,
-        timezone: perfilOrganizacao.timezone,
-        nomeFantasia: perfilOrganizacao.nomeFantasia,
-        usarOrcamento: perfilOrganizacao.usarOrcamento,
-        mostrarContasAPagar: perfilOrganizacao.mostrarContasAPagar,
-        mostrarDivulgacao: perfilOrganizacao.mostrarDivulgacao,
-        mostrarVendasExternas: perfilOrganizacao.mostrarVendasExternas,
-        mostrarPontoDeEquilibrio: perfilOrganizacao.mostrarPontoDeEquilibrio,
-        mostrarComparativo: perfilOrganizacao.mostrarComparativo,
-        mostrarMensal: perfilOrganizacao.mostrarMensal,
-        mostrarPessoaNoCusto: perfilOrganizacao.mostrarPessoaNoCusto,
-        onboardingEm: perfilOrganizacao.onboardingEm,
       })
       .from(member)
       .innerJoin(organization, eq(organization.id, member.organizationId))
-      .leftJoin(perfilOrganizacao, eq(perfilOrganizacao.organizacaoId, member.organizationId))
       .$dynamic()
 
     // Com organização ativa, valida que o vínculo ainda existe. Sem ela, cai na
@@ -94,19 +89,69 @@ export const getContextoOrg = cache(async (): Promise<ContextoOrg> => {
   const encontrado = vinculo[0]
   if (!encontrado) throw semOrganizacao()
 
+  /*
+   * PASSO 2 — o perfil, DENTRO do escopo da organização. E este passo separado
+   * não é elegância: é a correção de um bug que ficou invisível por meses.
+   *
+   * `perfil_organizacao` tem coluna `organizacao_id`, então `rls.sql` varre e
+   * protege a tabela como qualquer outra. Antes, o perfil entrava por
+   * `leftJoin` na consulta acima, em `semEscopo` — sem `app.organizacao_id`
+   * setado, a policy negava e o join devolvia NULL em TODAS as colunas do
+   * perfil, calado.
+   *
+   * O que isso produzia: `contexto.timezone` caía sempre no `TIMEZONE_PADRAO` e
+   * `nomeFantasia` era sempre null. A organização escolhia o fuso em
+   * Configurações, a gravação funcionava, a própria tela de Configurações
+   * mostrava o valor de volta (porque ELA lê por `comOrg`) — e todo o resto do
+   * sistema continuava calculando dia civil em São Paulo. Para uma produtora em
+   * Manaus, a virada do dia e portanto o mês inteiro saíam deslocados. É o
+   * cenário que a seção 6 do CLAUDE.md descreve: "um fuso digitado errado
+   * desloca o mês inteiro sem ninguém perceber".
+   *
+   * Ninguém percebeu porque o único ambiente de teste é São Paulo, onde o valor
+   * certo e o valor padrão são o mesmo. Os ajustes de tela foram o que revelou:
+   * ali o padrão (`true`, ver tudo) também mascarava a falha, mas o
+   * `onboardingEm` não — ele vinha null, o questionário reaparecia a cada
+   * acesso, e isso se vê.
+   *
+   * Custa uma segunda ida ao banco, dentro do orçamento de 1–2 por requisição
+   * que a seção 7 do CLAUDE.md documenta, e `cache()` a deduplica.
+   */
+  const organizacaoId = encontrado.organizacaoId
+  const perfil = await comOrg(organizacaoId, async (tx) => {
+    const linhas = await tx
+      .select({
+        timezone: perfilOrganizacao.timezone,
+        nomeFantasia: perfilOrganizacao.nomeFantasia,
+        usarOrcamento: perfilOrganizacao.usarOrcamento,
+        mostrarContasAPagar: perfilOrganizacao.mostrarContasAPagar,
+        mostrarDivulgacao: perfilOrganizacao.mostrarDivulgacao,
+        mostrarVendasExternas: perfilOrganizacao.mostrarVendasExternas,
+        mostrarPontoDeEquilibrio: perfilOrganizacao.mostrarPontoDeEquilibrio,
+        mostrarComparativo: perfilOrganizacao.mostrarComparativo,
+        mostrarMensal: perfilOrganizacao.mostrarMensal,
+        mostrarPessoaNoCusto: perfilOrganizacao.mostrarPessoaNoCusto,
+        onboardingEm: perfilOrganizacao.onboardingEm,
+      })
+      .from(perfilOrganizacao)
+      .where(eq(perfilOrganizacao.organizacaoId, organizacaoId))
+      .limit(1)
+    return linhas[0] ?? null
+  })
+
   return {
-    organizacaoId: encontrado.organizacaoId,
+    organizacaoId,
     usuarioId,
     papel: ehPapelValido(encontrado.papel) ? encontrado.papel : 'member',
     nomeOrganizacao: encontrado.nomeOrganizacao,
-    nomeFantasia: encontrado.nomeFantasia ?? null,
-    timezone: encontrado.timezone ?? TIMEZONE_PADRAO,
+    nomeFantasia: perfil?.nomeFantasia ?? null,
+    timezone: perfil?.timezone ?? TIMEZONE_PADRAO,
     nomeUsuario: sessao.user.name,
     emailUsuario: sessao.user.email,
-    // `leftJoin`: organização sem linha de perfil ainda (o instante entre criar
-    // e `prepararOrganizacao`) cai no padrão, que é ver tudo.
-    ajustes: ajustesDaLinha(encontrado),
-    onboardingEm: encontrado.onboardingEm ?? null,
+    // Organização sem linha de perfil ainda — o instante entre criar e
+    // `prepararOrganizacao` — cai no padrão, que é ver tudo.
+    ajustes: ajustesDaLinha(perfil),
+    onboardingEm: perfil?.onboardingEm ?? null,
   }
 })
 

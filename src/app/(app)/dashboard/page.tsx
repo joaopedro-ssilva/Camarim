@@ -190,12 +190,30 @@ export default async function PaginaDeInicio() {
           quantidade: vencidas.length,
           centavos: somarLista(vencidas.map((conta) => conta.valorEmAbertoCentavos)),
           eventos: eventosComVencida.size,
-          destino: primeiraVencida ? `/eventos/${primeiraVencida.eventoId}` : '/eventos',
+          /*
+           * A fila da organizacao, e nao a primeira conta vencida. O aviso
+           * agrega N contas de M festas: mandar para UMA delas respondia so
+           * uma parte da pergunta. Com /a-pagar desligado, cai no evento, que
+           * continua tendo a aba.
+           */
+          destino: contexto.ajustes.mostrarContasAPagar
+            ? '/a-pagar'
+            : primeiraVencida
+              ? `/eventos/${primeiraVencida.eventoId}`
+              : '/eventos',
         }}
         semApuracao={{
           quantidade: semApuracao.length,
           destino: semApuracao[0] ? `/eventos/${semApuracao[0].id}` : '/eventos',
         }}
+        /*
+         * So quem pode gerenciar cadastros ve o convite: os ajustes valem para
+         * a organizacao inteira, e /comecar manda membro convidado de volta
+         * para ca. Faixa que leva a um redirecionamento e faixa que mente.
+         */
+        perguntasPendentes={
+          contexto.onboardingEm === null && podeExecutar(contexto.papel, 'gerenciar_cadastros')
+        }
       />
 
       <Agenda eventos={agenda} timezone={contexto.timezone} hoje={hoje} podeEditar={podeEditar} />

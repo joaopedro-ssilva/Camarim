@@ -1161,3 +1161,57 @@
     }
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Impressão
+   ---------------------------------------------------------------------------
+   Existe por UMA tela: o resumo da festa em uma página, que o produtor manda ao
+   sócio. O resto do sistema não se imprime — é uma ferramenta de trabalho, não
+   um relatório.
+
+   O tema não se troca aqui: `@media print` não alcança os tokens, porque eles
+   moram em `[data-tema]` no <html>. Quem troca é o botão, em JavaScript, antes
+   de chamar `print()` — ver `resumo-em-uma-pagina.tsx`. Aqui fica só o que é
+   geometria: tirar a casca, soltar as caixas e não deixar bloco partir no meio.
+   --------------------------------------------------------------------------- */
+@media print {
+  /* A luz de palco é gradiente: na folha sai como mancha cinza. */
+  .palco::before,
+  .palco::after {
+    display: none !important;
+  }
+
+  /* Barra lateral, cabeçalho do celular, barra inferior e controles da tela. */
+  body aside,
+  body > div > header,
+  body nav[class*='fixed'],
+  .fora-da-folha {
+    display: none !important;
+  }
+
+  body,
+  main {
+    padding: 0 !important;
+    background: none !important;
+  }
+
+  /* Vidro e sombra não existem no papel; a borda é o que separa os blocos. */
+  .vidro,
+  .vidro-fino,
+  .solido,
+  .gel-lima {
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+
+  /* Bloco de dinheiro cortado entre duas folhas é bloco ilegível. */
+  section,
+  li,
+  dl {
+    break-inside: avoid;
+  }
+
+  @page {
+    margin: 12mm;
+  }
+}

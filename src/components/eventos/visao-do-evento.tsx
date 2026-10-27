@@ -1,6 +1,7 @@
 'use client'
 
 import { useMutation, useQuery } from '@tanstack/react-query'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, type ReactNode } from 'react'
 import { CabecalhoDePagina, Rota, Voltar } from '@/components/layout/cabecalho'
@@ -11,6 +12,7 @@ import { Abas, type DefinicaoAba } from '@/components/ui/abas'
 import { FaixaDeAviso } from '@/components/ui/faixa-de-aviso'
 import {
   IconeBaixar,
+  IconeDocumento,
   IconeBloqueio,
   IconeCalendario,
   IconeDuplicar,
@@ -225,13 +227,25 @@ export function VisaoDoEvento({
         acoes={
           <>
             {/*
+             * Duas saídas, e elas servem a públicos diferentes: o resumo é para
+             * MOSTRAR a alguem — o sócio, no WhatsApp — e o CSV é para CONFERIR
+             * com o extrato. Tratar as duas como "exportar" obrigava quem queria
+             * a primeira a abrir uma planilha.
+             */}
+            <Botao variante="secundario" comoFilho>
+              <Link href={`/eventos/${evento.id}/resumo`}>
+                <IconeDocumento className="size-4" />
+                Resumo
+              </Link>
+            </Botao>
+            {/*
              * Link comum, não botão com fetch: o navegador baixa o arquivo
              * sozinho e a sessão vai no cookie.
              */}
             <Botao variante="secundario" comoFilho>
               <a href={`/api/eventos/${evento.id}/exportar`} download>
                 <IconeBaixar className="size-4" />
-                Exportar CSV
+                CSV
               </a>
             </Botao>
             {podeEditar ? (

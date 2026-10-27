@@ -56,7 +56,13 @@ export default function PaginaDeCriacaoDeOrganizacao() {
     await fetch('/api/organizacao/padroes', { method: 'POST' }).catch(() => undefined)
 
     router.refresh()
-    router.push('/dashboard')
+    /*
+     * Vai para as seis perguntas, nao para o Inicio. Esta tela continua com UM
+     * campo de proposito -- pedir seis respostas antes de a organizacao existir
+     * seria pedagio no primeiro minuto. As perguntas vem depois, com a casca a
+     * vista, e la "Deixar como esta" e um botao de verdade.
+     */
+    router.push('/comecar')
   }
 
   return (

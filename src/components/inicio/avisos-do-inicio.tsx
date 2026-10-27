@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { FaixaDeAviso } from '@/components/ui/faixa-de-aviso'
-import { IconeAlerta, IconeComparativo } from '@/components/ui/icones'
+import { IconeAlerta, IconeComparativo, IconeConfere } from '@/components/ui/icones'
 import { formatarBRL } from '@/lib/money'
 import { plural } from '@/lib/ui'
 
@@ -15,14 +15,42 @@ import { plural } from '@/lib/ui'
 export function AvisosDoInicio({
   vencidas,
   semApuracao,
+  perguntasPendentes = false,
 }: {
   vencidas: { quantidade: number; centavos: number; eventos: number; destino: string }
   semApuracao: { quantidade: number; destino: string }
+  /**
+   * As seis perguntas do primeiro acesso ainda não foram respondidas nem
+   * puladas — quem fechou o navegador no meio.
+   *
+   * Entra como faixa aqui, e não como redirecionamento do layout, porque
+   * pergunta não pode bloquear o uso (auditoria, seção 7). Convite que se
+   * ignora, não portão.
+   */
+  perguntasPendentes?: boolean
 }) {
-  if (vencidas.quantidade === 0 && semApuracao.quantidade === 0) return null
+  if (vencidas.quantidade === 0 && semApuracao.quantidade === 0 && !perguntasPendentes) {
+    return null
+  }
 
   return (
     <div className="grid gap-3.5 lg:grid-cols-2">
+      {perguntasPendentes ? (
+        <FaixaDeAviso
+          tom="acento"
+          empilhado
+          icone={<IconeConfere />}
+          titulo="Deixe o sistema do seu tamanho"
+          acao={
+            <Link href="/comecar" className="text-xs font-semibold text-acento hover:underline">
+              Responder →
+            </Link>
+          }
+        >
+          Seis perguntas decidem quais telas você vê. Tudo isto também fica em Configurações.
+        </FaixaDeAviso>
+      ) : null}
+
       {vencidas.quantidade > 0 ? (
         <FaixaDeAviso
           tom="critico"

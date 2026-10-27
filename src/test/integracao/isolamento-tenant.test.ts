@@ -53,6 +53,14 @@ interface Cenario {
 }
 
 const sufixo = Date.now().toString(36)
+
+/*
+ * Manaus, e nao Sao Paulo, de proposito: Sao Paulo e o TIMEZONE_PADRAO, e fuso
+ * de teste igual ao padrao nao distingue "li o valor da organizacao" de "cai no
+ * padrao calado". Foi exatamente essa coincidencia que esconteu o bug do fuso
+ * por meses. Ver o teste "o perfil da organizacao SO aparece dentro do escopo".
+ */
+const FUSO_DE_TESTE = 'America/Manaus'
 let a: Cenario
 let b: Cenario
 
@@ -87,7 +95,7 @@ async function montarCenario(rotulo: string): Promise<Cenario> {
   return comOrg(organizacaoId, async (tx) => {
     await tx
       .insert(esquema.perfilOrganizacao)
-      .values({ organizacaoId, timezone: 'America/Sao_Paulo' })
+      .values({ organizacaoId, timezone: FUSO_DE_TESTE })
 
     const categoriaCustoId = await repoCategorias.inserir(organizacaoId, tx, {
       nome: `Atração ${rotulo}`,
@@ -525,6 +533,43 @@ describe('o banco é a segunda camada, não só a aplicação', () => {
     )
     // `semEscopo` não seta app.organizacao_id: a policy nega tudo. Falha fechada.
     expect(Number(linhas.rows[0]?.total ?? -1)).toBe(0)
+  })
+
+  /*
+   * ESTE TESTE EXISTE POR CAUSA DE UM BUG REAL, e o bug foi este:
+   * `lib/tenant.ts` lia `perfil_organizacao` por `leftJoin` dentro de
+   * `semEscopo`. A tabela tem coluna `organizacao_id`, então `rls.sql` a
+   * protege como qualquer outra — o join devolvia NULL em todas as colunas do
+   * perfil, calado, e `contexto.timezone` caia sempre no padrão.
+   *
+   * O efeito: a organização escolhia o fuso em Configurações, a gravacão
+   * funcionava, a própria tela mostrava o valor de volta (porque ELA lê por
+   * `comOrg`) e todo o resto do sistema seguia calculando dia civil em São
+   * Paulo. Para uma produtora em Manaus, a virada do dia e o mês inteiro
+   * saíam deslocados — e em São Paulo, onde se testa, o valor certo e o
+   * padrão são o mesmo, então nada aparecia.
+   *
+   * É a única camada que pega isto: typecheck e lint não têm o que dizer, e
+   * teste unitário não tem banco. Falha fechada que apaga configuração em vez
+   * de recusar acesso é pior que erro: é erro que se parece com padrão.
+   */
+  it('o perfil da organização SÓ aparece dentro do escopo dela', async () => {
+    const naoEscopado = await semEscopo((banco) =>
+      banco.execute(sql`
+        select timezone from perfil_organizacao
+        where organizacao_id = ${a.organizacaoId}::uuid
+      `),
+    )
+    expect(naoEscopado.rows).toHaveLength(0)
+
+    const escopado = await comOrg(a.organizacaoId, (tx) =>
+      tx.execute(sql`
+        select timezone from perfil_organizacao
+        where organizacao_id = ${a.organizacaoId}::uuid
+      `),
+    )
+    expect(escopado.rows).toHaveLength(1)
+    expect(escopado.rows[0]?.timezone).toBe(FUSO_DE_TESTE)
   })
 })
 
