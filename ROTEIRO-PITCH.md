@@ -1,16 +1,16 @@
 # Roteiro de falas — pitch de 5 minutos
 
-Para `camarim-pitch.pptx`, **12 slides**. O vídeo do slide 6 dura cerca de **1 minuto** e é
+Para `camarim-pitch.pptx`, **11 slides**. O vídeo do slide 5 dura cerca de **1 minuto** e é
 narrado ao vivo, sem áudio próprio — você fala por cima dele.
 
 **Como ler este arquivo.** Um bloco por slide, na ordem. O que está em citação é **para falar**.
 O que está `entre colchetes` é instrução de palco. "Se perguntarem" é munição que você só usa se
 precisar.
 
-**Ritmo.** Cerca de 620 palavras de fala em 4 minutos, fora o vídeo — **155 palavras por
+**Ritmo.** Cerca de 600 palavras de fala em 4 minutos, fora o vídeo — **150 palavras por
 minuto**, que é conversa, não leitura.
 
-**Os slides têm 670 palavras no total, 56 por slide.** Eles não são o roteiro: são a imagem de
+**Os slides têm 626 palavras no total, 57 por slide.** Eles não são o roteiro: são a imagem de
 apoio. Quem lê o slide inteiro não ouve você.
 
 ---
@@ -18,18 +18,19 @@ apoio. Quem lê o slide inteiro não ouve você.
 ## A curva da apresentação
 
 ```
-      PROBLEMA                SOLUÇÃO             PROVA           CONTEXTO E FUTURO
-  ┌──────────────────┐   ┌──────────────┐   ┌─────────────┐   ┌────────────────────────┐
-  2 · de onde vem        5 · a solução      6 · o vídeo      7 · mercado
-  3 · o problema                                              8 · como é montado
-  4 · duas queixas                                            9 · os desafios
-                                                             10 · onde está hoje
-                                                             11 · para onde vai
+   PROBLEMA          SOLUÇÃO        PROVA          CONTEXTO E FUTURO
+   2 · de onde vem   4 · a solução  5 · o vídeo    6 · mercado
+   3 · o problema                                  7 · como é montado
+                                                   8 · os desafios
+                                                   9 · onde está hoje
+                                                  10 · para onde vai
 ```
 
 A ordem importa: **a solução vem logo depois do problema, e o vídeo logo depois dela.** Quem
-assiste recebe a dor, o remédio e a prova em sequência, enquanto a dor ainda está fresca. Mercado
-e parte técnica vêm depois — aí a banca já sabe do que você está falando.
+assiste recebe a dor, o remédio e a prova em sequência, enquanto a dor ainda está fresca.
+
+O problema ocupa **um slide só**. As duas falas de produtor e as três consequências estão juntas
+ali — é onde você mais ganha tempo, e também onde não pode correr.
 
 ---
 
@@ -55,49 +56,45 @@ e parte técnica vêm depois — aí a banca já sabe do que você está falando
 >
 > Isso não é mania de um ou de outro. É uma lacuna de mercado esperando ser preenchida.
 
-`[Esta é a sua credencial, e ela vale mais que qualquer número. Diga com naturalidade, sem se
+`[Esta é a sua credencial, e vale mais que qualquer número. Diga com naturalidade, sem se
 desculpar por não ser "só" desenvolvedor.]`
 
 ---
 
-## Slide 3 · O problema — `0:38 → 1:03` (25s)
+## Slide 3 · O problema — `0:38 → 1:15` (37s)
+
+`[o slide tem três camadas: a tese, as duas falas, e o custo. Siga nessa ordem.]`
 
 > E aqui eu preciso ser justo com a planilha: **o problema não é ela.** Planilha é ótima para
 > fazer uma conta.
 >
 > O problema é a **falta de dados que conversam entre si.**
 >
-> Acabou a festa, somem os dados dela — ficam num arquivo que ninguém abre de novo. Então o que
-> foi aprendido numa edição não vira estudo para a seguinte.
+> `[aponte a primeira fala]` Conversando com outros produtores eu ouvi sempre as mesmas duas
+> frases, e elas são opostas. Essa é de quem controla bem — mas em seis arquivos. Ele não quer
+> mais uma aba. Quer o conjunto.
 >
-> E sem histórico, **decisão estratégica vira palpite**: quanto cobrar pelo ingresso, quanto
-> pagar de cachê, se vale repetir a atração. Tudo chute.
-
-`[Pausa depois da última frase. "Vira palpite" é o problema inteiro em duas palavras.]`
-
-`[Note que você NÃO ataca a planilha. Boa parte da banca usa planilha e gosta dela — e o
-produtor que você quer como cliente também. Atacar a ferramenta dele é começar perdendo.]`
-
----
-
-## Slide 4 · Duas queixas, dois perfis — `1:03 → 1:28` (25s)
-
-> Conversando com outros produtores, eu ouvi sempre as mesmas duas frases. E elas são opostas.
->
-> `[aponte a primeira]` *"Eu tenho tudo. Só não tenho em um lugar só."* Essa é de quem controla
-> bem — mas em seis arquivos. Ele não quer mais uma aba. Quer o conjunto.
->
-> `[aponte a segunda]` *"Eu não me dou bem com planilha."* Essa é de quem foge dela. Anota no
-> caderno e no WhatsApp. Esse não quer montar fórmula — quer **ver** o resultado.
+> `[aponte a segunda]` E essa é de quem foge da planilha. Anota no caderno e no WhatsApp. Esse
+> não quer montar fórmula — quer **ver** o resultado.
 >
 > As duas pedem a mesma coisa: um lugar só, que mostre em vez de pedir para calcular.
+>
+> `[faixa de baixo]` E o custo disso é esse. Acabou a festa, somem os dados dela. O que foi
+> aprendido numa edição não vira estudo para a seguinte. E sem histórico, **decisão estratégica
+> vira palpite** — quanto cobrar pelo ingresso, quanto pagar de cachê, se vale repetir a atração.
+
+`[Pausa em "vira palpite". É o problema inteiro em duas palavras.]`
+
+> [!TIP]
+> **Você não ataca a planilha.** Boa parte da banca usa uma e gosta dela, e o produtor que você
+> quer como cliente também. Atacar a ferramenta de quem está ouvindo é começar perdendo.
 
 **Se perguntarem quantos produtores você ouviu:** responda o número de verdade, mesmo que seja
 pequeno. Conversa honesta vale mais que amostra inventada.
 
 ---
 
-## Slide 5 · A solução — `1:28 → 1:58` (30s)
+## Slide 4 · A solução — `1:15 → 1:47` (32s)
 
 > O Camarim é esse lugar só — **onde a festa de hoje ensina a próxima.**
 >
@@ -122,7 +119,7 @@ pequeno. Conversa honesta vale mais que amostra inventada.
 
 ---
 
-## Slide 6 · Demonstração — `1:58 → 3:00` (≈62s)
+## Slide 5 · Demonstração — `1:47 → 2:50` (≈63s)
 
 > Isto aqui é o sistema rodando. Não tem áudio — eu narro.
 
@@ -150,7 +147,7 @@ moldura e os dois textos de dentro dela.
 
 ---
 
-## Slide 7 · O mercado — `3:00 → 3:23` (23s)
+## Slide 6 · O mercado — `2:50 → 3:13` (23s)
 
 > O cliente não é um só, e o que separa um do outro é a **frequência**.
 >
@@ -170,24 +167,26 @@ moldura e os dois textos de dentro dela.
 
 ---
 
-## Slide 8 · Como o sistema é montado — `3:23 → 3:46` (23s)
+## Slide 7 · Como o sistema é montado — `3:13 → 3:33` (20s)
 
-> `[percorra as quatro caixas]`
+> `[percorra as quatro caixas com o dedo, uma frase cada]`
 >
-> O desenho é simples de propósito. O navegador mostra. A aplicação monta a tela. As regras de
-> negócio fazem a conta da festa. E o banco guarda.
+> O navegador mostra. A aplicação monta a tela e serve o dado. As regras de negócio fazem a conta
+> da festa. E o banco guarda.
 >
 > O que eu defendo aqui é a caixa três: **as regras ficam num lugar só.** A mesma função que
 > calcula o resultado na tela é a que calcula no relatório — então os dois números nunca
 > discordam.
 >
-> É uma aplicação só e um banco só. Isso é escolha: mantém o projeto do tamanho de uma pessoa.
+> `[as tecnologias estão em lima, no pé de cada caixa]` React, Next, TypeScript e Postgres.
 
-`[Slide rápido. Não se aprofunde aqui — a profundidade é o próximo.]`
+> [!TIP]
+> **Cite as tecnologias, não explique.** Uma frase só, passando o dedo. Se a banca quiser o porquê
+> de alguma, aí você desenvolve. Este slide é de vinte segundos — a profundidade é o próximo.
 
 ---
 
-## Slide 9 · Os desafios do projeto — `3:46 → 4:16` (30s)
+## Slide 8 · Os desafios do projeto — `3:33 → 4:05` (32s)
 
 > `[este é o slide para gastar tempo]`
 >
@@ -225,7 +224,7 @@ bloqueantes: se falharem, o código não entra.
 
 ---
 
-## Slide 10 · Onde está hoje — `4:16 → 4:32` (16s)
+## Slide 9 · Onde está hoje — `4:05 → 4:22` (17s)
 
 > O escopo principal está quase todo entregue. E o sistema não está só publicado: **ele já está
 > em uso.** A minha produtora usa, com dado real, não com dado de teste.
@@ -243,7 +242,7 @@ testes unitários e vinte de isolamento.
 
 ---
 
-## Slide 11 · Para onde vai — `4:32 → 4:50` (18s)
+## Slide 10 · Para onde vai — `4:22 → 4:45` (23s)
 
 > Hoje o fluxo da festa está de pé inteiro. Mas a ideia não para no financeiro de uma festa: **a
 > ideia é o ecossistema do produtor.**
@@ -260,7 +259,7 @@ testes unitários e vinte de isolamento.
 
 ---
 
-## Slide 12 · Obrigado — `4:50 → 5:00` (10s)
+## Slide 11 · Obrigado — `4:45 → 5:00` (15s)
 
 > É isso. Obrigado — e eu fico à disposição.
 
@@ -275,7 +274,7 @@ testes unitários e vinte de isolamento.
 
 | Se perguntarem | Responda |
 |---|---|
-| **"Já não existe isso pronto?"** | O slide 7: ERP não cabe no preço, planilha não trava erro, bilheteria resolve a venda e não o custo. |
+| **"Já não existe isso pronto?"** | O slide 6: ERP não cabe no preço, planilha não trava erro, bilheteria resolve a venda e não o custo. |
 | **"Quantos produtores você entrevistou?"** | O número de verdade. E complete: "mas o primeiro usuário sou eu, e é por isso que eu sei onde dói." |
 | **"Qual o tamanho do mercado?"** | "Ainda é recorte qualitativo. Eu preferi não estimar número que não tenho fonte para sustentar." |
 | **"Como você garante que um cliente não vê o do outro?"** | Duas camadas, e a de baixo é o banco. Vinte testes sobem Postgres de verdade e tentam o acesso cruzado — e são bloqueantes. |
@@ -288,9 +287,9 @@ testes unitários e vinte de isolamento.
 
 # Checklist antes de apresentar
 
-- [ ] **Inserir o vídeo** no slide 6, no Google Slides, por cima da moldura tracejada.
+- [ ] **Inserir o vídeo** no slide 5, no Google Slides, por cima da moldura tracejada.
 - [ ] Apagar a moldura e os dois textos de dentro dela depois de pôr o vídeo.
-- [ ] Decidir se o e-mail do slide 12 é o pessoal ou o `@unisenac.edu.br`.
+- [ ] Decidir se o e-mail do slide 11 é o pessoal ou o `@unisenac.edu.br`.
 - [ ] Abrir o sistema publicado **numa aba**, antes de começar, para o caso de pedirem ao vivo.
 - [ ] Levar o vídeo solto num pendrive.
-- [ ] Cronometrar uma vez inteira. Se passar de 5:00, o corte é o último parágrafo do slide 7.
+- [ ] Cronometrar uma vez inteira. Se passar de 5:00, o corte é o último parágrafo do slide 6.
