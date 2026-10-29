@@ -1,196 +1,243 @@
 # Roteiro de falas — pitch de 5 minutos
 
-Para `camarim-seminario.pptx`, 7 slides. **Tempo total: 5:00.** O vídeo do slide 5 dura
-**1:25** e é narrado ao vivo, sem áudio próprio — você fala por cima dele.
+Para `camarim-pitch.pptx`, **11 slides**. O vídeo do slide 9 dura cerca de **1 minuto** e é
+narrado ao vivo, sem áudio próprio — você fala por cima dele.
 
-**Como usar isto.** O que está em texto normal é para falar. O que está `entre colchetes` é
-instrução de palco: quando avançar, para onde apontar, o que fazer com as mãos. Os tempos são
-acumulados, para você conferir no relógio.
+**Como ler este arquivo.** Um bloco por slide, na ordem. O que está em citação é **para falar**.
+O que está `entre colchetes` é instrução de palco. O que está em "Se perguntarem" é munição que
+você só usa se precisar.
 
-**Ritmo.** São cerca de 560 palavras de fala em 3 minutos e 35 segundos, fora o vídeo. Isso dá
-**155 palavras por minuto**, que é conversa, não leitura. Se você estiver lendo, está rápido
-demais. Pausa depois de cada número — número dito correndo não entra.
+**Ritmo.** São cerca de 600 palavras de fala em 4 minutos, fora o vídeo. Isso dá **150 palavras
+por minuto**, que é conversa, não leitura. Se você estiver lendo, está rápido demais.
 
----
-
-## Slide 1 · Capa — 0:00 a 0:20
-
-> Boa tarde. Eu sou o João Pedro, e isto é o **Camarim**: um sistema de gestão financeira para
-> quem produz festa.
->
-> Não é bilheteria e não é sistema contábil. Ele responde duas perguntas: **esta festa deu
-> lucro, e quanto ainda falta pagar.**
->
-> O sistema está publicado e rodando. A demonstração no meio desta apresentação é dele, em
-> produção.
-
-`[20 segundos. Não leia o slide — ele já tem seu nome e seu curso. Olhe para a banca.]`
+**Os slides têm 666 palavras no total, 60 por slide em média.** Eles não são o roteiro: são a
+imagem de apoio. Quem lê o slide inteiro não ouve você.
 
 ---
 
-## Slide 2 · Problema — 0:20 a 1:05
+## Slide 1 · Capa — `0:00 → 0:15` (15s)
 
-> A festa acaba e **o resultado dela não existe em lugar nenhum.**
+> Boa tarde. Eu sou o João Pedro, do curso de Análise e Desenvolvimento de Sistemas.
 >
-> O controle vive em planilha e WhatsApp. Cada festa nova é digitada do zero, mesmo quando
-> oitenta por cento do custo se repete da edição anterior: a mesma atração, a mesma equipe, a
-> mesma estrutura.
->
-> `[aponte a coluna O IMPACTO]`
->
-> O efeito é esse: o produtor descobre se a festa fechou no azul **quando já contratou a
-> próxima.** Sem histórico comparável, preço de ingresso e cachê são chute.
->
-> E não é falta de software no mundo — é que nenhum dos três que existem responde essa pergunta.
-> ERP não cabe: é preço e complexidade de indústria para uma equipe de cinco pessoas. Planilha
-> não trava erro. E bilheteria resolve a **venda**, não o custo da festa — que é exatamente onde
-> o lucro se perde.
+> E antes de falar do sistema, eu preciso falar de onde ele veio.
 
-`[45 segundos. Se precisar cortar tempo, corte o parágrafo do ERP — mas guarde ele, porque é a
-resposta se alguém perguntar "já não existe isso pronto?".]`
+`[Só isso. Não leia o slide — ele já tem seu nome e seu curso. Olhe para a banca e vire o slide.]`
 
 ---
 
-## Slide 3 · Arquitetura ponta a ponta — 1:05 a 1:45
+## Slide 2 · De onde vem o problema — `0:15 → 0:40` (25s)
 
-> `[percorra a régua com o dedo, da esquerda para a direita, uma frase por caixa]`
+> **Eu produzo eventos.**
+>
+> Então o problema que eu escolhi resolver não veio de pesquisa de mercado. Ele veio da minha
+> própria planilha.
+>
+> Cachê, equipe, estrutura, bar — eu já fechei essa conta num sábado de manhã, depois da festa.
+>
+> E todo produtor que eu conheço trabalha assim: uma planilha por festa. E uma planilha **nova**
+> a cada festa.
+
+`[Esta é a sua credencial, e ela vale mais que qualquer número. Diga com naturalidade, sem se
+desculpar por não ser "só" desenvolvedor. Quem fala do problema de dentro tem outra autoridade.]`
+
+---
+
+## Slide 3 · O problema — `0:40 → 1:08` (28s)
+
+> O problema não é que falta planilha. É que **a planilha de uma festa não conversa com a
+> próxima.**
+>
+> Cada festa começa do zero, mesmo quando a maior parte do custo se repete inteira da edição
+> anterior: a mesma atração, a mesma equipe, a mesma estrutura.
+>
+> O dado de hoje não vira estudo para o mês que vem, porque arquivo fechado não compara nada com
+> nada.
+>
+> E aí a conta fecha tarde: **o produtor descobre se a festa deu lucro quando já contratou a
+> próxima.**
+
+`[Pausa depois da última frase. Ela é o problema inteiro em uma linha — deixe ela respirar.]`
+
+---
+
+## Slide 4 · Duas queixas, dois perfis — `1:08 → 1:36` (28s)
+
+> Conversando com outros produtores, eu ouvi sempre as mesmas duas frases. E elas são opostas.
+>
+> `[aponte a primeira]` *"Eu tenho tudo. Só não tenho em um lugar só."* Essa é de quem controla
+> bem — mas em seis arquivos. Ele não quer mais uma aba. Quer o conjunto.
+>
+> `[aponte a segunda]` *"Eu não me dou bem com planilha."* Essa é de quem foge dela. Anota no
+> caderno e no WhatsApp. Esse não quer montar fórmula — quer **ver** o resultado.
+>
+> As duas pedem a mesma coisa: um lugar só, que mostre em vez de pedir para calcular.
+
+**Se perguntarem quantos produtores você ouviu:** responda o número de verdade, mesmo que seja
+pequeno. Conversa honesta vale mais que amostra inventada, e a banca percebe a diferença.
+
+---
+
+## Slide 5 · O mercado — `1:36 → 2:00` (24s)
+
+> Não é que falte software de gestão no mundo. É que os três tipos que existem não respondem a
+> pergunta do produtor.
+>
+> **ERP não cabe:** é preço e complexidade de indústria para uma equipe de cinco pessoas.
+> **Planilha não trava erro:** sem acesso por pessoa, sem validação. E **bilheteria resolve a
+> venda** — não o custo da festa, que é exatamente onde o lucro se perde.
+>
+> E o comprador não é um só: casa com festa semanal, produtor com uma festa por mês, produtor
+> com várias, festival anual. Quatro rotinas, a mesma pergunta.
+
+> [!IMPORTANT]
+> **Este slide não tem número de mercado, de propósito.** Eu não inventei tamanho de mercado nem
+> número de produtoras no Brasil. Se a banca pedir, diga que o recorte ainda é qualitativo e que
+> o número viria de uma fonte, não de estimativa sua. Se você quiser pôr número aqui, me traga a
+> fonte (IBGE, Abrape, Sebrae) que eu monto o slide.
+
+---
+
+## Slide 6 · Arquitetura ponta a ponta — `2:00 → 2:28` (28s)
+
+> `[percorra a régua com o dedo, da esquerda para a direita]`
 >
 > O caminho de uma requisição: navegador, Next.js, service, banco.
 >
-> O que importa está no meio. **O identificador da organização nunca vem do cliente** — vem da
-> sessão, no servidor. E a transação carrega essa identidade para dentro do Postgres.
+> O que importa está no meio, nas caixas três e quatro: **o identificador da organização nunca
+> vem do cliente.** Vem da sessão, no servidor — e a transação carrega essa identidade para
+> dentro do Postgres.
 >
-> A escolha da stack segue daí: **quem guarda a trava é o banco, não o código.** Row Level
-> Security vive no Postgres, então um bug de consulta na aplicação não vaza dado de outra
-> produtora — a política é avaliada do lado de lá.
+> Daí sai a escolha da stack: **quem guarda a trava é o banco, não o código.**
 >
-> E o desempenho é medido, não estimado: **doze a sessenta e quatro milissegundos por rota**,
+> E o desempenho é medido, não estimado: de doze a sessenta e quatro milissegundos por rota,
 > autenticação e banco incluídos.
-
-`[40 segundos. Se a banca perguntar de desempenho, a história está logo abaixo, no slide 4.]`
 
 ---
 
-## Slide 4 · Onde está a complexidade — 1:45 a 2:30
+## Slide 7 · Onde está a complexidade — `2:28 → 3:00` (32s)
 
-> Isolar uma produtora da outra é o problema central, e ele tem **duas camadas**: a aplicação
-> filtra por organização, e o Postgres recusa a linha por política. A variável que a política
-> compara é setada **por transação** — se fosse por conexão, ela vazaria para o pedido seguinte
-> pelo pool, e um cliente leria o dado do outro.
+> `[este é o slide para gastar tempo — é o que responde "qual é a complexidade técnica do
+> trabalho"]`
+>
+> Isolar uma produtora da outra tem duas camadas: a aplicação filtra por organização, **e** o
+> Postgres recusa a linha por política. A variável que a política compara é setada por
+> transação, nunca por conexão — se fosse por conexão, ela vazaria para o pedido seguinte pelo
+> pool, e um cliente leria o dado do outro.
 >
 > `[pausa — aponte A ARMADILHA]`
 >
-> E aqui está o erro que me custou tempo, porque ele é o que prova a regra.
+> E aqui está o erro que me custou tempo, que é o que prova a regra.
 >
-> **RLS não vale para o dono das tabelas.** Eu sabia disso. O que eu não sabia é que o papel
-> padrão do provedor de banco vem com `BYPASSRLS` ligado — e papel com `BYPASSRLS` não é
+> O papel padrão do provedor de banco vem com **BYPASSRLS** ligado. E papel com BYPASSRLS não é
 > alcançado nem quando você força a política. Se a aplicação conectasse com ele, as duas camadas
-> virariam uma só, em silêncio.
+> virariam uma só — em silêncio.
 >
-> Descobrir isso no deploy foi o que transformou "usar dois papéis" de zelo em **regra**.
+> Descobrir isso no deploy transformou "usar dois papéis" de zelo em **regra**.
 
-`[45 segundos. Este é o slide para gastar tempo: é o que responde "qual é a complexidade técnica
-do trabalho". Banca gosta mais de erro explicado do que de acerto declarado.]`
+**Se sobrar tempo, ou se perguntarem se achou outro erro:**
 
-### Se sobrar tempo ou perguntarem "achou mais algum?"
-
-> Achei um pior, e esta semana. O fuso horário da organização **nunca chegava à aplicação**: a
-> tabela de perfil também é protegida por RLS, e eu a lia por `LEFT JOIN` fora do escopo. Um
-> join que não casa não dá erro — devolve nulo em toda coluna, calado. A tela de configurações
-> mostrava o fuso certo, porque ela lê por outro caminho, e o resto do sistema calculava tudo em
-> São Paulo. Para um cliente em Manaus, o mês inteiro sairia deslocado.
->
-> Ninguém tinha visto porque o único ambiente de teste é São Paulo — onde o valor certo e o
-> valor padrão são o mesmo byte.
+> Achei um pior. O fuso horário da organização nunca chegava à aplicação: a tabela de perfil
+> também é protegida, e eu a lia com um `LEFT JOIN` fora do escopo. Join que não casa não dá
+> erro — devolve nulo em toda coluna, calado. A tela de configurações mostrava o fuso certo,
+> porque ela lê por outro caminho, e o resto do sistema calculava tudo em São Paulo. Para um
+> cliente em Manaus, o mês inteiro sairia deslocado.
 
 ---
 
-## Slide 5 · Status e demonstração — 2:30 a 4:20
+## Slide 8 · Onde está hoje — `3:00 → 3:18` (18s)
 
-### Antes de dar play — 2:30 a 2:45 `(15s)`
-
-> Onde o sistema está hoje: **onze módulos de domínio, dezenove tabelas, cento e cinquenta e
-> oito testes unitários e vinte testes de isolamento** — que sobem banco de verdade e provam as
-> duas camadas. Eles são bloqueantes: se nascer um repositório sem cobertura, o CI falha.
+> Onze módulos de domínio, dezenove tabelas, cento e cinquenta e oito testes unitários e vinte
+> testes de isolamento — que sobem banco de verdade e provam as duas camadas.
 >
+> As dez fases do plano estão entregues, e **o sistema está publicado e rodando.**
+>
+> O que falta é verificação e infraestrutura, não recurso. E eu sei nomear o que é: monitoramento
+> de erro ligado, rotina de backup, e um fluxo que ainda não tem teste.
+
+`[Rápido. O próximo slide é a demonstração, e é nele que o tempo deve ser gasto.]`
+
+---
+
+## Slide 9 · Demonstração — `3:18 → 4:22` (≈64s)
+
 > Isto aqui é o sistema rodando. Não tem áudio — eu narro.
 
-`[dê play. O vídeo tem 1:25. As marcas abaixo são o relógio DO VÍDEO.]`
-
-### Narração sobre o vídeo — 2:45 a 4:10 `(85s)`
+`[dê play. A narração abaixo segue o relógio DO VÍDEO.]`
 
 | Vídeo | Fale |
 |---|---|
-| **0:00** Início | "O Início responde a pergunta do mês: **quanto sobrou**. Ao lado, o que precisa de atenção — contas vencidas e festas que ainda não foram apuradas." |
-| **0:06** Eventos | "As festas, em cartaz. Próximas e passadas, e **a cor é derivada do nome** — toda edição da mesma série nasce com a mesma identidade." |
-| **0:13** Grade de custos | "Dentro de uma festa, o orçamento. Agrupado por categoria, que é como se lê um orçamento de festa: quanto foi de atração, quanto foi de equipe." |
-| **0:19** Editando a célula | "Repare agora: **estou editando direto na célula, e não aparece carregamento nenhum.** A mutação é otimista — a tela muda primeiro e reverte se o servidor recusar. O sistema anterior deste cliente foi reprovado por mostrar spinner a cada clique." |
-| **0:27** Contas a pagar | "Cada custo com vencimento vira conta a pagar, na ordem de quem vence primeiro." |
-| **0:33** Ponto de equilíbrio | "E o ponto de equilíbrio: **quantos pagantes zeram a festa.** Esse número é função pura, e roda igual no servidor e no navegador — o total da tela não pode divergir do total do relatório." |
-| **0:42** Fila da organização | "Esta tela é nova. Quem faz seis festas no mês não quer abrir seis telas para saber o que vence quinta. **Aqui está tudo, de todas as festas, por vencimento** — e cada linha diz de que festa ela é." |
-| **0:49** Pagando | "Registrando um pagamento: valor, data e forma. Pode ser parcial, e o resto continua em aberto na mesma conta. **A linha sai da fila no mesmo quadro.**" |
-| **0:59** Comparativo | "O comparativo: todas as edições lado a lado. **Violeta é o que foi previsto, lima é o que aconteceu** — e é por isso que o histórico vale: a próxima festa deixa de ser chute." |
-| **1:08** Resumo da festa | "E o resumo em uma página, que foi o pedido mais repetido: o produtor divide o lucro com um sócio, e precisava de **algo que ele mandasse no WhatsApp** — não de uma planilha." |
-| **1:16** Volta ao Início | `[deixe terminar em silêncio]` |
+| **0:00** Início | "A pergunta do mês: **quanto sobrou.** E ao lado, o que precisa de atenção." |
+| **0:08** Eventos | "As festas em cartaz. A cor vem do nome, então toda edição da mesma série nasce igual." |
+| **0:16** Grade de custos | "O orçamento, agrupado por categoria — que é como se lê orçamento de festa: quanto foi de atração, quanto foi de equipe." |
+| **0:24** Editando | "Repare que eu edito direto na célula e **não aparece carregamento nenhum.** Esse é o requisito que reprovou o sistema anterior deste cliente." |
+| **0:34** Contas a pagar | "Tudo que vence, de todas as festas, numa fila só — por data, não por evento." |
+| **0:44** Comparativo | "Violeta é o previsto, lima é o que aconteceu. **É aqui que a próxima festa deixa de ser chute.**" |
+| **0:52** Resumo | "E uma página só, para mandar ao sócio no WhatsApp." |
 
-### Depois do vídeo — 4:10 a 4:20 `(10s)`
+`[deixe terminar em silêncio]`
 
-> As dez fases do plano estão entregues em funcionalidade, e o sistema está publicado — função e
-> banco **na mesma região**, em São Paulo. O que falta é verificação e infraestrutura, não
-> recurso.
+### Como montar este slide
 
----
+A moldura tracejada está em **16:9 exato**, então o vídeo encaixa sem deformar. No Google
+Slides: **Inserir → Vídeo → Google Drive**, e posicione por cima da moldura. Depois apague a
+moldura e os dois textos de dentro dela.
 
-## Slide 6 · Próximos passos — 4:20 a 4:50
-
-> Estes quatro itens não são lista de desejo: saíram de **uma auditoria escrita do próprio
-> sistema**, com cada achado verificado no código. E três deles já estão entregues.
->
-> O primeiro é o mais contraintuitivo, e é o que eu levo deste trabalho. A auditoria achou a
-> palavra **"pago" significando duas coisas na mesma tela**: o dinheiro que saiu do caixa, e
-> quanto o custo acabou sendo. Dois centímetros uma da outra. **A correção não foi código novo —
-> foi tirar ambiguidade de palavra.**
->
-> O segundo e o terceiro vieram juntos: a fila que vocês acabaram de ver, e a possibilidade de
-> **desligar o que a pessoa não usa.** Quem faz uma festa por mês recebia o sistema de quem faz
-> trinta — seis abas e três valores por linha. Agora seis perguntas na entrada decidem isso.
->
-> O que fica em aberto é a **série de eventos**: uma casa noturna faz 52 festas por ano, e hoje
-> são 52 eventos independentes. A série é a entidade que falta no modelo.
-
-`[30 segundos.]`
+**Leve o arquivo também num pendrive.** Vídeo que não toca no projetor custa a apresentação
+inteira — com o arquivo à mão você abre e narra igual.
 
 ---
 
-## Slide 7 · Dúvidas — 4:50 a 5:00
+## Slide 10 · Para onde vai — `4:22 → 4:50` (28s)
+
+> Hoje o fluxo da festa está de pé inteiro: criar, duplicar a anterior, lançar custo e receita,
+> acompanhar o que vence, e ver o resultado.
+>
+> Mas a ideia não para no financeiro de uma festa. **A ideia é o ecossistema do produtor.**
+>
+> O exemplo mais claro é promoter: hoje ninguém sabe direito quem levou quanta gente, e a
+> comissão se acerta de cabeça. Isso é dado, e dado cabe aqui.
+>
+> Depois vem a série — uma casa noturna faz cinquenta e duas festas por ano, e hoje são cinquenta
+> e dois eventos soltos — e a equipe por noite.
+
+> [!WARNING]
+> **A coluna da esquerda está pronta. A da direita é direção, não promessa.** Deixe isso claro na
+> fala: prometer na banca o que não existe é o jeito mais fácil de perder a pergunta seguinte.
+
+---
+
+## Slide 11 · Dúvidas — `4:50 → 5:00` (10s)
 
 > É isso. Obrigado — e eu fico à disposição.
 
-`[Se ninguém perguntar nada, feche com esta frase, que é a melhor que você tem:]`
+`[Se ninguém perguntar nada, feche com a melhor frase que você tem:]`
 
-> A parte difícil deste trabalho não foi construir as telas. Foi descobrir que elas pediam demais.
+> A parte difícil deste trabalho não foi construir as telas. Foi descobrir que elas pediam
+> demais.
 
 ---
 
-## Perguntas prováveis, e a resposta curta
+# Perguntas prováveis, e a resposta curta
 
 | Se perguntarem | Responda |
 |---|---|
-| **"Já não existe isso pronto?"** | A lacuna do slide 2: ERP não cabe no preço, planilha não trava erro, bilheteria resolve a venda e não o custo. |
-| **"Como você garante que um cliente não vê o do outro?"** | Duas camadas, e a de baixo é o banco. Mais: há vinte testes que sobem Postgres de verdade e tentam o acesso cruzado. Eles são bloqueantes no CI. |
-| **"Por que não usou um ORM mais conhecido?"** | Drizzle gera SQL explícito e migration versionada e conferível. Em sistema que isola dado por política de banco, eu preciso enxergar a consulta que vai sair. |
-| **"O que falta de verificação?"** | Três coisas, e eu sei nomear: teste de integração do fluxo de convite — o único fluxo sem teste —, monitoramento de erro ligado, e rotina de backup. |
-| **"Quanto tempo levou?"** | Um desenvolvedor, oito semanas, dez fases planejadas antes de escrever a primeira linha. |
-| **"Isso tem cliente?"** | Está publicado como demo, com dado de exemplo. O próximo passo é a migração dos dados que o primeiro cliente já tem em planilha. |
+| **"Já não existe isso pronto?"** | O slide 5: ERP não cabe no preço, planilha não trava erro, bilheteria resolve a venda e não o custo. |
+| **"Quantos produtores você entrevistou?"** | O número de verdade. E complete: "mas o primeiro usuário sou eu, e é por isso que eu sei onde dói." |
+| **"Qual o tamanho do mercado?"** | "Ainda é recorte qualitativo. Eu preferi não estimar número que não tenho fonte para sustentar." |
+| **"Como você garante que um cliente não vê o do outro?"** | Duas camadas, e a de baixo é o banco. Mais: vinte testes sobem Postgres de verdade e tentam o acesso cruzado. São bloqueantes no CI. |
+| **"Por que não usou um ORM mais conhecido?"** | Drizzle gera SQL explícito e migration versionada. Em sistema que isola dado por política de banco, eu preciso enxergar a consulta que vai sair. |
+| **"O que falta de verificação?"** | Três coisas, e eu sei nomear: teste de integração do fluxo de convite, monitoramento de erro ligado, e rotina de backup. |
+| **"Quanto tempo levou?"** | Um desenvolvedor, oito semanas, dez fases planejadas antes da primeira linha de código. |
+| **"Isso tem cliente?"** | Está publicado como demo, com dado de exemplo. O próximo passo é migrar os dados que o primeiro produtor já tem em planilha. |
 
 ---
 
-## Checklist de palco
+# Checklist antes de apresentar
 
-- [ ] Abrir o sistema publicado **numa aba** antes de começar, para o caso de pedirem ao vivo.
-- [ ] Testar o vídeo no projetor. Ele está embutido no slide 5 e **não tem áudio** — se o
-      PowerPoint pedir permissão para reproduzir, resolva isso antes, não na hora.
-- [ ] Trocar `linkedin.com/in/seu-perfil` pelo seu, no slide 7.
-- [ ] Decidir se o e-mail do slide 7 é o pessoal ou o `@unisenac.edu.br`.
-- [ ] Levar o vídeo também **solto, num pendrive** (`camarim-demo.mp4`). Se o arquivo do slide
-      falhar, você abre o mp4 e narra igual.
+- [ ] **Inserir o vídeo** no slide 9, no Google Slides, por cima da moldura tracejada.
+- [ ] Apagar a moldura e os dois textos de dentro dela depois de pôr o vídeo.
+- [ ] Trocar `linkedin.com/in/seu-perfil` pelo seu, no slide 11.
+- [ ] Decidir se o e-mail do slide 11 é o pessoal ou o `@unisenac.edu.br`.
+- [ ] Abrir o sistema publicado **numa aba**, antes de começar, para o caso de pedirem ao vivo.
+- [ ] Levar o vídeo solto num pendrive.
+- [ ] Cronometrar uma vez inteira. Se passar de 5:00, o corte é o parágrafo do ERP no slide 5.
