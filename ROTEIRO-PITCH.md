@@ -10,7 +10,7 @@ precisar.
 **Ritmo.** Cerca de 620 palavras de fala em 4 minutos, fora o vídeo — **155 palavras por
 minuto**, que é conversa, não leitura.
 
-**Os slides têm 647 palavras no total, 54 por slide.** Eles não são o roteiro: são a imagem de
+**Os slides têm 670 palavras no total, 56 por slide.** Eles não são o roteiro: são a imagem de
 apoio. Quem lê o slide inteiro não ouve você.
 
 ---
@@ -22,7 +22,7 @@ apoio. Quem lê o slide inteiro não ouve você.
   ┌──────────────────┐   ┌──────────────┐   ┌─────────────┐   ┌────────────────────────┐
   2 · de onde vem        5 · a solução      6 · o vídeo      7 · mercado
   3 · o problema                                              8 · como é montado
-  4 · duas queixas                                            9 · o que deu trabalho
+  4 · duas queixas                                            9 · os desafios
                                                              10 · onde está hoje
                                                              11 · para onde vai
 ```
@@ -62,19 +62,21 @@ desculpar por não ser "só" desenvolvedor.]`
 
 ## Slide 3 · O problema — `0:38 → 1:03` (25s)
 
-> O problema não é que falta planilha. É que **a planilha de uma festa não conversa com a
-> próxima.**
+> E aqui eu preciso ser justo com a planilha: **o problema não é ela.** Planilha é ótima para
+> fazer uma conta.
 >
-> Cada festa começa do zero, mesmo quando a maior parte do custo se repete inteira da edição
-> anterior: a mesma atração, a mesma equipe, a mesma estrutura.
+> O problema é a **falta de dados que conversam entre si.**
 >
-> O dado de hoje não vira estudo para o mês que vem, porque arquivo fechado não compara nada com
-> nada.
+> Acabou a festa, somem os dados dela — ficam num arquivo que ninguém abre de novo. Então o que
+> foi aprendido numa edição não vira estudo para a seguinte.
 >
-> E aí a conta fecha tarde: **o produtor descobre se a festa deu lucro quando já contratou a
-> próxima.**
+> E sem histórico, **decisão estratégica vira palpite**: quanto cobrar pelo ingresso, quanto
+> pagar de cachê, se vale repetir a atração. Tudo chute.
 
-`[Pausa depois da última frase. Ela é o problema inteiro em uma linha.]`
+`[Pausa depois da última frase. "Vira palpite" é o problema inteiro em duas palavras.]`
+
+`[Note que você NÃO ataca a planilha. Boa parte da banca usa planilha e gosta dela — e o
+produtor que você quer como cliente também. Atacar a ferramenta dele é começar perdendo.]`
 
 ---
 
@@ -113,8 +115,8 @@ pequeno. Conversa honesta vale mais que amostra inventada.
 > E **vê o resultado**: quanto sobrou, e como foi contra a edição passada. É esse último passo
 > que fecha o ciclo.
 >
-> `[faixa de baixo, rápido]` E ainda tem quantos pagantes zeram a festa, cronograma de
-> divulgação, custo fixo do mês e um resumo de uma página.
+> `[fileira de baixo]` E ainda tem o **ponto de equilíbrio** — quantos pagantes zeram a festa —,
+> o **cronograma** da divulgação, os **custos fixos** do mês e o **dashboard**, com tudo somado.
 
 `[NÃO detalhe cada uma. Este slide é o mapa; o próximo mostra funcionando.]`
 
@@ -185,29 +187,41 @@ moldura e os dois textos de dentro dela.
 
 ---
 
-## Slide 9 · Os problemas que deram trabalho — `3:46 → 4:16` (30s)
+## Slide 9 · Os desafios do projeto — `3:46 → 4:16` (30s)
 
 > `[este é o slide para gastar tempo]`
 >
-> `[primeiro cartão]` Esse é o problema mais bonito do projeto, e ele não é de código — é da
-> festa. **Uma festa de sexta termina sábado de manhã. De que dia ela é?**
+> `[primeiro cartão]` O desafio maior deste projeto não é técnico — é de produto. **O objetivo
+> nunca foi fazer uma planilha inteligente. É fazer um ecossistema que tem uma planilha
+> inteligente dentro.**
 >
-> Se eu contar pela hora de término, o faturamento de sexta aparece no sábado e o fechamento do
-> mês sai errado. Então no sistema um evento nunca é uma data: é sempre um intervalo, com início
-> e fim.
+> Só que cada módulo novo — contas a pagar, divulgação, custo fixo, ponto de equilíbrio — é mais
+> uma aba na tela de alguém que só quer saber se a festa deu lucro. **Crescer sem sobrecarregar o
+> produtor foi o que mais me deu trabalho.**
 >
-> `[segundo cartão]` E esse eu não esperava. Fazendo uma auditoria do próprio sistema, eu achei a
-> palavra **"pago" significando duas coisas na mesma tela**: o dinheiro que saiu do caixa, e
-> quanto o custo acabou sendo. Dois centímetros uma da outra.
+> A resposta foi deixar o sistema do tamanho de quem usa: seis perguntas na entrada decidem quais
+> telas a pessoa vê — e o que ela desliga fica escondido, nunca apagado.
 >
-> A correção não foi código novo. Foi tirar a ambiguidade da palavra — e isso me ensinou mais do
-> que qualquer refatoração.
+> `[segundo cartão]` O desafio técnico é **separar os dados de cada produtora.** Cada uma enxerga
+> só o que é dela, e quem garante isso é o banco, não o código — então um erro meu de
+> programação não consegue mostrar o dado de um cliente para o outro.
 >
-> `[faixa de baixo, rápido]` E tem a trava que não é opcional: cada produtora só enxerga o que é
-> dela, e quem garante isso é o banco, não o código.
+> `[faixa de baixo, rápido]` E o terceiro nasce do primeiro: **planilha que funcione no celular.**
+> Nove colunas não cabem numa tela de telefone, então lá cada linha vira um cartão — com os
+> mesmos campos e a mesma edição da tabela.
 
 **Se a banca quiser o detalhe técnico do isolamento**, aí sim entre nele: duas camadas, política
-no Postgres, e vinte testes que sobem banco de verdade e tentam o acesso cruzado.
+no próprio Postgres, e vinte testes que sobem banco de verdade e tentam o acesso cruzado. São
+bloqueantes: se falharem, o código não entra.
+
+**E se perguntarem por um problema concreto de regra de negócio**, você tem dois guardados:
+
+> Uma festa de sexta termina sábado de manhã — de que dia ela é? Se eu contasse pela hora de
+> término, o faturamento de sexta cairia no sábado e o mês fecharia errado. Por isso um evento
+> nunca é uma data no sistema: é um intervalo.
+
+> E numa auditoria do próprio sistema eu achei a palavra "pago" significando duas coisas na mesma
+> tela. A correção não foi código novo — foi tirar a ambiguidade da palavra.
 
 ---
 
