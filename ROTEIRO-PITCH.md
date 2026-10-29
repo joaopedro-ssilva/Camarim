@@ -10,7 +10,7 @@ precisar.
 **Ritmo.** Cerca de 600 palavras de fala em 4 minutos, fora o vídeo — **150 palavras por
 minuto**, que é conversa, não leitura.
 
-**Os slides têm 626 palavras no total, 57 por slide.** Eles não são o roteiro: são a imagem de
+**Os slides têm 672 palavras no total, 61 por slide.** Eles não são o roteiro: são a imagem de
 apoio. Quem lê o slide inteiro não ouve você.
 
 ---
@@ -178,11 +178,19 @@ moldura e os dois textos de dentro dela.
 > calcula o resultado na tela é a que calcula no relatório — então os dois números nunca
 > discordam.
 >
-> `[as tecnologias estão em lima, no pé de cada caixa]` React, Next, TypeScript e Postgres.
+> `[a stack está em lima, no pé de cada caixa]` E a stack de cada camada está aí embaixo.
+>
+> `[faixa de baixo, uma frase]` Roda em Docker no desenvolvimento e em Vercel com Neon em
+> produção, os dois em São Paulo. E o que impede a arquitetura de se erodir são **cinco regras de
+> fronteira verificadas por lint no CI** — componente nunca importa repositório, por exemplo.
 
 > [!TIP]
-> **Cite as tecnologias, não explique.** Uma frase só, passando o dedo. Se a banca quiser o porquê
-> de alguma, aí você desenvolve. Este slide é de vinte segundos — a profundidade é o próximo.
+> **Cite a stack, não explique.** Passe o dedo pelas quatro caixas. Se a banca quiser o porquê de
+> alguma, aí você desenvolve. Este slide é de vinte segundos — a profundidade é o próximo.
+
+**Se perguntarem por que Drizzle e não um ORM mais conhecido:** ele gera SQL explícito e migration
+versionada, e num sistema que isola dado por política de banco você precisa enxergar a consulta
+que vai sair.
 
 ---
 
