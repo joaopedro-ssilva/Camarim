@@ -35,12 +35,19 @@ export type NomeDeAjuste = (typeof NOMES_DE_AJUSTE)[number]
 export type AjustesDeTela = Record<NomeDeAjuste, boolean>
 
 /**
- * Todo padrão é `true`, e isso é decisão, não preguiça: organização que já
- * existe não muda de comportamento ao migrar, e quem pular as perguntas
- * iniciais recebe o sistema de hoje inteiro. Simplificar é opt-in.
+ * Toda TELA nasce à vista, e isso é decisão, não preguiça: quem pular as
+ * perguntas iniciais recebe todas as telas, e esconder é opt-in.
+ *
+ * A exceção é `usarOrcamento`, que não esconde tela nenhuma — decide se a
+ * linha de custo tem um valor ou dois. Nasce DESLIGADO por decisão do dono do
+ * produto (2026-11-12): quem chega quer lançar o que gastou, e a segunda coluna
+ * de dinheiro em toda linha é o primeiro atrito da grade. Quem planeja
+ * orçamento responde "Planejo antes" nas perguntas, ou liga em Configurações.
+ * Organização que já existia guarda o valor que tinha (migration 0011 só muda
+ * o padrão da coluna).
  */
 export const AJUSTES_PADRAO: AjustesDeTela = {
-  usarOrcamento: true,
+  usarOrcamento: false,
   mostrarContasAPagar: true,
   mostrarDivulgacao: true,
   mostrarVendasExternas: true,

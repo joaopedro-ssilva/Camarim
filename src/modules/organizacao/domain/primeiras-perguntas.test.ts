@@ -9,19 +9,22 @@ import { ajustesDasRespostas, NOMES_DE_PERGUNTA, PERGUNTAS, type Respostas } fro
  * desligamento tem um teste nominal.
  */
 describe('ajustesDasRespostas', () => {
-  it('sem resposta nenhuma, entrega o sistema inteiro', () => {
+  it('sem resposta nenhuma, entrega o padrão: todas as telas, um valor por custo', () => {
     expect(ajustesDasRespostas({})).toEqual(AJUSTES_PADRAO)
+    expect(AJUSTES_PADRAO.usarOrcamento).toBe(false)
   })
 
-  it('nunca LIGA nada: parte do padrão e só desliga', () => {
-    // Varre todas as combinações de opção das seis perguntas e confirma que
-    // nenhuma delas produz `true` onde o padrão era `false`. Hoje todo padrão é
-    // `true`; se um dia algum nascer `false`, este teste pega a resposta que
-    // tentar ligá-lo por conta própria.
+  it('só liga o que nasce desligado quando a resposta pede, e só o orçamento', () => {
+    // Varre todas as combinações de opção das seis perguntas. Um ajuste que
+    // nasce `false` só pode virar `true` se for o orçamento E a pessoa tiver
+    // respondido "Planejo antes". Se outro ajuste nascer `false` um dia, este
+    // teste pega a resposta que tentar ligá-lo por conta própria.
     for (const combinacao of todasAsCombinacoes()) {
       const ajustes = ajustesDasRespostas(combinacao)
       for (const nome of NOMES_DE_AJUSTE) {
-        if (!AJUSTES_PADRAO[nome]) expect(ajustes[nome]).toBe(false)
+        if (AJUSTES_PADRAO[nome] || !ajustes[nome]) continue
+        expect(nome).toBe('usarOrcamento')
+        expect(combinacao.planejamento).toBe('planejo')
       }
     }
   })
@@ -31,8 +34,9 @@ describe('ajustesDasRespostas', () => {
     expect(ajustesDasRespostas({ frequencia: 'uma' }).mostrarComparativo).toBe(true)
   })
 
-  it('"anoto o que gastei" desliga o modo orçamento', () => {
+  it('só "planejo antes" liga o modo orçamento', () => {
     expect(ajustesDasRespostas({ planejamento: 'anoto' }).usarOrcamento).toBe(false)
+    expect(ajustesDasRespostas({}).usarOrcamento).toBe(false)
     expect(ajustesDasRespostas({ planejamento: 'planejo' }).usarOrcamento).toBe(true)
   })
 

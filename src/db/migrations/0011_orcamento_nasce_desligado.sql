@@ -1,0 +1,1 @@
+ALTER TABLE "perfil_organizacao" ALTER COLUMN "usar_orcamento" SET DEFAULT false;

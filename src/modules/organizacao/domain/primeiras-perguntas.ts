@@ -13,9 +13,10 @@
  *
  * Duas regras que vêm da auditoria, seção 7, e que o resto do fluxo respeita:
  *
- *  1. **Pular tem de levar a um sistema funcionando.** Todo padrão é `true`
- *     (`AJUSTES_PADRAO`), então pular entrega o sistema inteiro, como era antes
- *     de as perguntas existirem.
+ *  1. **Pular tem de levar a um sistema funcionando.** Toda tela nasce à vista
+ *     (`AJUSTES_PADRAO`), então pular entrega todas as telas. A única coisa
+ *     que nasce desligada é o modo orçamento, que não esconde tela: deixa a
+ *     linha de custo com um valor só.
  *  2. **Toda resposta é mudável depois**, em Configurações. O questionário
  *     escolhe valores iniciais; ele não decide nada para sempre.
  *
@@ -147,16 +148,19 @@ export type Respostas = Partial<Record<NomeDePergunta, string>>
 /**
  * Os ajustes que estas respostas produzem.
  *
- * Parte de `AJUSTES_PADRAO` e só DESLIGA: resposta em branco deixa o padrão, e
- * o padrão é ver tudo. Assim uma pergunta não respondida nunca esconde nada —
- * o erro possível aqui é mostrar demais, que o usuário percebe e corrige, e não
- * esconder, que ele não percebe.
+ * Parte de `AJUSTES_PADRAO` e, em TELA, só DESLIGA: resposta em branco deixa o
+ * padrão, e o padrão é ver todas. Assim uma pergunta não respondida nunca
+ * esconde nada — o erro possível aqui é mostrar demais, que o usuário percebe e
+ * corrige, e não esconder, que ele não percebe.
+ *
+ * A única coisa que uma resposta LIGA é o modo orçamento, que nasce desligado
+ * e não é tela: "Planejo antes" devolve à linha de custo a coluna do previsto.
  */
 export function ajustesDasRespostas(respostas: Respostas): AjustesDeTela {
   const ajustes: AjustesDeTela = { ...AJUSTES_PADRAO }
 
   if (respostas.frequencia === 'ano') ajustes.mostrarComparativo = false
-  if (respostas.planejamento === 'anoto') ajustes.usarOrcamento = false
+  if (respostas.planejamento === 'planejo') ajustes.usarOrcamento = true
 
   if (respostas.ingresso === 'nao') {
     ajustes.mostrarPontoDeEquilibrio = false

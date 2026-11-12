@@ -58,8 +58,11 @@ export const perfilOrganizacao = pgTable('perfil_organizacao', {
   nomeFantasia: text('nome_fantasia'),
   timezone: text('timezone').notNull().default('America/Sao_Paulo'),
 
-  /** Previsto E valor final na linha de custo. Desligado, é um valor só. */
-  usarOrcamento: boolean('usar_orcamento').notNull().default(true),
+  /**
+   * Previsto E valor final na linha de custo. Desligado, é um valor só.
+   * Nasce desligado: ver AJUSTES_PADRAO em lib/ajustes.ts.
+   */
+  usarOrcamento: boolean('usar_orcamento').notNull().default(false),
   mostrarContasAPagar: boolean('mostrar_contas_a_pagar').notNull().default(true),
   mostrarDivulgacao: boolean('mostrar_divulgacao').notNull().default(true),
   mostrarVendasExternas: boolean('mostrar_vendas_externas').notNull().default(true),
