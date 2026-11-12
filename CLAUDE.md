@@ -281,7 +281,7 @@ Continua valendo da especificação: densidade, figuras tabulares, movimento só
    antes de ler o rótulo.
 3. **Rosa é negativo e vencido** (`--critico`). **Âmbar é atenção** (em aberto, planejado).
    Nada mais usa essas duas.
-4. **Cifra de apoio fica neutra.** Receita esperada, custo previsto, imposto: sem cor. Cor em
+4. **Cifra de apoio fica neutra.** Receita esperada, custo previsto, percentual: sem cor. Cor em
    cifra é conclusão — numa linha de sete números, um ou dois têm cor. Se todo número brilhar,
    o resultado negativo deixa de saltar, e ele é a informação mais importante da tela.
 
@@ -543,7 +543,7 @@ quebrado sobreviveram em todas as telas por duas rodadas. Leia o console junto: 
 
 | Fase | Situação | Onde o código mora | Divergiu do plano? |
 |---|---|---|---|
-| 0 | **parcial** | `db/`, `lib/`, `eslint.config.mjs`, `instrumentation*.ts`, `vercel.json` | **Em parte.** Neon (`sa-east-1`) e Vercel (`gru1`, fixado em `vercel.json`) **estão no ar** como demo, com os dez migrations e o seed aplicados e o RLS provado no banco de verdade. Falta o Sentry, que segue no-op sem DSN, e o domínio próprio. DESAFIOS.md 1.41 e 2.12. |
+| 0 | **parcial** | `db/`, `lib/`, `eslint.config.mjs`, `instrumentation*.ts`, `vercel.json` | **Em parte.** Neon (`sa-east-1`) e Vercel (`gru1`, fixado em `vercel.json`) **estão no ar** como demo, com os migrations e o seed aplicados e o RLS provado no banco de verdade. Falta o Sentry, que segue no-op sem DSN, e o domínio próprio. DESAFIOS.md 1.41 e 2.12. |
 | 1 | pronto | `modules/{pessoas,categorias,canais,locais}`, `components/cadastros/` | Ganhou um cadastro a mais que o plano: **locais** (migrations 0006 e 0007). |
 | 2 | pronto | `modules/eventos`, `components/eventos/` | Ganhou editar evento (nome, cor, data, situação), que o plano não previa. |
 | 3 | pronto | `components/grades/grade-de-custos.tsx` | Não. Grade de desktop e cartão de celular, como pedido. |
@@ -590,6 +590,26 @@ sozinha não vai encontrá-los:
 | **Ajustes de tela por organização**, com as seis perguntas do primeiro acesso | `lib/ajustes.ts`, `organizacao/domain/primeiras-perguntas.ts`, migration 0010 |
 | **Modo orçamento**: desligado, a linha de custo tem UM valor | `grades/grade-de-custos.tsx` |
 | **Resumo da festa em uma página**, para mandar ao sócio | `eventos/resumo-em-uma-pagina.tsx` |
+| **Sem imposto em lugar nenhum** (2026-11-12) | `relatorios/domain/calculos.ts`, ver abaixo |
+| **Cadastro rápido sem sair da tela**: local no formulário do evento, categoria no "Adicionar" das grades, pessoa na célula | `cadastros/formulario-de-{local,categoria,pessoa}.tsx`, `grades/adicionar-por-categoria.tsx` |
+| **Perguntas do primeiro acesso em modal obrigatório** | `organizacao/primeiras-perguntas.tsx`, montado por `layout/casca.tsx` |
+
+**Não há imposto no sistema**, por decisão do dono do produto (2026-11-12): um percentual sobre a
+receita bruta inteira errava mais do que acertava — ingresso de plataforma já chega líquido, e o
+imposto costuma valer só para algumas receitas. Resultado = receita − custos, margem = resultado
+÷ receita, ponto de equilíbrio sem o termo do imposto. A coluna `evento.percentual_imposto`
+**continua no banco** com o que foi digitado, e nada a lê nem a escreve. Quando voltar, volta
+**por receita**, não por evento — e entra em `calculos.ts` primeiro.
+
+**Toda escolha de cadastro tem a saída "cadastrar novo" ao lado**: quem cria a primeira festa
+de uma conta nova não tem local, categoria nem pessoa, e mandar para Cadastros no meio do
+formulário perdia o que já tinha sido digitado. O formulário de cadastro abre POR CIMA, e o
+item salvo volta já escolhido. Os formulários moram em arquivo próprio em `components/cadastros/`
+justamente para serem abertos de mais de um lugar.
+
+**"Adicionar custo/receita" pergunta a categoria.** Criava sempre na primeira da lista, e com
+as pastas (o padrão) a linha caía em "Atração" sem coluna de categoria à vista. Na pasta, o "+"
+do cabeçalho cria direto nela.
 
 **Pagamento parcial** é `valor_pago_centavos` com status binário: "Parcial" é DERIVADO (pendente
 com pago > 0) e "em aberto" é devido − pago em toda soma de pendência. **O comprovante é só a
@@ -644,8 +664,10 @@ Quatro regras, e as quatro são de desenho, não de gosto:
    chegam a toda tela **sem uma ida extra ao banco**.
 2. **Escondem, NUNCA apagam.** Desligar Divulgação guarda os posts. Quem religar em seis meses
    encontra o que digitou.
-3. **Todo padrão é `true`.** Organização que já existe não muda de comportamento ao migrar, e
-   quem pular o questionário recebe o sistema de hoje inteiro. Simplificar é opt-in.
+3. **Toda TELA nasce à vista.** Quem pular o questionário recebe todas as telas; esconder é
+   opt-in. A exceção é `usarOrcamento`, que não é tela: **nasce desligado** (migration 0011,
+   decisão do dono do produto em 2026-11-12) — quem chega quer lançar o que gastou, e a segunda
+   coluna de dinheiro era o primeiro atrito da grade. Organização que já existia guardou o valor.
 4. **Esconder o item de menu NÃO é esconder a tela.** A rota também responde `notFound()`. E
    atalho de tela escondida não se registra, senão a tecla leva a um lugar que não está na barra.
 
@@ -659,13 +681,18 @@ preenchia o valor final com o previsto. A tentação é fazer a coluna única es
 campos de uma vez: **não faça.** `temRealizado` passaria a ser verdadeiro em toda festa, e uma
 festa de dezembro apareceria como apurada em novembro, em lima, no Início e no comparativo.
 
-**Imposto ficou DE FORA da lista, de propósito.** Esconder um imposto que continua entrando em
-toda soma deixa o resultado inexplicável; zerar destrói dado. Quem não emite nota deixa o campo
-em zero, que já é o padrão.
-
 **As seis perguntas** (`organizacao/domain/primeiras-perguntas.ts`) são função pura com teste,
 e não um `if` no formulário: resposta ligada ao ajuste errado esconde uma tela que a pessoa
-precisava, e ela não tem como saber que existia. O mapa **só desliga**, nunca liga.
+precisava, e ela não tem como saber que existia. Em TELA o mapa **só desliga**; a única coisa
+que uma resposta liga é o orçamento ("Planejo antes"), que nasce desligado.
+
+**As perguntas são um modal obrigatório**, montado pela casca em QUALQUER rota enquanto
+`onboarding_em` é nulo e o papel pode gerenciar cadastros: fundo escurecido, sem X, sem Esc,
+sem clique fora (`Modal` com `obrigatorio`). Como página, com a barra lateral clicável, quem
+clicava num item saía sem responder. Obrigatório é DECIDIR, não responder: "Deixar como está"
+continua sendo botão de verdade. `/comecar` virou redirecionamento para o Início. Atalho de
+teclado não dispara com o foco dentro de diálogo (`ui/atalho.tsx`) — senão "E" levava a tela
+de trás para Eventos por baixo do modal.
 
 ---
 
