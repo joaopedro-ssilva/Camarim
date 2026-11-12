@@ -1,106 +1,218 @@
 import Link from 'next/link'
 import { Marca } from '@/components/layout/marca'
 import { IconeConfere } from '@/components/ui/icones'
-import { NOME_DO_PRODUTO } from '@/lib/marca'
-import { Acende, Chamada, CONTEINER_DO_SITE } from './basicos'
+import { Acende, CartazPequeno, Chamada, CONTEINER_DO_SITE } from './basicos'
 import { PreviaDoApp } from './previa-do-app'
 
 /** As seções, na ordem da página. O cabeçalho e o rodapé leem daqui. */
 export const SECOES_DO_SITE = [
   { id: 'como-funciona', rotulo: 'Como funciona' },
   { id: 'recursos', rotulo: 'Recursos' },
-  { id: 'comparacao', rotulo: `Planilha × ${NOME_DO_PRODUTO}` },
-  { id: 'preco', rotulo: 'Preço' },
+  { id: 'para-quem', rotulo: 'Para quem' },
   { id: 'perguntas', rotulo: 'Perguntas' },
 ] as const
 
 /**
- * Abertura da landing: cabeçalho, a frase serifada, as duas chamadas e a
- * prévia do app. Três fachos de luz de palco giram devagar atrás de tudo.
+ * O cabeçalho flutuante: uma pílula escura fixa no alto, que segue a leitura
+ * por cima das seções claras e escuras. É `fixed`, e não `sticky`, para o hero
+ * começar no topo da página por baixo dela, com a luz de palco inteira.
+ *
+ * Sempre escuro (`data-tema`), inclusive sobre seção clara: é a mesma peça do
+ * começo ao fim, e a ação principal é o lima dela.
  */
-export function Heroi() {
+export function CabecalhoDoSite() {
   return (
-    <section className="relative isolate overflow-hidden bg-[radial-gradient(1000px_640px_at_50%_-8%,rgba(110,58,232,0.34)_0%,rgba(110,58,232,0)_70%),radial-gradient(700px_500px_at_6%_18%,rgba(188,242,63,0.10)_0%,rgba(188,242,63,0)_70%),#07060b] pb-6">
-      <FachosDeLuz />
-
-      <header className={`${CONTEINER_DO_SITE} flex items-center justify-between gap-8 py-6`}>
-        <span className="flex items-center gap-3">
+    <header data-tema="escuro" className="pointer-events-none fixed inset-x-0 top-3 z-50 px-3 sm:top-4">
+      <div className="pointer-events-auto mx-auto flex h-15 max-w-250 items-center justify-between gap-3 rounded-full border border-white/10 bg-[rgba(12,11,18,0.72)] pl-4 pr-2 sm:gap-6 sm:pl-5 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.9)] backdrop-blur-xl">
+        <Link href="/" aria-label="Início do site" className="flex min-w-0 items-center gap-3">
           <Marca />
-          <span className="hidden rounded-full border border-acento-borda px-2.25 py-0.75 text-2xs font-bold tracking-[0.14em] text-acento sm:inline">
-            BETA
-          </span>
-        </span>
-        <nav aria-label="Seções" className="hidden items-center gap-7.5 lg:flex">
+        </Link>
+        <nav aria-label="Seções" className="hidden items-center gap-7 lg:flex">
           {SECOES_DO_SITE.map((secao) => (
-            <a key={secao.id} href={`#${secao.id}`} className="text-base font-medium text-tinta2 hover:text-tinta-forte">
+            <a
+              key={secao.id}
+              href={`#${secao.id}`}
+              className="text-base font-medium text-tinta2 transition-colors duration-[var(--dur-1)] hover:text-tinta-forte"
+            >
               {secao.rotulo}
             </a>
           ))}
         </nav>
-        <span className="flex items-center gap-2.5">
-          <Link href="/entrar" className="hidden h-11 items-center px-4 text-base font-semibold text-tinta hover:text-tinta-forte sm:inline-flex">
+        <span className="flex items-center gap-1.5">
+          <Link
+            href="/entrar"
+            className="hidden h-11 items-center rounded-full px-4 text-base font-semibold text-tinta hover:text-tinta-forte sm:inline-flex"
+          >
             Entrar
           </Link>
-          <a href="#preco" className="gel-lima inline-flex h-11 items-center whitespace-nowrap rounded-[12px] px-4.5 text-base font-semibold">
-            Entrar na beta
-          </a>
+          <Link
+            href="/cadastrar"
+            className="gel-lima inline-flex h-11 items-center whitespace-nowrap rounded-full px-4.5 text-base font-semibold sm:px-5"
+          >
+            Começar<span className="hidden sm:inline">&nbsp;agora</span>
+          </Link>
         </span>
-      </header>
+      </div>
+    </header>
+  )
+}
 
-      <div className={`${CONTEINER_DO_SITE} flex flex-col items-center gap-7 pt-8 text-center sm:pt-12.5`}>
-        <span className="vidro-fino inline-flex animate-[site-subir_0.9s_cubic-bezier(.2,.8,.2,1)_0.05s_both] items-center gap-3 rounded-full py-2 pl-3 pr-4">
-          <span className="size-2 animate-[site-pulso-lima_2s_ease-out_infinite] rounded-full bg-acento" />
-          <span className="text-sm font-semibold text-tinta-forte">Beta aberta</span>
-          <span className="h-3.5 w-px bg-white/18" />
-          <span className="num text-sm text-tinta2">R$ 120/mês durante a beta</span>
-        </span>
+/**
+ * Os três números do hero. São FATOS do produto, não do mercado: nenhum número
+ * de mercado entra na landing sem fonte (é a regra do roteiro de pitch também).
+ */
+const NUMEROS_DO_HEROI = [
+  { numero: '4', unidade: 'passos', texto: 'da festa criada ao caixa fechado' },
+  { numero: '1', unidade: 'fila', texto: 'com as contas de todas as festas' },
+  { numero: '0', unidade: 'fórmula', texto: 'para você montar ou conferir' },
+] as const
 
-        <h1 className="site-titulo-heroi max-w-280 animate-[site-subir_1s_cubic-bezier(.2,.8,.2,1)_0.15s_both] text-tinta-forte">
-          O caixa da sua festa, <Acende>sem planilha.</Acende>
-        </h1>
+/**
+ * Abertura da landing: à esquerda a promessa e a ação, à direita uma colagem
+ * de peças do produto. Embaixo, a prévia do Início inteiro — a resposta a "o
+ * que é isso?" sem precisar rolar até os recursos.
+ */
+export function Heroi() {
+  return (
+    <section className="relative isolate overflow-hidden bg-[#07060b] bg-[image:radial-gradient(900px_620px_at_88%_8%,rgba(188,242,63,0.20)_0%,rgba(188,242,63,0)_68%),radial-gradient(900px_600px_at_0%_40%,rgba(110,58,232,0.26)_0%,rgba(110,58,232,0)_70%)] pb-10 pt-28 sm:pt-32">
+      <FachosDeLuz />
 
-        <p className="max-w-175 animate-[site-subir_1s_cubic-bezier(.2,.8,.2,1)_0.3s_both] text-pretty text-lg leading-relaxed text-tinta2">
-          Orçamento, contas a pagar, apuração e ponto de equilíbrio de cada festa num lugar só. Feito
-          para produtor de festa — não para contador.
-        </p>
+      <div
+        className={`${CONTEINER_DO_SITE} grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:gap-8`}
+      >
+        <div className="flex flex-col items-start gap-7">
+          <span className="vidro-fino inline-flex animate-[site-subir_0.9s_cubic-bezier(.2,.8,.2,1)_0.05s_both] items-center gap-2.5 rounded-full py-1.75 pl-3 pr-4">
+            <span className="size-2 animate-[site-pulso-lima_2s_ease-out_infinite] rounded-full bg-acento" />
+            <span className="text-sm font-semibold text-tinta-forte">Gestão para produtores de eventos</span>
+          </span>
 
-        <div className="mt-1.5 flex animate-[site-subir_1s_cubic-bezier(.2,.8,.2,1)_0.45s_both] flex-wrap items-center justify-center gap-3.5">
-          <Chamada href="#preco">Entrar na beta</Chamada>
-          <Chamada href="#como-funciona" variante="vidro">
-            Ver como funciona
-            <span aria-hidden>↓</span>
-          </Chamada>
+          <h1 className="site-titulo-heroi animate-[site-subir_1s_cubic-bezier(.2,.8,.2,1)_0.15s_both] text-tinta-forte">
+            O caixa da sua festa, <Acende>sem planilha.</Acende>
+          </h1>
+
+          <p className="max-w-130 animate-[site-subir_1s_cubic-bezier(.2,.8,.2,1)_0.3s_both] text-pretty text-lg leading-relaxed text-tinta2">
+            Orçamento, contas a pagar e resultado de cada festa num lugar só — e cada festa nova
+            já nasce comparada com as anteriores.
+          </p>
+
+          <div className="flex animate-[site-subir_1s_cubic-bezier(.2,.8,.2,1)_0.45s_both] flex-wrap items-center gap-3">
+            <Chamada href="/cadastrar">Começar agora</Chamada>
+            <Chamada href="#como-funciona" variante="vidro">
+              Ver como funciona
+            </Chamada>
+          </div>
+
+          <ul className="flex animate-[site-subir_1s_cubic-bezier(.2,.8,.2,1)_0.6s_both] flex-wrap gap-x-5 gap-y-2 text-sm text-tinta2">
+            {['Funciona no celular', 'Equipe com acesso próprio', 'Seus dados só seus'].map((item) => (
+              <li key={item} className="flex items-center gap-2">
+                <IconeConfere className="size-3.5 text-acento" />
+                {item}
+              </li>
+            ))}
+          </ul>
         </div>
 
-        <ul className="flex animate-[site-subir_1s_cubic-bezier(.2,.8,.2,1)_0.6s_both] flex-wrap items-center justify-center gap-x-6.5 gap-y-2 text-sm text-tinta2">
-          {['Previsto × apurado lado a lado', 'Contas com vencimento', 'Pagantes para zerar'].map((item) => (
-            <li key={item} className="flex items-center gap-2">
-              <IconeConfere className="size-3.5 text-acento" />
-              {item}
-            </li>
-          ))}
-        </ul>
+        <ColagemDoHeroi />
       </div>
 
+      <dl
+        className={`${CONTEINER_DO_SITE} mt-16 grid animate-[site-subir_1s_cubic-bezier(.2,.8,.2,1)_0.75s_both] gap-x-8 gap-y-6 border-t border-white/8 pt-8 sm:grid-cols-3 lg:mt-20`}
+      >
+        {NUMEROS_DO_HEROI.map((item) => (
+          <div key={item.unidade} className="flex items-end gap-3.5">
+            <dt className="site-numero-medio num text-tinta-forte">{item.numero}</dt>
+            <dd className="flex flex-col pb-1 text-sm leading-snug text-tinta3">
+              <span className="text-md font-semibold text-acento">{item.unidade}</span>
+              {item.texto}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className={`${CONTEINER_DO_SITE} mt-24 flex flex-col items-center gap-4 text-center sm:mt-28`}>
+        <span className="site-sobrancelha text-tinta3">O sistema</span>
+        <h2 className="site-titulo max-w-205 text-tinta-forte">
+          A noite inteira, <Acende>numa tela só.</Acende>
+        </h2>
+      </div>
       <PreviaDoApp />
     </section>
   )
 }
 
-/** Três fachos girando devagar: lima à esquerda, violeta à direita, rosa no meio. */
+/**
+ * A colagem à direita do título: três cartazes em leque e três peças do
+ * sistema flutuando por cima. Desenho, não dado: números fixos, `aria-hidden`.
+ *
+ * Montada num palco de 540×500 e reduzida por `scale` abaixo de `sm` — a mesma
+ * técnica da prévia, para as peças usarem a escala de sempre.
+ */
+function ColagemDoHeroi() {
+  return (
+    <div
+      aria-hidden
+      className="h-[18.75rem] w-full overflow-hidden sm:h-[31.25rem] sm:overflow-visible animate-[site-subir_1.2s_cubic-bezier(.2,.8,.2,1)_0.35s_both]"
+    >
+      <div className="relative left-1/2 grid h-125 w-135 origin-top -translate-x-1/2 scale-[0.6] sm:scale-100">
+        {/* A luz por trás do leque. */}
+        <span className="absolute left-1/2 top-1/2 -z-10 size-110 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(188,242,63,0.28)_0%,rgba(188,242,63,0)_65%)] blur-2xl" />
+
+        <div className="flex items-center justify-center pb-20 [grid-area:1/1]">
+          <span className="-mr-16 mt-10 -rotate-12">
+            <CartazPequeno cor="ambar" data="SEX 14.11" serie="Sexta" edicao="Baile" semente="heroi-1" className="h-64 w-48 animate-[site-flutuar_7s_ease-in-out_-1s_infinite]" />
+          </span>
+          <span className="relative z-10">
+            <CartazPequeno cor="violeta" data="HOJE · SÁB 15.11" serie="Noite do" edicao="Charme" semente="heroi-2" className="h-76 w-57 animate-[site-flutuar_7s_ease-in-out_-3s_infinite]" />
+          </span>
+          <span className="-ml-16 mt-10 rotate-12">
+            <CartazPequeno cor="rosa" data="SÁB 22.11" serie="Baile da" edicao="Orla" semente="heroi-3" className="h-64 w-48 animate-[site-flutuar_7s_ease-in-out_-5s_infinite]" />
+          </span>
+        </div>
+
+        <div className="vidro relative z-20 mt-2 flex w-60 flex-col gap-1.5 self-start justify-self-end rounded-[18px] px-4.5 py-4 [grid-area:1/1] animate-[site-flutuar_6s_ease-in-out_infinite]">
+          <span className="rotulo !text-tinta2">Resultado da festa</span>
+          <span className="cifra num text-2xl text-[var(--valor-apurado)]">R$ 12.881,80</span>
+          <span className="inline-flex self-start rounded-full border border-acento-borda bg-acento-suave px-2.5 py-1 text-xs font-semibold text-acento">
+            31% acima do previsto
+          </span>
+        </div>
+
+        <div className="vidro relative z-20 -ml-2 mb-0 flex w-56 flex-col gap-2 self-end justify-self-start rounded-[18px] px-4.5 py-4 [grid-area:1/1] animate-[site-flutuar_7s_ease-in-out_-2.5s_infinite]">
+          <span className="rotulo !text-tinta2">Ponto de equilíbrio</span>
+          <span className="flex items-baseline gap-2">
+            <span className="cifra num text-2xl text-tinta-forte">964</span>
+            <span className="text-xs text-tinta2">pagantes</span>
+          </span>
+          <span className="block h-2 rounded-full bg-white/8">
+            <span className="block h-2 w-4/5 origin-left animate-[site-crescer-x_7s_cubic-bezier(.2,.8,.2,1)_infinite_both] rounded-full bg-[linear-gradient(90deg,rgba(110,58,232,0.5),#8b5cff)]" />
+          </span>
+        </div>
+
+        <div className="vidro relative z-20 mb-30 flex w-64 items-center gap-3 self-end justify-self-end rounded-[16px] px-4 py-3 [grid-area:1/1] animate-[site-aviso_8s_ease-in-out_infinite_both]">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full border border-acento-borda bg-acento-suave text-acento">
+            <IconeConfere className="size-4" />
+          </span>
+          <span className="flex flex-col gap-0.5">
+            <span className="text-sm font-semibold text-tinta-forte">Pagamento registrado</span>
+            <span className="num text-xs text-tinta2">cachê DJ · R$ 3.500,00</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Dois fachos de luz de palco girando devagar: lima e violeta. */
 function FachosDeLuz() {
   const facho =
     'pointer-events-none absolute top-0 -z-10 h-[1500px] origin-top -translate-y-80 rounded-[50%] blur-[42px]'
   return (
     <div aria-hidden>
       <span
-        className={`${facho} left-[10%] w-80 animate-[site-facho-esquerdo_16s_ease-in-out_infinite] bg-[linear-gradient(180deg,rgba(210,251,99,0.30)_0%,rgba(188,242,63,0.08)_42%,rgba(0,0,0,0)_82%)]`}
+        className={`${facho} left-[58%] w-90 animate-[site-facho-esquerdo_16s_ease-in-out_infinite] bg-[linear-gradient(180deg,rgba(210,251,99,0.34)_0%,rgba(188,242,63,0.09)_42%,rgba(0,0,0,0)_82%)]`}
       />
       <span
-        className={`${facho} left-[68%] w-85 animate-[site-facho-direito_19s_ease-in-out_-4s_infinite] bg-[linear-gradient(180deg,rgba(169,139,255,0.42)_0%,rgba(110,58,232,0.14)_42%,rgba(0,0,0,0)_82%)]`}
-      />
-      <span
-        className={`${facho} left-[42%] w-50 animate-[site-facho-meio_12s_ease-in-out_-2s_infinite] bg-[linear-gradient(180deg,rgba(255,122,146,0.14)_0%,rgba(255,77,109,0.03)_42%,rgba(0,0,0,0)_82%)]`}
+        className={`${facho} left-[84%] w-80 animate-[site-facho-direito_19s_ease-in-out_-4s_infinite] bg-[linear-gradient(180deg,rgba(169,139,255,0.36)_0%,rgba(110,58,232,0.12)_42%,rgba(0,0,0,0)_82%)]`}
       />
       <svg className="pointer-events-none absolute inset-0 -z-10 size-full">
         <filter id="grao-do-site">

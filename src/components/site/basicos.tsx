@@ -12,6 +12,10 @@ import { cn } from '@/lib/ui'
  * grande, animação contínua, cor em quase tudo. Tudo isso fica contido aqui e
  * nas classes `site-*` do globals.css — nenhuma destas peças deve aparecer
  * dentro do app.
+ *
+ * As seções ALTERNAM escuro e claro (`data-tema` em cada uma). As peças daqui
+ * leem os tokens, então servem às duas; o que só existe no escuro (cartaz,
+ * cartão do site) diz isso no próprio comentário.
  */
 
 /** Largura e calha das seções: 120px de respiro a 1440, 16px no celular. */
@@ -31,7 +35,7 @@ export function Sobrancelha({
     <span
       className={cn(
         'site-sobrancelha flex items-center gap-3',
-        tom === 'lima' ? 'text-acento' : 'text-critico',
+        tom === 'lima' ? 'site-tom-lima' : 'text-critico',
         className,
       )}
     >
@@ -41,9 +45,12 @@ export function Sobrancelha({
   )
 }
 
-/** O trecho do título que acende em itálico: lima por padrão, rosa no problema. */
+/**
+ * O trecho do título que acende em itálico: lima por padrão, rosa no problema.
+ * Numa seção clara o lima vira marca-texto (`.site-acende`, globals.css).
+ */
 export function Acende({ children, tom = 'lima' }: { children: ReactNode; tom?: 'lima' | 'rosa' }) {
-  return <em className={cn('italic', tom === 'lima' ? 'text-acento' : 'text-critico')}>{children}</em>
+  return <em className={cn('italic', tom === 'lima' ? 'site-acende' : 'text-critico')}>{children}</em>
 }
 
 /**
@@ -96,6 +103,7 @@ export function CartazPequeno({
   serie,
   edicao,
   semente,
+  semMoldura = false,
   className,
 }: {
   cor: CorDeIdentidade
@@ -103,13 +111,16 @@ export function CartazPequeno({
   serie: string
   edicao: string
   semente: string
+  /** Sem canto, borda e sombra: quando o cartaz é o topo de um cartão maior. */
+  semMoldura?: boolean
   className?: string
 }) {
   return (
     <div
       aria-hidden
       className={cn(
-        'grid shrink-0 overflow-hidden rounded-[16px] border border-white/12 shadow-[0_24px_50px_-24px_rgba(0,0,0,0.9)]',
+        'grid shrink-0 overflow-hidden',
+        !semMoldura && 'rounded-[16px] border border-white/12 shadow-[0_24px_50px_-24px_rgba(0,0,0,0.9)]',
         className,
       )}
     >
@@ -125,7 +136,7 @@ export function CartazPequeno({
   )
 }
 
-/** O cartão sólido das seções de recursos e problema. */
+/** O cartão sólido escuro — só em seção escura ou dentro de um painel escuro. */
 export function CartaoDoSite({
   children,
   brilho,

@@ -838,7 +838,9 @@
   .site-titulo-heroi {
     font-family: var(--font-serif);
     font-weight: 400;
-    font-size: clamp(3.25rem, 7.2vw, 6.5rem); /* 104 */
+    /* 92: o título divide a largura com a colagem do hero, e a 104 quebrava em
+       cinco linhas na metade da tela. */
+    font-size: clamp(3rem, 6.4vw, 5.75rem);
     line-height: 0.93;
     letter-spacing: -0.03em;
     text-wrap: balance;
@@ -867,13 +869,6 @@
     line-height: 1;
     letter-spacing: -0.015em;
   }
-  /* 30 — a frase em itálico ao lado do preço */
-  .site-citacao {
-    font-family: var(--font-serif);
-    font-style: italic;
-    font-size: 1.875rem;
-    line-height: 1.2;
-  }
   /* 15 — "O PROBLEMA", "COMO FUNCIONA": condensada, com traço antes. */
   .site-sobrancelha {
     font-size: 0.9375rem;
@@ -889,22 +884,12 @@
     letter-spacing: -0.05em;
     line-height: 0.85;
   }
-  /* 124 — "120" do preço, condensado como cartaz */
-  .site-preco {
-    font-size: 7.75rem;
-    font-weight: 700;
-    font-stretch: 66%;
-    letter-spacing: -0.02em;
-    line-height: 0.85;
-  }
-  /* 36 e 46 — o conteúdo de "célula de planilha" dos cartões de problema */
-  .site-celula {
-    font-size: 2.25rem;
-    line-height: 1.1;
-  }
-  .site-celula-grande {
-    font-size: 2.875rem;
-    line-height: 1.1;
+  /* 64 — os números da faixa do hero ("4 passos", "1 fila") */
+  .site-numero-medio {
+    font-size: 4rem;
+    font-weight: 600;
+    letter-spacing: -0.05em;
+    line-height: 0.9;
   }
   /* 21 — o título dos cartazes pequenos (hero, recursos, mural final) */
   .cartaz-mini {
@@ -912,12 +897,32 @@
     line-height: 0.92;
   }
 
-  /* A grade de planilha ao fundo: linhas a cada 30px, colunas a cada 96px. */
-  .site-grade-de-planilha {
-    background-color: #0c0b12;
-    background-image:
-      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 30px),
-      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 96px);
+  /* O trecho que acende no título. No escuro é tinta lima. No claro, lima como
+     TINTA some no branco (1,3:1), então vira marca-texto: tinta escura sobre
+     uma faixa lima na metade de baixo da linha. `clone` repete a faixa em cada
+     linha quando o título quebra. */
+  .site-acende {
+    color: var(--acento);
+  }
+  [data-tema='claro'] .site-acende {
+    color: var(--tinta-forte);
+    background-image: linear-gradient(
+      180deg,
+      transparent 56%,
+      rgba(188, 242, 63, 0.9) 56%,
+      rgba(188, 242, 63, 0.9) 90%,
+      transparent 90%
+    );
+    padding-inline: 0.06em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  /* Rótulo lima ("— COMO FUNCIONA"): no claro desce para o lima escuro. */
+  .site-tom-lima {
+    color: var(--acento);
+  }
+  [data-tema='claro'] .site-tom-lima {
+    color: var(--valor-apurado);
   }
 
   /* 44 — a frase de abertura das telas de entrada, em Instrument Serif. A
@@ -979,17 +984,6 @@
     transform: rotate(13deg);
   }
 }
-@keyframes site-facho-meio {
-  0%,
-  100% {
-    transform: rotate(6deg);
-    opacity: 0.7;
-  }
-  50% {
-    transform: rotate(-6deg);
-    opacity: 1;
-  }
-}
 @keyframes site-pulso-lima {
   0% {
     box-shadow: 0 0 0 0 rgba(188, 242, 63, 0.65);
@@ -1006,16 +1000,6 @@
   70%,
   100% {
     box-shadow: 0 0 0 10px rgba(255, 194, 75, 0);
-  }
-}
-@keyframes site-piscar {
-  0%,
-  49% {
-    opacity: 1;
-  }
-  50%,
-  100% {
-    opacity: 0;
   }
 }
 @keyframes site-crescer {
@@ -1042,21 +1026,6 @@
     transform: scaleX(0);
   }
 }
-@keyframes site-girar {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes site-reflexo {
-  0%,
-  55% {
-    transform: translateX(-160%) skewX(-18deg);
-  }
-  85%,
-  100% {
-    transform: translateX(420%) skewX(-18deg);
-  }
-}
 @keyframes site-aviso {
   0%,
   6% {
@@ -1072,34 +1041,6 @@
   100% {
     opacity: 0;
     transform: translateX(28px);
-  }
-}
-@keyframes site-varrer {
-  0% {
-    transform: translateX(-120%);
-  }
-  60%,
-  100% {
-    transform: translateX(260%);
-  }
-}
-@keyframes site-deriva {
-  from {
-    transform: rotate(-11deg) translateY(0);
-  }
-  to {
-    transform: rotate(-11deg) translateY(-360px);
-  }
-}
-@keyframes site-brilhar {
-  0%,
-  100% {
-    opacity: 0.5;
-    transform: scale(0.96);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.04);
   }
 }
 @keyframes site-marcar {

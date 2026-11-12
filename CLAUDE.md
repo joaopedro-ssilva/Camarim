@@ -440,13 +440,27 @@ servidor e no cliente. **Toda camada de uma pilha em `grid-area: 1/1` é `relati
 opacidade criam contexto de empilhamento e, sem isso, a arte cobre o conteúdo (DESAFIOS.md 1.40).
 
 **Eventos tem dois modos, estado local:** Cartaz (padrão; Próximas e Passadas pelo dia civil,
-foto pré-estruturada — DESAFIOS.md 1.39) e Tabela (a leitura densa). **Entrada e landing são
-sempre escuras**: o wrapper tem `data-tema="escuro"`, e o `:root` do globals.css também vale
-para esse atributo num elemento.
+foto pré-estruturada — DESAFIOS.md 1.39) e Tabela (a leitura densa). **A entrada é sempre
+escura**: o wrapper tem `data-tema="escuro"`, e o `:root` do globals.css também vale para esse
+atributo num elemento.
 
 **A landing (`/`, `components/site/`) pode o que o app não pode**: animação contínua, títulos
 de até 108px com `clamp()`, cor em quase tudo. É Server Component sem JavaScript de cliente
 (`<details>` nas perguntas, animação só CSS), e quem está logado é redirecionado ao Início.
+Três regras dela:
+
+- **Alterna escuro e claro**, por `data-tema` em cada folha (`app/page.tsx`): promessa e
+  problema no escuro, como funciona e recursos no claro, público e segurança no escuro,
+  perguntas e convite no claro. O tema escolhido no app não vale ali.
+- **No claro, lima não é tinta** (1,3:1 no branco). `Acende` vira marca-texto e `Sobrancelha`
+  desce para o lima escuro — classes `.site-acende` e `.site-tom-lima`. Pedaço do app desenhado
+  numa folha clara é painel ESCURO com o próprio `data-tema`.
+- **Sem preço**, por decisão do dono do produto (2026-11-11). Quando voltar, entra em
+  `fechamento.tsx` e em nenhum outro lugar da página.
+
+Gradiente com cor no fim em classe arbitrária (`bg-[radial-gradient(...),#0b0a11]`) **não
+funciona**: o Tailwind lê o valor como `background-color`, o CSS sai inválido e o fundo some
+em silêncio. Separe: `bg-[#0b0a11] bg-[image:radial-gradient(...)]`.
 
 ### Caixa
 
