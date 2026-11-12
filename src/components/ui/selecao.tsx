@@ -44,7 +44,20 @@ export function Selecao({
   ...aria
 }: PropsSelecao) {
   return (
-    <Select.Root value={valor ?? undefined} onValueChange={aoMudar} disabled={desabilitado}>
+    <Select.Root
+      value={valor ?? undefined}
+      /*
+       * '' nunca é escolha: o Radix proíbe item com valor vazio. Ele chega
+       * quando o valor aponta para uma opção que ainda não está na lista — o
+       * <select> escondido do Radix cai para '' e dispara change. Era o que
+       * apagava o local recém-cadastrado no formulário do evento: o id novo
+       * chegava um quadro antes da lista que o contém.
+       */
+      onValueChange={(escolhido) => {
+        if (escolhido !== '') aoMudar(escolhido)
+      }}
+      disabled={desabilitado}
+    >
       <Select.Trigger
         id={id}
         {...aria}

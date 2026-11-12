@@ -98,6 +98,13 @@ export const Botao = forwardRef<HTMLButtonElement, PropsBotao>(function Botao(
         tecla && tamanho === 'md' && 'pr-3',
         className,
       )}
+      /*
+       * `button` por padrão, e não o `submit` do HTML. Botão sem type dentro de
+       * <form> envia o formulário: o "Cadastrar local" do formulário do evento
+       * tentava salvar a festa sem nome (422) antes de abrir o cadastro. Quem
+       * envia formulário diz `type="submit"`, e todos os de hoje já dizem.
+       */
+      {...(comoFilho ? {} : { type: 'button' as const })}
       {...resto}
     >
       {carregando ? <Girando /> : null}
