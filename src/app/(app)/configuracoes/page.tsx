@@ -3,6 +3,7 @@ import { CabecalhoDePagina, Rota } from '@/components/layout/cabecalho'
 import { Etiqueta, Painel, Vidro } from '@/components/ui/basicos'
 import { IconeCalendario, IconeDocumento, IconeEscudo, IconePessoas, IconeRelogio, IconeSetaExterna } from '@/components/ui/icones'
 import { AjustesDeTelaDaOrganizacao } from '@/components/organizacao/ajustes-de-tela'
+import { AlterarSenha } from '@/components/organizacao/alterar-senha'
 import { DadosDaOrganizacao } from '@/components/organizacao/dados-da-organizacao'
 import { Equipe } from '@/components/organizacao/equipe'
 import { ZonaDePerigo } from '@/components/organizacao/zona-de-perigo'
@@ -131,6 +132,8 @@ export default async function PaginaDeConfiguracoes() {
             papelDoUsuario={contexto.papel}
             emailDoUsuario={contexto.emailUsuario}
           />
+          {/* A senha é da pessoa, não da organização: qualquer papel troca a sua. */}
+          <AlterarSenha />
           {ehDono ? <ZonaDePerigo
               nomeDaOrganizacao={contexto.nomeOrganizacao}
               organizacaoId={contexto.organizacaoId}

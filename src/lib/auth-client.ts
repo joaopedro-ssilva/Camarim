@@ -29,6 +29,9 @@ export function mensagemDeAuth(codigo: string | undefined, padrao: string): stri
     USER_ALREADY_EXISTS: 'já existe uma conta com este e-mail',
     EMAIL_NOT_VERIFIED: 'confirme seu e-mail antes de entrar; reenviamos o link',
     PASSWORD_TOO_SHORT: 'a senha precisa ter pelo menos 8 caracteres',
+    PASSWORD_TOO_LONG: 'a senha pode ter no máximo 128 caracteres',
+    INVALID_PASSWORD: 'a senha atual não confere',
+    CREDENTIAL_ACCOUNT_NOT_FOUND: 'esta conta não entra com senha',
     INVALID_TOKEN: 'este link expirou; peça outro',
     TOO_MANY_REQUESTS: 'muitas tentativas seguidas; espere um minuto',
   }
