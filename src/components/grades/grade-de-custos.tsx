@@ -649,7 +649,8 @@ export function GradeDeCustos({
                             />
                           </button>
                         </td>
-                        <td colSpan={3} className="py-3 !pl-2.5">
+                        {/* Descrição + pessoa + tipo: a pessoa sai quando o ajuste a esconde. */}
+                        <td colSpan={mostrarPessoa ? 3 : 2} className="py-3 !pl-2.5">
                           <button
                             type="button"
                             onClick={() => alternarGrupo(grupo.categoriaId)}
@@ -666,9 +667,17 @@ export function GradeDeCustos({
                         <td className="px-2.5 text-right">
                           <Valor centavos={grupo.orcado} semSimbolo className="text-sm font-semibold text-tinta-forte" />
                         </td>
-                        <td className="px-2.5 text-right">
-                          <Valor centavos={grupo.pago} semSimbolo className="text-sm text-tinta2" />
-                        </td>
+                        {/*
+                          A segunda cifra só existe com o orçamento ligado, como a
+                          coluna dela. Sem isto o cabeçalho da pasta tinha uma
+                          célula a mais que as linhas, e "em aberto" caía fora da
+                          coluna Situação.
+                        */}
+                        {comOrcamento ? (
+                          <td className="px-2.5 text-right">
+                            <Valor centavos={grupo.pago} semSimbolo className="text-sm text-tinta2" />
+                          </td>
+                        ) : null}
                         <td className="px-2.5">
                           {grupo.pendentes > 0 ? (
                             <span className="flex items-center gap-1.5 text-xs font-medium text-atencao">
