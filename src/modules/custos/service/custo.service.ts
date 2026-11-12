@@ -21,7 +21,7 @@ import type { CustoVisivel, PendenciaVisivel } from '../types'
 
 export async function listarDoEvento(eventoId: string): Promise<CustoVisivel[]> {
   const contexto = await getContextoOrg()
-  return comOrg(contexto.organizacaoId, (tx) =>
+  return comOrg(contexto, (tx) =>
     repositorio.listarDoEvento(contexto.organizacaoId, tx, eventoId),
   )
 }
@@ -32,7 +32,7 @@ export async function listarDoEvento(eventoId: string): Promise<CustoVisivel[]> 
  */
 export async function listarPendencias(eventoId?: string): Promise<PendenciaVisivel[]> {
   const contexto = await getContextoOrg()
-  return comOrg(contexto.organizacaoId, (tx) =>
+  return comOrg(contexto, (tx) =>
     repositorio.pendencias(contexto.organizacaoId, tx, eventoId),
   )
 }
@@ -46,7 +46,7 @@ export async function criar(entradaBruta: EntradaCriarCusto): Promise<CustoVisiv
   // conexão do pool.
   await servicoDeCategorias.existeComNatureza(entrada.categoriaId, 'custo')
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const ordem = await repositorio.proximaOrdem(contexto.organizacaoId, tx, entrada.eventoId)
     const id = await repositorio.inserir(contexto.organizacaoId, tx, {
       eventoId: entrada.eventoId,
@@ -88,7 +88,7 @@ export async function atualizar(
     await servicoDeCategorias.existeComNatureza(entrada.categoriaId, 'custo')
   }
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const atual = await repositorio.porId(contexto.organizacaoId, tx, id)
     if (!atual) throw naoEncontrado('custo')
 
@@ -186,7 +186,7 @@ export async function registrarPagamento(
   const contexto = await contextoComPermissao('editar_dados')
   const entrada = contratoRegistrarPagamento.parse(entradaBruta)
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const atual = await repositorio.porId(contexto.organizacaoId, tx, id)
     if (!atual) throw naoEncontrado('custo')
     if (atual.statusPagamento === 'pago') {
@@ -218,7 +218,7 @@ export async function registrarPagamento(
 
 export async function excluir(id: string): Promise<void> {
   const contexto = await contextoComPermissao('editar_dados')
-  await comOrg(contexto.organizacaoId, async (tx) => {
+  await comOrg(contexto, async (tx) => {
     const removeu = await repositorio.excluir(contexto.organizacaoId, tx, id)
     if (!removeu) throw naoEncontrado('custo')
   })
@@ -228,7 +228,7 @@ export async function reordenar(entradaBruta: EntradaReordenarCustos): Promise<v
   const contexto = await contextoComPermissao('editar_dados')
   const entrada = reordenarCustos.parse(entradaBruta)
 
-  await comOrg(contexto.organizacaoId, async (tx) => {
+  await comOrg(contexto, async (tx) => {
     const validos = await repositorio.contarIdsDoEvento(
       contexto.organizacaoId,
       tx,

@@ -36,6 +36,9 @@ begin
     where c.table_schema = 'public'
       and c.column_name = 'organizacao_id'
       and t.table_type = 'BASE TABLE'
+      -- O registro de atividade tem policies próprias, só de leitura e inserção
+      -- (auditoria.sql). A genérica daqui deixaria a aplicação apagar o rastro.
+      and c.table_name <> 'registro_de_alteracao'
     order by c.table_name
   loop
     nome_policy := alvo.tabela || '_isolamento';

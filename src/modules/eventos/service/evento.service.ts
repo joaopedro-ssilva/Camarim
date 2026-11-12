@@ -131,7 +131,7 @@ async function listarComResultado(
   contexto: ContextoOrg,
   condicoes: repositorio.FiltroListagem,
 ): Promise<EventoDetalhado[]> {
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const eventos = await repositorio.listar(contexto.organizacaoId, tx, condicoes)
     const linhas = await repositorio.linhasDosEventos(
       contexto.organizacaoId,
@@ -165,7 +165,7 @@ export async function listar(filtroBruto: unknown = {}): Promise<EventoNaLista[]
 export async function obter(id: string): Promise<EventoDetalhado> {
   const contexto = await getContextoOrg()
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const base = await repositorio.porId(contexto.organizacaoId, tx, id)
     if (!base) throw naoEncontrado('evento')
 
@@ -212,7 +212,7 @@ export async function ticketMedioDeReferencia(
  */
 export async function proximos(limite = 5): Promise<EventoDetalhado[]> {
   const contexto = await getContextoOrg()
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const eventos = await repositorio.proximos(contexto.organizacaoId, tx, new Date(), limite)
     const linhas = await repositorio.linhasDosEventos(
       contexto.organizacaoId,
@@ -235,7 +235,7 @@ export async function criar(entradaBruta: EntradaCriarEvento): Promise<EventoDet
   const contexto = await contextoComPermissao('editar_dados')
   const entrada = criarEvento.parse(entradaBruta)
 
-  const id = await comOrg(contexto.organizacaoId, (tx) =>
+  const id = await comOrg(contexto, (tx) =>
     repositorio.inserir(contexto.organizacaoId, tx, {
       nome: entrada.nome,
       cor: entrada.cor ?? null,
@@ -259,7 +259,7 @@ export async function atualizar(
   const contexto = await contextoComPermissao('editar_dados')
   const entrada = atualizarEvento.parse(entradaBruta)
 
-  await comOrg(contexto.organizacaoId, async (tx) => {
+  await comOrg(contexto, async (tx) => {
     const atual = await repositorio.porId(contexto.organizacaoId, tx, id)
     if (!atual) throw naoEncontrado('evento')
 
@@ -297,7 +297,7 @@ export async function atualizar(
 /** Soft delete. O evento some das listas e de toda agregação, mas não do banco. */
 export async function arquivar(id: string, arquivar = true): Promise<void> {
   const contexto = await contextoComPermissao('editar_dados')
-  await comOrg(contexto.organizacaoId, async (tx) => {
+  await comOrg(contexto, async (tx) => {
     const alterou = await repositorio.atualizar(contexto.organizacaoId, tx, id, {
       arquivadoEm: arquivar ? new Date() : null,
       atualizadoPor: contexto.usuarioId,
@@ -363,7 +363,7 @@ export async function duplicar(entradaBruta: EntradaDuplicarEvento): Promise<{
     throw regraDeNegocio('o fim do evento precisa vir depois do início')
   }
 
-  const resultado = await comOrg(contexto.organizacaoId, async (tx) => {
+  const resultado = await comOrg(contexto, async (tx) => {
     const origem = await repositorio.porId(contexto.organizacaoId, tx, entrada.origemId)
     if (!origem) throw naoEncontrado('evento de origem')
 

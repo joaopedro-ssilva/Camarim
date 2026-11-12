@@ -21,7 +21,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { comOrg, semEscopo } from '@/db/escopo'
 import { pool } from '@/db'
 import * as esquema from '@/db/schema'
@@ -35,6 +35,7 @@ import * as repoReceitas from '@/modules/receitas/repository/receita.repo'
 import * as repoOrganizacao from '@/modules/organizacao/repository/organizacao.repo'
 import * as repoRecorrentes from '@/modules/recorrentes/repository/recorrente.repo'
 import * as repoCronograma from '@/modules/cronograma/repository/cronograma.repo'
+import * as repoAuditoria from '@/modules/auditoria/repository/auditoria.repo'
 
 interface Cenario {
   organizacaoId: string
@@ -572,6 +573,100 @@ describe('o banco é a segunda camada, não só a aplicação', () => {
   })
 })
 
+/** Código do Postgres por trás do erro que o Drizzle embrulha. */
+function codigoDoErro(erro: unknown): string | undefined {
+  return (erro as { cause?: { code?: string } }).cause?.code
+}
+
+/**
+ * Registro de atividade (src/db/sql/auditoria.sql). Três promessas que a tela
+ * faz e que só o banco pode cumprir: anota sozinho, cada organização lê só o
+ * seu, e ninguém — nem a aplicação — apaga ou reescreve uma linha.
+ */
+describe('registro de atividade', () => {
+  it('o gatilho anota a mudança com autor, evento e só o que mudou', async () => {
+    await comOrg({ organizacaoId: a.organizacaoId, usuarioId: a.usuarioId }, (tx) =>
+      tx
+        .update(esquema.custoEvento)
+        // `ordem` muda junto e NÃO pode aparecer: é ruído de arrastar linha.
+        .set({ valorOrcadoCentavos: 260_000, ordem: 9 })
+        .where(eq(esquema.custoEvento.id, a.custoId)),
+    )
+
+    const linhas = await comOrg(a.organizacaoId, (tx) =>
+      repoAuditoria.listar(a.organizacaoId, tx, { limite: 5 }),
+    )
+    const ultima = linhas[0]
+    expect(ultima?.tabela).toBe('custo_evento')
+    expect(ultima?.acao).toBe('alterou')
+    expect(ultima?.usuarioId).toBe(a.usuarioId)
+    expect(ultima?.usuarioNome).toBe('teste a')
+    expect(ultima?.eventoNome).toBe('Festa a')
+    expect(ultima?.rotulo).toBe('cachê a')
+    expect(ultima?.antes).toEqual({ valor_orcado_centavos: 250_000 })
+    expect(ultima?.depois).toEqual({ valor_orcado_centavos: 260_000 })
+  })
+
+  it('mudança só de ordem não vira registro', async () => {
+    const antes = await comOrg(a.organizacaoId, (tx) =>
+      repoAuditoria.listar(a.organizacaoId, tx, { limite: 1 }),
+    )
+    await comOrg({ organizacaoId: a.organizacaoId, usuarioId: a.usuarioId }, (tx) =>
+      tx.update(esquema.custoEvento).set({ ordem: 3 }).where(eq(esquema.custoEvento.id, a.custoId)),
+    )
+    const depois = await comOrg(a.organizacaoId, (tx) =>
+      repoAuditoria.listar(a.organizacaoId, tx, { limite: 1 }),
+    )
+    expect(depois[0]?.id).toBe(antes[0]?.id)
+  })
+
+  it('a organização B não lê o registro da A', async () => {
+    const lista = await comOrg(b.organizacaoId, (tx) =>
+      repoAuditoria.listar(b.organizacaoId, tx, { limite: 500 }),
+    )
+    expect(lista.length).toBeGreaterThan(0)
+    expect(lista.map((linha) => linha.eventoId)).not.toContain(a.eventoId)
+
+    const pessoas = await comOrg(b.organizacaoId, (tx) =>
+      repoAuditoria.autores(b.organizacaoId, tx),
+    )
+    expect(pessoas.map((p) => p.id)).not.toContain(a.usuarioId)
+
+    const eventos = await comOrg(b.organizacaoId, (tx) =>
+      repoAuditoria.eventosComAtividade(b.organizacaoId, tx),
+    )
+    expect(eventos.map((e) => e.id)).toEqual([b.eventoId])
+
+    // O repository da B chamado com o id da A, e com o escopo da B: o RLS segura.
+    const forcado = await comOrg(b.organizacaoId, (tx) =>
+      repoAuditoria.listar(a.organizacaoId, tx, { limite: 500 }),
+    )
+    expect(forcado).toHaveLength(0)
+  })
+
+  it('o papel da aplicação não reescreve nem apaga o registro', async () => {
+    const reescrever = await comOrg(a.organizacaoId, (tx) =>
+      tx.execute(sql`update registro_de_alteracao set acao = 'criou'`),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(reescrever)).toBe('42501')
+
+    const apagar = await comOrg(a.organizacaoId, (tx) =>
+      tx.execute(sql`delete from registro_de_alteracao`),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(apagar)).toBe('42501')
+  })
+
+  it('o RLS recusa registro forjado em nome de outra organização', async () => {
+    const erro = await comOrg(b.organizacaoId, (tx) =>
+      tx.execute(sql`
+        insert into registro_de_alteracao (organizacao_id, tabela, acao)
+        values (${a.organizacaoId}::uuid, 'evento', 'excluiu')
+      `),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(erro)).toBe('42501')
+  })
+})
+
 /**
  * Guarda-corpo do próprio teste.
  *
@@ -590,6 +685,7 @@ describe('cobertura', () => {
     'recorrentes/repository/recorrente.repo.ts',
     'cronograma/repository/cronograma.repo.ts',
     'locais/repository/local.repo.ts',
+    'auditoria/repository/auditoria.repo.ts',
   ]
 
   it('todo repository do projeto está coberto por este teste', () => {

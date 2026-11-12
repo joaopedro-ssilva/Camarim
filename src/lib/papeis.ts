@@ -28,6 +28,7 @@ export type Acao =
   | 'gerenciar_cadastros'
   | 'gerenciar_membros'
   | 'excluir_organizacao'
+  | 'ver_atividade'
 
 const PERMISSOES: Record<Acao, ReadonlyArray<Papel>> = {
   ver: ['owner', 'admin', 'member'],
@@ -35,6 +36,9 @@ const PERMISSOES: Record<Acao, ReadonlyArray<Papel>> = {
   gerenciar_cadastros: ['owner', 'admin'],
   gerenciar_membros: ['owner'],
   excluir_organizacao: ['owner'],
+  // Só o dono: o registro mostra o que cada pessoa da equipe fez, e quem
+  // responde pela conta é quem confere. Gestor que quiser ver pede ao dono.
+  ver_atividade: ['owner'],
 }
 
 const FRASE_ACAO: Record<Acao, string> = {
@@ -43,6 +47,7 @@ const FRASE_ACAO: Record<Acao, string> = {
   gerenciar_cadastros: 'mexer nos cadastros da organização',
   gerenciar_membros: 'convidar ou remover membros',
   excluir_organizacao: 'excluir a organização',
+  ver_atividade: 'ver o registro de atividade',
 }
 
 export function podeExecutar(papel: Papel, acao: Acao): boolean {

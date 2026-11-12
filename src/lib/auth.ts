@@ -16,6 +16,7 @@ import { asc, eq } from 'drizzle-orm'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { nextCookies } from 'better-auth/next-js'
+import { headers } from 'next/headers'
 import { organization as pluginOrganizacao } from 'better-auth/plugins'
 import { db } from '@/db'
 import {
@@ -28,6 +29,7 @@ import {
   user,
   verification,
 } from '@/db/schema'
+import { registrarNaEquipe } from './registro-de-equipe'
 import {
   enviarConviteDeMembro,
   enviarRecuperacaoDeSenha,
@@ -175,6 +177,72 @@ export const auth = betterAuth({
           url,
         )
       },
+      /*
+       * Registro de atividade da EQUIPE (lib/registro-de-equipe.ts). O resto do
+       * registro é do gatilho do banco; membro e convite são tabelas deste
+       * plugin, fora do escopo, e por isso entram por aqui.
+       *
+       * Remover membro e mudar papel não dizem QUEM agiu — só quem sofreu a
+       * ação. Quem agiu é o dono da sessão desta requisição.
+       */
+      organizationHooks: {
+        afterCreateInvitation: async ({ invitation: convite, inviter, organization: org }) => {
+          await registrarNaEquipe({
+            organizacaoId: org.id,
+            usuarioId: inviter.id,
+            tabela: 'invitation',
+            registroId: convite.id,
+            acao: 'criou',
+            rotulo: convite.email,
+            depois: { role: convite.role },
+          })
+        },
+        afterCancelInvitation: async ({ invitation: convite, cancelledBy, organization: org }) => {
+          await registrarNaEquipe({
+            organizacaoId: org.id,
+            usuarioId: cancelledBy.id,
+            tabela: 'invitation',
+            registroId: convite.id,
+            acao: 'excluiu',
+            rotulo: convite.email,
+            antes: { role: convite.role },
+          })
+        },
+        afterAcceptInvitation: async ({ member: membro, user: usuario, organization: org }) => {
+          await registrarNaEquipe({
+            organizacaoId: org.id,
+            usuarioId: usuario.id,
+            tabela: 'member',
+            registroId: membro.id,
+            acao: 'criou',
+            rotulo: usuario.name || usuario.email,
+            depois: { role: membro.role },
+          })
+        },
+        afterRemoveMember: async ({ member: membro, user: usuario, organization: org }) => {
+          await registrarNaEquipe({
+            organizacaoId: org.id,
+            usuarioId: await quemAgiu(),
+            tabela: 'member',
+            registroId: membro.id,
+            acao: 'excluiu',
+            rotulo: usuario.name || usuario.email,
+            antes: { role: membro.role },
+          })
+        },
+        afterUpdateMemberRole: async ({ member: membro, previousRole, user: usuario, organization: org }) => {
+          await registrarNaEquipe({
+            organizacaoId: org.id,
+            usuarioId: await quemAgiu(),
+            tabela: 'member',
+            registroId: membro.id,
+            acao: 'alterou',
+            rotulo: usuario.name || usuario.email,
+            antes: { role: previousRole },
+            depois: { role: membro.role },
+          })
+        },
+      },
     }),
     // nextCookies precisa ser o último.
     nextCookies(),
@@ -182,3 +250,16 @@ export const auth = betterAuth({
 })
 
 export type Sessao = typeof auth.$Infer.Session
+
+/**
+ * Dono da sessão da requisição em curso, para os ganchos que não recebem quem
+ * agiu. Fora de requisição (script), ou sem sessão, devolve null.
+ */
+async function quemAgiu(): Promise<string | null> {
+  try {
+    const sessao = await auth.api.getSession({ headers: await headers() })
+    return sessao?.user.id ?? null
+  } catch {
+    return null
+  }
+}

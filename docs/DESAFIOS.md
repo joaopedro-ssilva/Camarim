@@ -1014,6 +1014,46 @@ versionada e num commit só de formatação, separado de qualquer mudança de co
 
 ---
 
+### 1.44 O registro de atividade é escrito pelo banco, e ninguém o apaga
+
+Pedido do dono do produto como recurso de segurança: ver cada alteração feita na organização,
+com quem fez e quando. As colunas `criado_por`/`atualizado_por` já existiam, mas guardam só o
+ÚLTIMO autor, e nada da exclusão.
+
+**Gatilho, não código no service.** `auditoria.sql` liga o gatilho `auditar` em toda tabela com
+`organizacao_id`, pela mesma varredura por convenção do `rls.sql`. Anotar no service exigiria
+lembrar em cada uma das dezenas de funções que escrevem, e a primeira esquecida seria justamente a que
+alguém usaria para mexer sem deixar rastro. O gatilho também pega o que não passa por service:
+seed, script e cascata (excluir uma pessoa limpa o `pessoa_id` dos custos, e isso aparece).
+
+**O autor viaja na transação.** `comOrg()` passou a aceitar o contexto inteiro e seta
+`app.usuario_id` junto com `app.organizacao_id`, os dois locais à transação. Os services
+passam `contexto`; script e teste ainda podem passar só o id da organização, e a escrita entra
+como "Sistema".
+
+**Só se acrescenta, em duas camadas.** O RLS da tabela tem policy de SELECT e INSERT e nenhuma
+de UPDATE ou DELETE — por isso `rls.sql` pula esta tabela, já que a policy genérica dele vale
+para todos os comandos. E `migrar.ts` revoga UPDATE, DELETE e TRUNCATE do papel da aplicação
+DEPOIS do grant geral, a cada migração. O teste de integração prova as duas coisas.
+
+**Quatro armadilhas que o desenho já evita:**
+
+1. **Excluir a organização.** A cascata dispara o gatilho em cada linha, e a anotação apontaria
+   para uma organização que está sendo apagada (violação de chave). O gatilho confere se a
+   organização ainda existe e, se não, não anota nada.
+2. **Ruído de ordem.** Arrastar uma linha regrava `ordem` em dezenas de linhas. `ordem` e as
+   colunas de carimbo são ignoradas, e alteração que só mexeu nelas não vira registro.
+3. **Membro e convite** são tabelas do Better Auth, sem `organizacao_id` e mexidas fora de
+   `comOrg`. Entram pelos `organizationHooks` do plugin (`lib/registro-de-equipe.ts`). Remover
+   membro e mudar papel não dizem QUEM agiu, então o autor vem da sessão da requisição.
+4. **Paginação.** `now()` tem microssegundos e o `Date` do JavaScript, milissegundos: um cursor
+   convertido para `Date` repetiria ou pularia linhas. O cursor é o texto do banco.
+
+**Não há histórico anterior a 2026-11-12.** O registro começa quando o gatilho é ligado; a tela
+vazia diz isso.
+
+---
+
 
 ## Parte 2 — Pela frente
 

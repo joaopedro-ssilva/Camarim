@@ -24,7 +24,7 @@ import type { CategoriaVisivel } from '../types'
 export async function listar(filtroBruto: unknown = {}): Promise<CategoriaVisivel[]> {
   const contexto = await getContextoOrg()
   const filtro = filtroCategorias.parse(filtroBruto)
-  return comOrg(contexto.organizacaoId, (tx) =>
+  return comOrg(contexto, (tx) =>
     repositorio.listar(contexto.organizacaoId, tx, filtro),
   )
 }
@@ -33,7 +33,7 @@ export async function criar(entradaBruta: EntradaCriarCategoria): Promise<Catego
   const contexto = await contextoComPermissao('gerenciar_cadastros')
   const entrada = criarCategoria.parse(entradaBruta)
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const ordem = await repositorio.proximaOrdem(contexto.organizacaoId, tx, entrada.natureza)
     const id = await repositorio.inserir(contexto.organizacaoId, tx, {
       nome: entrada.nome,
@@ -57,7 +57,7 @@ export async function atualizar(
   const contexto = await contextoComPermissao('gerenciar_cadastros')
   const entrada = atualizarCategoria.parse(entradaBruta)
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const alterou = await repositorio.atualizar(contexto.organizacaoId, tx, id, {
       nome: entrada.nome,
       ...(entrada.cor !== undefined && { cor: entrada.cor ?? null }),
@@ -90,7 +90,7 @@ export async function atualizar(
 export async function garantirCategoriaDeVendaExterna(): Promise<CategoriaVisivel> {
   const contexto = await contextoComPermissao('editar_dados')
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const existentes = await repositorio.listar(contexto.organizacaoId, tx, {
       natureza: 'receita',
       incluirInativas: true,
@@ -119,7 +119,7 @@ export async function garantirCategoriaDeVendaExterna(): Promise<CategoriaVisive
 export async function excluir(id: string): Promise<{ excluida: boolean; desativada: boolean }> {
   const contexto = await contextoComPermissao('gerenciar_cadastros')
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const atual = await repositorio.porId(contexto.organizacaoId, tx, id)
     if (!atual) throw naoEncontrado('categoria')
 
@@ -155,7 +155,7 @@ export async function reordenar(entradaBruta: EntradaReordenarCategorias): Promi
   const contexto = await contextoComPermissao('gerenciar_cadastros')
   const entrada = reordenarCategorias.parse(entradaBruta)
 
-  await comOrg(contexto.organizacaoId, async (tx) => {
+  await comOrg(contexto, async (tx) => {
     const validos = await repositorio.idsValidos(
       contexto.organizacaoId,
       tx,
@@ -178,7 +178,7 @@ export async function garantirPadroes(
 ): Promise<number> {
   const contexto = await contextoComPermissao('gerenciar_cadastros')
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const existentes = await repositorio.listar(contexto.organizacaoId, tx, {
       incluirInativas: true,
     })
@@ -207,7 +207,7 @@ export async function existeComNatureza(
   natureza: 'custo' | 'receita',
 ): Promise<boolean> {
   const contexto = await getContextoOrg()
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const total = await repositorio.idsValidos(contexto.organizacaoId, tx, [id], natureza)
     if (total === 0) throw conflito('essa categoria não existe mais')
     return true

@@ -37,7 +37,7 @@ function comoVisivel(linha: repositorio.LinhaDePost, timezone: string): PostVisi
 export async function doEvento(eventoId: string): Promise<CronogramaDoEvento> {
   const contexto = await getContextoOrg()
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const campanha = await repositorio.campanhaDoEvento(contexto.organizacaoId, tx, eventoId)
     if (!campanha) return { campanha: null, posts: [] }
 
@@ -58,7 +58,7 @@ export async function criar(entradaBruta: EntradaCriarCampanha): Promise<Campanh
   // também garante que o evento é da organização da sessão.
   await servicoDeEventos.obter(entrada.eventoId)
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const existente = await repositorio.campanhaDoEvento(
       contexto.organizacaoId,
       tx,
@@ -90,7 +90,7 @@ export async function atualizar(
   const contexto = await contextoComPermissao('editar_dados')
   const entrada = atualizarCampanha.parse(entradaBruta)
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const atual = await repositorio.campanhaPorId(contexto.organizacaoId, tx, id)
     if (!atual) throw naoEncontrado('campanha')
 
@@ -144,7 +144,7 @@ export async function criarPostPlanejado(entradaBruta: EntradaCriarPost): Promis
 
   await servicoDeCanais.exigirAtivo(entrada.canalId)
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     await exigirDentroDaJanela(contexto, entrada.campanhaId, entrada.dataHoraLocal, tx)
 
     const id = await repositorio.inserirPost(contexto.organizacaoId, tx, {
@@ -171,7 +171,7 @@ export async function atualizarPostPlanejado(
 
   if (entrada.canalId !== undefined) await servicoDeCanais.exigirAtivo(entrada.canalId)
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const atual = await repositorio.postPorId(contexto.organizacaoId, tx, id)
     if (!atual) throw naoEncontrado('post')
 
@@ -198,7 +198,7 @@ export async function atualizarPostPlanejado(
 
 export async function excluirPostPlanejado(id: string): Promise<void> {
   const contexto = await contextoComPermissao('editar_dados')
-  await comOrg(contexto.organizacaoId, async (tx) => {
+  await comOrg(contexto, async (tx) => {
     const excluiu = await repositorio.excluirPost(contexto.organizacaoId, tx, id)
     if (!excluiu) throw naoEncontrado('post')
   })

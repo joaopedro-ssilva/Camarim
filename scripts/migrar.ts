@@ -37,7 +37,7 @@ const usuarioApp = new URL(urlApp).username
 const usuarioAdmin = new URL(urlAdmin).username
 const senhaApp = decodeURIComponent(new URL(urlApp).password)
 
-const ARQUIVOS_SQL = ['rls.sql', 'constraints.sql']
+const ARQUIVOS_SQL = ['rls.sql', 'constraints.sql', 'auditoria.sql']
 
 const pool = new Pool({ connectionString: urlAdmin, max: 1, application_name: 'camarim-migrate' })
 
@@ -107,6 +107,12 @@ async function garantirPapelDeAplicacao(): Promise<void> {
   ]) {
     await pool.query(comando)
   }
+
+  // O registro de atividade só se acrescenta (auditoria.sql). O grant geral
+  // acima acabou de dar UPDATE e DELETE nele, então a revogação vem DEPOIS, a
+  // cada migração. Sem ela, o RLS ainda negaria — mas segurança que depende de
+  // uma camada só é a que este projeto já viu falhar (DESAFIOS.md 1.41).
+  await pool.query(`revoke update, delete, truncate on public.registro_de_alteracao from ${papel}`)
 }
 
 async function principal(): Promise<void> {

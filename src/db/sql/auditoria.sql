@@ -1,0 +1,179 @@
+-- ---------------------------------------------------------------------------
+-- Registro de atividade: o banco anota toda mudança em dado de organização.
+--
+-- Roda depois de rls.sql (ver scripts/migrar.ts) e é idempotente.
+--
+-- Por que gatilho e não código no service:
+--
+--  1. Não dá para esquecer. A varredura é a MESMA convenção do RLS: toda tabela
+--     com `organizacao_id` é auditada. Tabela nova nasce auditada.
+--  2. Pega o que não passa por service: script, seed, cascata de exclusão
+--     (excluir uma pessoa limpa o `pessoa_id` dos custos, e isso aparece).
+--  3. É atômico. A anotação mora na mesma transação da mudança: ou as duas
+--     ficam, ou nenhuma.
+--
+-- Quem fez vem de `app.usuario_id`, setado por `comOrg()` junto com a
+-- organização e, como ela, local à transação. Sem ele (seed, script) o registro
+-- fica sem autor e a tela diz "Sistema".
+--
+-- Só se acrescenta. As policies abaixo cobrem SELECT e INSERT e nada mais; sem
+-- policy de UPDATE e DELETE, e com FORCE, nem o dono da tabela altera uma linha
+-- pelo papel da aplicação. scripts/migrar.ts ainda revoga os privilégios.
+-- ---------------------------------------------------------------------------
+
+-- Ação fechada. text + CHECK, como em pessoa.tipos.
+alter table public.registro_de_alteracao drop constraint if exists registro_de_alteracao_acao_valida;
+alter table public.registro_de_alteracao add constraint registro_de_alteracao_acao_valida
+  check (acao in ('criou', 'alterou', 'excluiu'));
+
+-- RLS próprio. rls.sql pula esta tabela: a policy genérica dele vale para
+-- todos os comandos, e aqui UPDATE e DELETE têm de ficar SEM policy.
+alter table public.registro_de_alteracao enable row level security;
+alter table public.registro_de_alteracao force row level security;
+drop policy if exists registro_de_alteracao_isolamento on public.registro_de_alteracao;
+drop policy if exists registro_de_alteracao_leitura on public.registro_de_alteracao;
+drop policy if exists registro_de_alteracao_insercao on public.registro_de_alteracao;
+
+create policy registro_de_alteracao_leitura on public.registro_de_alteracao
+  for select
+  using (organizacao_id = nullif(current_setting('app.organizacao_id', true), '')::uuid);
+
+create policy registro_de_alteracao_insercao on public.registro_de_alteracao
+  for insert
+  with check (organizacao_id = nullif(current_setting('app.organizacao_id', true), '')::uuid);
+
+-- ---------------------------------------------------------------------------
+-- A função do gatilho.
+--
+-- Colunas ignoradas: as de carimbo (quem e quando já estão no próprio registro)
+-- e `ordem`, que muda em dezenas de linhas a cada arrastar e não diz nada sobre
+-- dinheiro. Alteração que só mexeu nelas não vira registro.
+-- ---------------------------------------------------------------------------
+create or replace function public.registrar_alteracao()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $fn$
+declare
+  ignoradas constant text[] := array[
+    'organizacao_id', 'criado_em', 'atualizado_em', 'criado_por', 'atualizado_por', 'ordem'
+  ];
+  completo jsonb;
+  velha jsonb;
+  nova jsonb;
+  v_antes jsonb;
+  v_depois jsonb;
+  v_acao text;
+  v_org uuid;
+  v_usuario uuid;
+  v_usuario_nome text;
+  v_evento uuid;
+  v_evento_nome text;
+  chave text;
+begin
+  if tg_op = 'DELETE' then
+    completo := to_jsonb(old);
+  else
+    completo := to_jsonb(new);
+  end if;
+  v_org := (completo->>'organizacao_id')::uuid;
+
+  -- Excluir a ORGANIZAÇÃO apaga tudo em cascata, inclusive este registro. Anotar
+  -- cada linha dessa cascata seria escrever o que vai ser apagado no mesmo
+  -- instante — e a inserção falharia pela chave estrangeira.
+  if not exists (select 1 from organization where id = v_org) then
+    return null;
+  end if;
+
+  if tg_op = 'INSERT' then
+    v_acao := 'criou';
+    v_depois := completo - ignoradas;
+  elsif tg_op = 'DELETE' then
+    v_acao := 'excluiu';
+    v_antes := completo - ignoradas;
+  else
+    v_acao := 'alterou';
+    velha := to_jsonb(old) - ignoradas;
+    nova := completo - ignoradas;
+    v_antes := '{}'::jsonb;
+    v_depois := '{}'::jsonb;
+    for chave in select jsonb_object_keys(nova) loop
+      if (nova -> chave) is distinct from (velha -> chave) then
+        v_antes := v_antes || jsonb_build_object(chave, velha -> chave);
+        v_depois := v_depois || jsonb_build_object(chave, nova -> chave);
+      end if;
+    end loop;
+    if v_depois = '{}'::jsonb then
+      return null;
+    end if;
+  end if;
+
+  v_usuario := nullif(current_setting('app.usuario_id', true), '')::uuid;
+  if v_usuario is not null then
+    select name into v_usuario_nome from "user" where id = v_usuario;
+  end if;
+
+  -- A que evento a mudança pertence, para filtrar por evento na tela.
+  if tg_table_name = 'evento' then
+    v_evento := (completo->>'id')::uuid;
+  elsif completo ? 'evento_id' then
+    v_evento := (completo->>'evento_id')::uuid;
+  elsif tg_table_name = 'post_planejado' then
+    select evento_id into v_evento from campanha where id = (completo->>'campanha_id')::uuid;
+  end if;
+  if tg_table_name = 'evento' then
+    v_evento_nome := completo->>'nome';
+  elsif v_evento is not null then
+    select nome into v_evento_nome from evento where id = v_evento;
+  end if;
+
+  insert into registro_de_alteracao (
+    organizacao_id, usuario_id, usuario_nome, tabela, registro_id, acao, rotulo,
+    evento_id, evento_nome, antes, depois
+  ) values (
+    v_org,
+    v_usuario,
+    v_usuario_nome,
+    tg_table_name,
+    case when completo ? 'id' then (completo->>'id')::uuid end,
+    v_acao,
+    coalesce(completo->>'nome', completo->>'descricao', completo->>'titulo'),
+    v_evento,
+    v_evento_nome,
+    v_antes,
+    v_depois
+  );
+  return null;
+end
+$fn$;
+
+-- ---------------------------------------------------------------------------
+-- Liga o gatilho em toda tabela com `organizacao_id`, pela mesma convenção do
+-- rls.sql. A própria tabela de registro fica de fora: auditar a auditoria
+-- seria um laço.
+-- ---------------------------------------------------------------------------
+do $auditoria$
+declare
+  alvo record;
+begin
+  for alvo in
+    select c.table_name as tabela
+    from information_schema.columns c
+    join information_schema.tables t
+      on t.table_schema = c.table_schema and t.table_name = c.table_name
+    where c.table_schema = 'public'
+      and c.column_name = 'organizacao_id'
+      and t.table_type = 'BASE TABLE'
+      and c.table_name <> 'registro_de_alteracao'
+    order by c.table_name
+  loop
+    execute format('drop trigger if exists auditar on public.%I', alvo.tabela);
+    execute format(
+      'create trigger auditar after insert or update or delete on public.%I '
+        || 'for each row execute function public.registrar_alteracao()',
+      alvo.tabela
+    );
+    raise notice 'auditoria ligada em %', alvo.tabela;
+  end loop;
+end
+$auditoria$;

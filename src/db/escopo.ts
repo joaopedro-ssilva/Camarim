@@ -42,20 +42,43 @@ export function garantirUuid(valor: string, campo = 'organizacaoId'): string {
 }
 
 /**
+ * Quem está agindo. O `ContextoOrg` de `lib/tenant.ts` já tem esta forma, então
+ * o service passa o contexto inteiro: `comOrg(contexto, ...)`.
+ */
+export interface Escopo {
+  organizacaoId: string
+  usuarioId: string
+}
+
+/**
  * Abre a transação com o contexto da organização. É o único caminho pelo qual
  * um service chega ao banco.
  *
- *   const linhas = await comOrg(ctx.organizacaoId, (tx) =>
- *     repositorio.listar(ctx.organizacaoId, tx),
+ *   const linhas = await comOrg(contexto, (tx) =>
+ *     repositorio.listar(contexto.organizacaoId, tx),
  *   )
+ *
+ * Seta duas variáveis, as duas locais à transação:
+ *  - `app.organizacao_id`, que o RLS compara;
+ *  - `app.usuario_id`, que o gatilho do registro de atividade grava como autor
+ *    (src/db/sql/auditoria.sql).
+ *
+ * Aceita só o id da organização para quem não tem pessoa por trás — script,
+ * seed, teste e a leitura do perfil em `getContextoOrg`. A escrita feita assim
+ * entra no registro sem autor, como "Sistema". Service de tela passa o
+ * contexto, senão a mudança de alguém aparece como se ninguém a tivesse feito.
  */
 export async function comOrg<T>(
-  organizacaoId: string,
+  escopo: string | Escopo,
   executar: (tx: Transacao) => Promise<T>,
 ): Promise<T> {
-  garantirUuid(organizacaoId)
+  const organizacaoId = garantirUuid(typeof escopo === 'string' ? escopo : escopo.organizacaoId)
+  const usuarioId =
+    typeof escopo === 'string' ? '' : garantirUuid(escopo.usuarioId, 'usuarioId')
   return db.transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.organizacao_id', ${organizacaoId}, true)`)
+    await tx.execute(
+      sql`select set_config('app.organizacao_id', ${organizacaoId}, true), set_config('app.usuario_id', ${usuarioId}, true)`,
+    )
     return executar(tx)
   })
 }

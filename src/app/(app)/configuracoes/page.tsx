@@ -134,6 +134,19 @@ export default async function PaginaDeConfiguracoes() {
           />
           {/* A senha é da pessoa, não da organização: qualquer papel troca a sua. */}
           <AlterarSenha />
+          {podeExecutar(contexto.papel, 'ver_atividade') ? (
+            <Painel titulo="Segurança" apoio="O que cada pessoa da equipe fez na conta.">
+              <ul className="border-t border-linha">
+                <LinhaLegal
+                  href="/configuracoes/atividade"
+                  icone={<IconeEscudo />}
+                  titulo="Registro de atividade"
+                  apoio="quem criou, alterou ou excluiu o quê, e quando"
+                  chamada="Abrir"
+                />
+              </ul>
+            </Painel>
+          ) : null}
           {ehDono ? <ZonaDePerigo
               nomeDaOrganizacao={contexto.nomeOrganizacao}
               organizacaoId={contexto.organizacaoId}
@@ -158,11 +171,14 @@ function LinhaLegal({
   icone,
   titulo,
   apoio,
+  chamada,
 }: {
   href: string
   icone: React.ReactNode
   titulo: string
   apoio: string
+  /** Sem ela, é documento para ler: "Ler" com a seta de link externo. */
+  chamada?: string
 }) {
   return (
     <li className="border-b border-linha-sutil last:border-0">
@@ -178,7 +194,11 @@ function LinhaLegal({
           <span className="block text-xs text-tinta3">{apoio}</span>
         </span>
         <span className="flex items-center gap-1 text-xs font-semibold text-acento">
-          Ler <IconeSetaExterna className="size-3.5" />
+          {chamada ?? (
+            <>
+              Ler <IconeSetaExterna className="size-3.5" />
+            </>
+          )}
         </span>
       </Link>
     </li>

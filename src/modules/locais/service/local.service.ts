@@ -15,7 +15,7 @@ import type { LocalVisivel } from '../types'
 export async function listar(filtroBruto: Partial<FiltroLocais> = {}): Promise<LocalVisivel[]> {
   const contexto = await getContextoOrg()
   const filtro = filtroLocais.parse(filtroBruto)
-  return comOrg(contexto.organizacaoId, (tx) =>
+  return comOrg(contexto, (tx) =>
     repositorio.listar(contexto.organizacaoId, tx, filtro),
   )
 }
@@ -24,7 +24,7 @@ export async function criar(entradaBruta: EntradaCriarLocal): Promise<LocalVisiv
   const contexto = await contextoComPermissao('gerenciar_cadastros')
   const entrada = criarLocal.parse(entradaBruta)
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const ordem = await repositorio.proximaOrdem(contexto.organizacaoId, tx)
     const id = await repositorio.inserir(contexto.organizacaoId, tx, {
       nome: entrada.nome,
@@ -47,7 +47,7 @@ export async function atualizar(
   const contexto = await contextoComPermissao('gerenciar_cadastros')
   const entrada = atualizarLocal.parse(entradaBruta)
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const alterou = await repositorio.atualizar(contexto.organizacaoId, tx, id, {
       ...(entrada.nome !== undefined && { nome: entrada.nome }),
       ...(entrada.endereco !== undefined && { endereco: entrada.endereco }),
@@ -77,7 +77,7 @@ export async function atualizar(
 export async function excluir(id: string): Promise<{ excluido: boolean; desativado: boolean }> {
   const contexto = await contextoComPermissao('gerenciar_cadastros')
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const atual = await repositorio.porId(contexto.organizacaoId, tx, id)
     if (!atual) throw naoEncontrado('local')
 

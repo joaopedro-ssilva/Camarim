@@ -17,7 +17,7 @@ import type { ReceitaPorCanal, ReceitaPorCategoria, ReceitaVisivel } from '../ty
 
 export async function listarDoEvento(eventoId: string): Promise<ReceitaVisivel[]> {
   const contexto = await getContextoOrg()
-  return comOrg(contexto.organizacaoId, (tx) =>
+  return comOrg(contexto, (tx) =>
     repositorio.listarDoEvento(contexto.organizacaoId, tx, eventoId),
   )
 }
@@ -29,7 +29,7 @@ export async function criar(entradaBruta: EntradaCriarReceita): Promise<ReceitaV
   await servicoDeCategorias.existeComNatureza(entrada.categoriaId, 'receita')
   if (entrada.canalId) await servicoDeCanais.exigirAtivo(entrada.canalId)
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const ordem = await repositorio.proximaOrdem(contexto.organizacaoId, tx, entrada.eventoId)
     const id = await repositorio.inserir(contexto.organizacaoId, tx, {
       eventoId: entrada.eventoId,
@@ -62,7 +62,7 @@ export async function atualizar(
   }
   if (entrada.canalId) await servicoDeCanais.exigirAtivo(entrada.canalId)
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const alterou = await repositorio.atualizar(contexto.organizacaoId, tx, id, {
       ...(entrada.categoriaId !== undefined && { categoriaId: entrada.categoriaId }),
       ...(entrada.descricao !== undefined && { descricao: entrada.descricao }),
@@ -87,7 +87,7 @@ export async function atualizar(
 
 export async function excluir(id: string): Promise<void> {
   const contexto = await contextoComPermissao('editar_dados')
-  await comOrg(contexto.organizacaoId, async (tx) => {
+  await comOrg(contexto, async (tx) => {
     const removeu = await repositorio.excluir(contexto.organizacaoId, tx, id)
     if (!removeu) throw naoEncontrado('receita')
   })
@@ -97,7 +97,7 @@ export async function reordenar(entradaBruta: EntradaReordenarReceitas): Promise
   const contexto = await contextoComPermissao('editar_dados')
   const entrada = reordenarReceitas.parse(entradaBruta)
 
-  await comOrg(contexto.organizacaoId, async (tx) => {
+  await comOrg(contexto, async (tx) => {
     const validos = await repositorio.contarIdsDoEvento(
       contexto.organizacaoId,
       tx,
@@ -121,7 +121,7 @@ export async function reordenar(entradaBruta: EntradaReordenarReceitas): Promise
 export async function recebidoPorCanalNoMes(ano: number, mes: number): Promise<ReceitaPorCanal[]> {
   const contexto = await getContextoOrg()
   const intervalo = intervaloDoMes(ano, mes, contexto.timezone)
-  return comOrg(contexto.organizacaoId, (tx) =>
+  return comOrg(contexto, (tx) =>
     repositorio.recebidoPorCanal(contexto.organizacaoId, tx, intervalo),
   )
 }
@@ -133,7 +133,7 @@ export async function recebidoPorCategoriaNoMes(
 ): Promise<ReceitaPorCategoria[]> {
   const contexto = await getContextoOrg()
   const intervalo = intervaloDoMes(ano, mes, contexto.timezone)
-  return comOrg(contexto.organizacaoId, (tx) =>
+  return comOrg(contexto, (tx) =>
     repositorio.recebidoPorCategoria(contexto.organizacaoId, tx, intervalo),
   )
 }

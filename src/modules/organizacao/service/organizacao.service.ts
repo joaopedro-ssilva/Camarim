@@ -52,7 +52,7 @@ export async function obterPerfil(): Promise<{
   onboardingEm: Date | null
 }> {
   const contexto = await getContextoOrg()
-  const perfil = await comOrg(contexto.organizacaoId, (tx) =>
+  const perfil = await comOrg(contexto, (tx) =>
     repositorio.obterPerfil(contexto.organizacaoId, tx),
   )
   return {
@@ -80,7 +80,7 @@ export async function salvarAjustes(
 ): Promise<AjustesDeTela> {
   const contexto = await contextoComPermissao('gerenciar_cadastros')
   const ajustes = atualizarAjustes.parse(entradaBruta)
-  await comOrg(contexto.organizacaoId, async (tx) => {
+  await comOrg(contexto, async (tx) => {
     await repositorio.garantirPerfil(contexto.organizacaoId, tx, TIMEZONE_PADRAO)
     await repositorio.atualizarAjustes(contexto.organizacaoId, tx, ajustes)
     if (opcoes.encerrarOnboarding) {
@@ -98,7 +98,7 @@ export async function salvarAjustes(
  */
 export async function pularOnboarding(): Promise<void> {
   const contexto = await contextoComPermissao('gerenciar_cadastros')
-  await comOrg(contexto.organizacaoId, async (tx) => {
+  await comOrg(contexto, async (tx) => {
     await repositorio.garantirPerfil(contexto.organizacaoId, tx, TIMEZONE_PADRAO)
     await repositorio.marcarOnboarding(contexto.organizacaoId, tx, new Date())
   })
@@ -114,7 +114,7 @@ export async function atualizarDados(
 ): Promise<void> {
   const contexto = await contextoComPermissao('gerenciar_cadastros')
   const entrada = atualizarDadosDaOrganizacao.parse(entradaBruta)
-  await comOrg(contexto.organizacaoId, async (tx) => {
+  await comOrg(contexto, async (tx) => {
     const renomeou = await repositorio.renomear(contexto.organizacaoId, tx, entrada.nome)
     if (!renomeou) throw naoEncontrado('organização')
     await repositorio.garantirPerfil(contexto.organizacaoId, tx, TIMEZONE_PADRAO)
@@ -130,7 +130,7 @@ export async function atualizarPerfil(dados: {
   timezone?: string
 }): Promise<void> {
   const contexto = await contextoComPermissao('gerenciar_cadastros')
-  await comOrg(contexto.organizacaoId, async (tx) => {
+  await comOrg(contexto, async (tx) => {
     await repositorio.garantirPerfil(contexto.organizacaoId, tx, TIMEZONE_PADRAO)
     await repositorio.atualizarPerfil(contexto.organizacaoId, tx, dados)
   })
@@ -146,7 +146,7 @@ export async function prepararOrganizacao(): Promise<{
 }> {
   const contexto = await contextoComPermissao('gerenciar_cadastros')
 
-  await comOrg(contexto.organizacaoId, (tx) =>
+  await comOrg(contexto, (tx) =>
     repositorio.garantirPerfil(contexto.organizacaoId, tx, TIMEZONE_PADRAO),
   )
 
@@ -174,7 +174,7 @@ export async function prepararOrganizacao(): Promise<{
  */
 export async function equipe(): Promise<EquipeVisivel> {
   const contexto = await getContextoOrg()
-  return comOrg(contexto.organizacaoId, async (tx) => ({
+  return comOrg(contexto, async (tx) => ({
     membros: await repositorio.listarMembros(contexto.organizacaoId, tx),
     convites: await repositorio.listarConvites(contexto.organizacaoId, tx),
   }))

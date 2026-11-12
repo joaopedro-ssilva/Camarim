@@ -58,4 +58,6 @@ export const chaves = {
   recorrentes: () => ['recorrentes'] as const,
   cronograma: (eventoId: string) => ['cronograma', eventoId] as const,
   membros: () => ['membros'] as const,
+  atividade: (filtro: { usuarioId?: string; eventoId?: string }) =>
+    ['atividade', filtro.usuarioId ?? 'todos', filtro.eventoId ?? 'todos'] as const,
 } as const

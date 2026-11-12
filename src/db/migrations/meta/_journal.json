@@ -85,6 +85,13 @@
       "when": 1794505414628,
       "tag": "0011_orcamento_nasce_desligado",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794521066924,
+      "tag": "0012_registro_de_alteracao",
+      "breakpoints": true
     }
   ]
 }

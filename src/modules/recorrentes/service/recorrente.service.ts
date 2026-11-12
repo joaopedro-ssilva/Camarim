@@ -19,7 +19,7 @@ import type { CustoRecorrenteVisivel } from '../types'
 export async function listar(filtroBruto: unknown = {}): Promise<CustoRecorrenteVisivel[]> {
   const contexto = await getContextoOrg()
   const filtro = filtroRecorrentes.parse(filtroBruto)
-  return comOrg(contexto.organizacaoId, (tx) =>
+  return comOrg(contexto, (tx) =>
     repositorio.listar(contexto.organizacaoId, tx, filtro),
   )
 }
@@ -37,7 +37,7 @@ export async function criar(
   // Chama o SERVICE de categorias, não o repository dele (regra nº 2).
   await servicoDeCategorias.existeComNatureza(entrada.categoriaId, 'custo')
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const id = await repositorio.inserir(contexto.organizacaoId, tx, {
       categoriaId: entrada.categoriaId,
       descricao: entrada.descricao,
@@ -64,7 +64,7 @@ export async function atualizar(
     await servicoDeCategorias.existeComNatureza(entrada.categoriaId, 'custo')
   }
 
-  return comOrg(contexto.organizacaoId, async (tx) => {
+  return comOrg(contexto, async (tx) => {
     const atual = await repositorio.porId(contexto.organizacaoId, tx, id)
     if (!atual) throw naoEncontrado('custo recorrente')
 
@@ -100,7 +100,7 @@ export async function atualizar(
  */
 export async function excluir(id: string): Promise<void> {
   const contexto = await contextoComPermissao('editar_dados')
-  await comOrg(contexto.organizacaoId, async (tx) => {
+  await comOrg(contexto, async (tx) => {
     const excluiu = await repositorio.excluir(contexto.organizacaoId, tx, id)
     if (!excluiu) throw naoEncontrado('custo recorrente')
   })
