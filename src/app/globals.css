@@ -39,6 +39,11 @@
 [data-tema='escuro'] {
   color-scheme: dark;
 
+  /* Barra de rolagem: polegar em vidro, lima só enquanto é arrastado. */
+  --barra-polegar: rgba(255, 255, 255, 0.13);
+  --barra-polegar-hover: rgba(255, 255, 255, 0.26);
+  --barra-polegar-ativo: rgba(188, 242, 63, 0.7);
+
   /* --- Noite: pretos com um sopro de violeta, nunca cinza puro ---------- */
   --noite-1000: #07060b;
   --noite-950: #0b0a11; /* base da página */
@@ -204,6 +209,10 @@
  */
 [data-tema='claro'] {
   color-scheme: light;
+
+  --barra-polegar: rgba(24, 20, 40, 0.18);
+  --barra-polegar-hover: rgba(24, 20, 40, 0.34);
+  --barra-polegar-ativo: rgba(78, 110, 10, 0.75);
 
   --fundo: #f6f5fa;
   --fundo-elevado: #ffffff;
@@ -431,9 +440,70 @@
     cursor: pointer;
   }
 
-  :root:not([data-tema='claro']) * {
-    scrollbar-color: var(--linha-forte) transparent;
-    scrollbar-width: thin;
+  /*
+   * BARRA DE ROLAGEM PRÓPRIA, nos dois temas.
+   *
+   * Chrome, Edge e Safari: pelos pseudo-elementos, que deixam o polegar
+   * arredondado e com folga das bordas (a borda transparente + background-clip
+   * faz o recuo). Firefox não tem os pseudo-elementos e cai nas propriedades
+   * padrão, que só dão cor e espessura.
+   *
+   * As propriedades padrão ficam DENTRO do @supports not de propósito: no
+   * Chrome 121+, `scrollbar-color` ou `scrollbar-width` em qualquer
+   * ancestral (e elas herdam) desligam os pseudo-elementos inteiros.
+   */
+  @supports selector(::-webkit-scrollbar) {
+    ::-webkit-scrollbar {
+      width: 12px;
+      height: 12px;
+    }
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      min-height: 2.5rem;
+      border: 3px solid transparent;
+      border-radius: 999px;
+      background-color: var(--barra-polegar);
+      background-clip: padding-box;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background-color: var(--barra-polegar-hover);
+    }
+    ::-webkit-scrollbar-thumb:active {
+      background-color: var(--barra-polegar-ativo);
+    }
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--barra-polegar) transparent;
+    }
+  }
+
+  /*
+   * A BARRA NÃO SOME quando um menu, seleção ou modal abre.
+   *
+   * O Radix trava a rolagem da página com react-remove-scroll, que põe no
+   * <body> `overflow: hidden` (a barra da página desaparece) e uma margem à
+   * direita do tamanho da barra (para "compensar"). Com `scrollbar-gutter:
+   * stable` no <html>, o espaço da barra já está reservado — a compensação
+   * empurrava o conteúdo uma segunda vez, e tudo pulava para a esquerda a cada
+   * menu aberto.
+   *
+   * Aqui a barra continua visível e a margem vai a zero. A trava não depende
+   * disto: o react-remove-scroll também bloqueia roda e toque por evento, então
+   * a página continua sem rolar por baixo de um modal.
+   *
+   * `!important` dentro de @layer vence o `!important` sem camada que a
+   * biblioteca injeta — é a ordem invertida das declarações importantes.
+   */
+  body[data-scroll-locked] {
+    overflow: visible !important;
+    margin-right: 0 !important;
+    padding-right: 0 !important;
   }
 }
 
