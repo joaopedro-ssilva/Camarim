@@ -6,14 +6,13 @@ import { useState } from 'react'
 import { CabecalhoDePagina, Rota } from '@/components/layout/cabecalho'
 import { Etiqueta, Selo, Valor, Vazio } from '@/components/ui/basicos'
 import { Botao } from '@/components/ui/botao'
-import { AreaDeTexto, Campo, Entrada } from '@/components/ui/campo'
 import { IconeLocal, IconeMais } from '@/components/ui/icones'
 import { IconeReticencias, Menu } from '@/components/ui/menu'
-import { Modal } from '@/components/ui/modal'
 import { useAvisos } from '@/components/ui/avisos'
-import { atualizar, buscar, criar, mensagemDoErro, remover } from '@/lib/http'
+import { atualizar, buscar, mensagemDoErro, remover } from '@/lib/http'
 import { cn, iniciais, plural } from '@/lib/ui'
 import type { LocalVisivel } from '@/modules/locais/types'
+import { FormularioDeLocal } from './formulario-de-local'
 
 /** O que a página calcula para cada casa — só agrupamento, nenhuma fórmula nova. */
 export interface HistoricoDoLocal {
@@ -143,10 +142,7 @@ export function ListaDeLocais({
         <FormularioDeLocal
           local={editando === 'novo' ? null : editando}
           aoFechar={() => setEditando(null)}
-          aoSalvar={() => {
-            invalidar()
-            setEditando(null)
-          }}
+          aoSalvar={() => setEditando(null)}
         />
       ) : null}
     </Rota>
@@ -291,120 +287,5 @@ function CartaoDeLocal({
         )}
       </div>
     </article>
-  )
-}
-
-/** Criar e editar local: nome, capacidade, endereço e observação. */
-function FormularioDeLocal({
-  local,
-  aoFechar,
-  aoSalvar,
-}: {
-  local: LocalVisivel | null
-  aoFechar: () => void
-  aoSalvar: () => void
-}) {
-  const avisos = useAvisos()
-  const [nome, setNome] = useState(local?.nome ?? '')
-  const [capacidade, setCapacidade] = useState(local?.capacidade?.toString() ?? '')
-  const [endereco, setEndereco] = useState(local?.endereco ?? '')
-  const [observacoes, setObservacoes] = useState(local?.observacoes ?? '')
-  const [erro, setErro] = useState<string | undefined>()
-
-  const salvar = useMutation({
-    mutationFn: () => {
-      const dados = {
-        nome: nome.trim(),
-        capacidade: capacidade.trim() === '' ? null : Number(capacidade),
-        endereco: endereco.trim() || null,
-        observacoes: observacoes.trim() || null,
-      }
-      return local
-        ? atualizar<LocalVisivel>(`/api/locais/${local.id}`, dados)
-        : criar<LocalVisivel>('/api/locais', dados)
-    },
-    onSuccess: aoSalvar,
-    onError: (falha) => avisos.falhou('Não consegui salvar o local', mensagemDoErro(falha)),
-  })
-
-  return (
-    <Modal
-      aberto
-      aoFechar={(aberto) => (aberto ? null : aoFechar())}
-      titulo={local ? 'Editar local' : 'Novo local'}
-      descricao={local?.nome ?? 'A casa, o galpão, o clube'}
-      rodape={
-        <>
-          <Botao variante="fantasma" onClick={aoFechar}>
-            Cancelar
-          </Botao>
-          <Botao
-            variante="primario"
-            carregando={salvar.isPending}
-            onClick={() => {
-              if (!nome.trim()) {
-                setErro('dê um nome ao local')
-                return
-              }
-              salvar.mutate()
-            }}
-          >
-            Salvar local
-          </Botao>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-5">
-        <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
-          <Campo rotulo="Nome" erro={erro}>
-            {(props) => (
-              <Entrada
-                {...props}
-                autoFocus
-                value={nome}
-                onChange={(evento) => {
-                  setNome(evento.target.value)
-                  setErro(undefined)
-                }}
-                placeholder="Ex.: Galpão 7"
-              />
-            )}
-          </Campo>
-          <Campo rotulo="Capacidade" ajuda="Sugere a do evento.">
-            {(props) => (
-              <Entrada
-                {...props}
-                type="number"
-                inputMode="numeric"
-                min={0}
-                value={capacidade}
-                onChange={(evento) => setCapacidade(evento.target.value)}
-                className="num text-right"
-              />
-            )}
-          </Campo>
-        </div>
-        <Campo rotulo="Endereço">
-          {(props) => (
-            <Entrada
-              {...props}
-              value={endereco}
-              onChange={(evento) => setEndereco(evento.target.value)}
-              placeholder="Rua, número — bairro, cidade"
-            />
-          )}
-        </Campo>
-        <Campo rotulo="Observação" detalhe="alvará, horário limite, carga e descarga">
-          {(props) => (
-            <AreaDeTexto
-              {...props}
-              value={observacoes}
-              onChange={(evento) => setObservacoes(evento.target.value)}
-              placeholder="Som tem que parar às 23h por alvará. Carga pela lateral até 22h."
-            />
-          )}
-        </Campo>
-      </div>
-    </Modal>
   )
 }

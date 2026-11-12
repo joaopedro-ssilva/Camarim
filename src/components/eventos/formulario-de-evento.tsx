@@ -1,9 +1,9 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { Botao } from '@/components/ui/botao'
+import { FormularioDeLocal } from '@/components/cadastros/formulario-de-local'
 import { Campo, Entrada, EntradaValor, LinhaDeCampos } from '@/components/ui/campo'
 import { Modal } from '@/components/ui/modal'
 import { useAvisos } from '@/components/ui/avisos'
@@ -11,7 +11,7 @@ import { atualizar, buscar, criar, mensagemDoErro, ErroDeRequisicao } from '@/li
 import { chaves } from '@/lib/query'
 import { cn, plural } from '@/lib/ui'
 import { Selo } from '@/components/ui/basicos'
-import { IconeLixeira, IconeLocal } from '@/components/ui/icones'
+import { IconeLixeira, IconeLocal, IconeMais } from '@/components/ui/icones'
 import { EmblemaDeEvento } from '@/components/ui/identidade'
 import { SeletorDeCorEmLinha } from '@/components/ui/seletor-de-cor'
 import type { LocalVisivel } from '@/modules/locais/types'
@@ -115,6 +115,7 @@ export function FormularioDeEvento({
 
   const [rascunho, setRascunho] = useState<Rascunho>(() => rascunhoInicial())
   const [erros, setErros] = useState<Record<string, string[]>>({})
+  const [cadastrandoLocal, setCadastrandoLocal] = useState(false)
 
   // Só na duplicação: o servidor devolve os campos da origem e a data sugerida.
   const { data: doServidor } = useQuery({
@@ -257,6 +258,17 @@ export function FormularioDeEvento({
   const duracao = descreverDuracao(rascunho.dataInicioLocal, rascunho.dataFimLocal)
   const localEscolhido = locais.find((item) => item.id === rascunho.localId)
 
+  /** Escolhe um local e, se a capacidade do evento estiver vazia, sugere a dele. */
+  function escolherLocal(localId: string, escolhido: LocalVisivel | undefined) {
+    setRascunho((atual) => ({
+      ...atual,
+      localId,
+      ...(atual.capacidade === '' && escolhido?.capacidade
+        ? { capacidade: String(escolhido.capacidade) }
+        : {}),
+    }))
+  }
+
   return (
     <Modal
       aberto={aberto}
@@ -337,47 +349,48 @@ export function FormularioDeEvento({
           Local é cadastro. Escolher um com capacidade preenche a do evento
           quando ela está VAZIA — nunca sobrescreve: a lotação do evento pode
           ser menor que a da casa.
+
+          "Cadastrar local" abre o formulário de local POR CIMA deste, e o
+          local salvo já volta escolhido. Antes a ajuda mandava para Cadastros,
+          e quem criava a primeira festa de uma conta nova — sem casa nenhuma
+          cadastrada — saía do formulário e perdia o que tinha digitado.
         */}
-        <Campo
-          rotulo="Local"
-          ajuda={
-            <>
-              Faltou a casa? Cadastre em{' '}
-              <Link href="/cadastros/locais" className="font-semibold text-acento hover:underline">
-                Cadastros · Locais
-              </Link>
-              .
-            </>
-          }
-        >
+        <Campo rotulo="Local">
           {(props) => (
-            <span className="relative flex">
-              <IconeLocal className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-tinta3" />
-              <Selecao
-                {...props}
-                valor={rascunho.localId || 'sem-local'}
-                aoMudar={(valor) => {
-                  const localId = valor === 'sem-local' ? '' : valor
-                  const escolhido = locais.find((item) => item.id === localId)
-                  setRascunho((atual) => ({
-                    ...atual,
-                    localId,
-                    ...(atual.capacidade === '' && escolhido?.capacidade
-                      ? { capacidade: String(escolhido.capacidade) }
-                      : {}),
-                  }))
-                }}
-                opcoes={[
-                  { valor: 'sem-local', rotulo: 'Sem local definido' },
-                  ...locais.map((item) => ({
-                    valor: item.id,
-                    rotulo: item.capacidade
-                      ? `${item.nome} · ${item.capacidade.toLocaleString('pt-BR')} lugares`
-                      : item.nome,
-                  })),
-                ]}
-                className="pl-10"
-              />
+            <span className="flex gap-2">
+              <span className="relative flex min-w-0 flex-1">
+                <IconeLocal className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-tinta3" />
+                <Selecao
+                  {...props}
+                  valor={rascunho.localId || 'sem-local'}
+                  aoMudar={(valor) => {
+                    const localId = valor === 'sem-local' ? '' : valor
+                    escolherLocal(localId, locais.find((item) => item.id === localId))
+                  }}
+                  opcoes={[
+                    {
+                      valor: 'sem-local',
+                      rotulo: locais.length === 0 ? 'Nenhum local cadastrado ainda' : 'Sem local definido',
+                    },
+                    ...locais.map((item) => ({
+                      valor: item.id,
+                      rotulo: item.capacidade
+                        ? `${item.nome} · ${item.capacidade.toLocaleString('pt-BR')} lugares`
+                        : item.nome,
+                    })),
+                  ]}
+                  className="pl-10"
+                />
+              </span>
+              <Botao
+                variante="secundario"
+                className="!h-11.5 shrink-0"
+                onClick={() => setCadastrandoLocal(true)}
+              >
+                <IconeMais className="size-4" />
+                <span className="hidden sm:inline">Cadastrar local</span>
+                <span className="sm:hidden">Novo</span>
+              </Botao>
             </span>
           )}
         </Campo>
@@ -460,6 +473,23 @@ export function FormularioDeEvento({
         {/* Permite Enter salvar sem precisar de botão visível duplicado. */}
         <button type="submit" className="hidden" aria-hidden tabIndex={-1} />
       </form>
+
+      {cadastrandoLocal ? (
+        <FormularioDeLocal
+          local={null}
+          aoFechar={() => setCadastrandoLocal(false)}
+          aoSalvar={(salvo) => {
+            // Entra no cache já, para o seletor mostrar o nome sem esperar a
+            // nova busca que a invalidação dispara.
+            clienteDeQuery.setQueryData<LocalVisivel[]>(['locais'], (atuais) => [
+              ...(atuais ?? []).filter((item) => item.id !== salvo.id),
+              salvo,
+            ])
+            escolherLocal(salvo.id, salvo)
+            setCadastrandoLocal(false)
+          }}
+        />
+      ) : null}
     </Modal>
   )
 }
