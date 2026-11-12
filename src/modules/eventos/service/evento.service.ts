@@ -279,7 +279,7 @@ export async function atualizar(
     const alterou = await repositorio.atualizar(contexto.organizacaoId, tx, id, {
       ...(entrada.nome !== undefined && { nome: entrada.nome }),
       ...(entrada.cor !== undefined && { cor: entrada.cor ?? null }),
-      ...(entrada.localId !== undefined && { local: entrada.localId }),
+      ...(entrada.localId !== undefined && { localId: entrada.localId }),
       ...(entrada.dataInicioLocal !== undefined && { dataInicio: inicio }),
       ...(entrada.dataFimLocal !== undefined && { dataFim: fim }),
       ...(entrada.capacidade !== undefined && { capacidade: entrada.capacidade }),
@@ -313,7 +313,7 @@ export async function arquivar(id: string, arquivar = true): Promise<void> {
 export interface RascunhoDeDuplicacao {
   nome: string
   cor: string | null
-  local: string | null
+  localId: string | null
   dataInicioLocal: string
   dataFimLocal: string
   capacidade: number | null
@@ -337,7 +337,7 @@ export async function prepararDuplicacao(origemId: string): Promise<RascunhoDeDu
   return {
     nome: origem.nome,
     cor: origem.cor,
-    local: origem.localId,
+    localId: origem.localId,
     dataInicioLocal: sugestao.dataInicioLocal,
     dataFimLocal: sugestao.dataFimLocal,
     capacidade: origem.capacidade,
