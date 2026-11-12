@@ -57,12 +57,12 @@ export default function PaginaDeCriacaoDeOrganizacao() {
 
     router.refresh()
     /*
-     * Vai para as seis perguntas, nao para o Inicio. Esta tela continua com UM
-     * campo de proposito -- pedir seis respostas antes de a organizacao existir
-     * seria pedagio no primeiro minuto. As perguntas vem depois, com a casca a
-     * vista, e la "Deixar como esta" e um botao de verdade.
+     * Vai para o Inicio, e as seis perguntas aparecem por cima dele: a casca
+     * monta o modal enquanto a organizacao nao respondeu. Esta tela continua
+     * com UM campo de proposito -- pedir seis respostas antes de a organizacao
+     * existir seria pedagio no primeiro minuto.
      */
-    router.push('/comecar')
+    router.push('/dashboard')
   }
 
   return (

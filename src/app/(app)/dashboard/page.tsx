@@ -205,14 +205,6 @@ export default async function PaginaDeInicio() {
           quantidade: semApuracao.length,
           destino: semApuracao[0] ? `/eventos/${semApuracao[0].id}` : '/eventos',
         }}
-        /*
-         * So quem pode gerenciar cadastros ve o convite: os ajustes valem para
-         * a organizacao inteira, e /comecar manda membro convidado de volta
-         * para ca. Faixa que leva a um redirecionamento e faixa que mente.
-         */
-        perguntasPendentes={
-          contexto.onboardingEm === null && podeExecutar(contexto.papel, 'gerenciar_cadastros')
-        }
       />
 
       <Agenda eventos={agenda} timezone={contexto.timezone} hoje={hoje} podeEditar={podeEditar} />

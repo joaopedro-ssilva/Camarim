@@ -21,13 +21,22 @@ interface PropsModal {
   descricao?: string
   children: ReactNode
   rodape?: ReactNode
-  largura?: 'estreito' | 'medio' | 'largo'
+  largura?: 'estreito' | 'medio' | 'largo' | 'amplo'
+  /**
+   * Sem saída a não ser pelos botões do rodapé: sem o X, sem Esc e sem clique
+   * fora. Só para o que a pessoa PRECISA decidir antes de seguir — hoje, as
+   * perguntas do primeiro acesso, que oferecem "Deixar como está" como saída.
+   * O resto da aplicação fica inerte por baixo (o Radix tira o foco e o
+   * ponteiro de tudo fora do diálogo).
+   */
+  obrigatorio?: boolean
 }
 
 const LARGURAS = {
   estreito: 'sm:max-w-md',
   medio: 'sm:max-w-xl',
   largo: 'sm:max-w-3xl',
+  amplo: 'sm:max-w-5xl',
 } as const
 
 export function Modal({
@@ -38,12 +47,22 @@ export function Modal({
   children,
   rodape,
   largura = 'medio',
+  obrigatorio = false,
 }: PropsModal) {
+  const impedir = obrigatorio ? (evento: Event) => evento.preventDefault() : undefined
   return (
     <Dialog.Root open={aberto} onOpenChange={aoFechar}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-[rgba(7,6,11,0.6)] backdrop-blur-md" />
+        <Dialog.Overlay
+          className={cn(
+            'fixed inset-0 z-40 backdrop-blur-md',
+            obrigatorio ? 'bg-[rgba(7,6,11,0.82)]' : 'bg-[rgba(7,6,11,0.6)]',
+          )}
+        />
         <Dialog.Content
+          onEscapeKeyDown={impedir}
+          onPointerDownOutside={impedir}
+          onInteractOutside={impedir}
           className={cn(
             'fixed z-50 flex flex-col border border-[var(--vidro-borda)] bg-elevado',
             'inset-x-0 bottom-0 max-h-[92dvh] rounded-t-[var(--raio-grande)]',
@@ -64,17 +83,19 @@ export function Modal({
                 </Dialog.Description>
               ) : null}
             </div>
-            <Dialog.Close asChild>
-              <Botao variante="fantasma" tamanho="icone-sm" aria-label="Fechar" className="-mr-1.5">
-                <Fechar />
-              </Botao>
-            </Dialog.Close>
+            {obrigatorio ? null : (
+              <Dialog.Close asChild>
+                <Botao variante="fantasma" tamanho="icone-sm" aria-label="Fechar" className="-mr-1.5">
+                  <Fechar />
+                </Botao>
+              </Dialog.Close>
+            )}
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
 
           {rodape ? (
-            <div className="flex items-center justify-end gap-3 border-t border-linha px-6 py-4">
+            <div className="flex flex-wrap items-center justify-end gap-3 border-t border-linha px-6 py-4">
               {rodape}
             </div>
           ) : null}

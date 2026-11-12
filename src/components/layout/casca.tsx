@@ -25,7 +25,8 @@ import {
 } from '@/components/ui/icones'
 import { useTema } from '@/components/providers/tema'
 import { authClient, signOut } from '@/lib/auth-client'
-import { ROTULO_PAPEL } from '@/lib/papeis'
+import { PrimeirasPerguntas } from '@/components/organizacao/primeiras-perguntas'
+import { podeExecutar, ROTULO_PAPEL } from '@/lib/papeis'
 import type { ContextoOrg } from '@/lib/tenant'
 import type { AjustesDeTela, NomeDeAjuste } from '@/lib/ajustes'
 import { cn, iniciais } from '@/lib/ui'
@@ -167,6 +168,15 @@ export function Casca({ contexto, children }: { contexto: ContextoOrg; children:
 
   const nomeDaConta = contexto.nomeFantasia ?? contexto.nomeOrganizacao
 
+  /*
+   * As seis perguntas do primeiro acesso, por cima de QUALQUER tela, enquanto a
+   * organização não respondeu nem pulou. Moram aqui, e não numa rota, para que
+   * não haja por onde sair delas: o link da barra lateral leva a outra tela, e
+   * a outra tela também monta a casca. Só para quem decide pela organização.
+   */
+  const deveResponder =
+    contexto.onboardingEm === null && podeExecutar(contexto.papel, 'gerenciar_cadastros')
+
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
       {/*
@@ -214,6 +224,8 @@ export function Casca({ contexto, children }: { contexto: ContextoOrg; children:
       <main id="conteudo" tabIndex={-1} className="palco min-w-0 flex-1 pb-20 md:pb-0">
         {children}
       </main>
+
+      {deveResponder ? <PrimeirasPerguntas /> : null}
 
       {/* Barra inferior no celular: onde o polegar alcança. */}
       <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-linha bg-afundado/95 backdrop-blur-lg md:hidden">

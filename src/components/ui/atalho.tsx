@@ -81,8 +81,22 @@ export function useAtalhosRegistrados(): AtalhoRegistrado[] {
   return useContext(ContextoDaLista)
 }
 
-/** Campos onde a tecla pertence a quem está digitando, não à aplicação. */
+/**
+ * Campos onde a tecla pertence a quem está digitando, não à aplicação — e
+ * qualquer coisa dentro de um diálogo aberto. Atalho é da TELA: com um modal na
+ * frente, o "E" num botão do formulário levaria a tela de trás para Eventos, e
+ * com as perguntas iniciais (que não se fecham) a pessoa sairia por baixo delas.
+ */
 function estaDigitando(alvo: EventTarget | null): boolean {
+  /*
+   * Pelo DOCUMENTO, e não pelo alvo: clicar no fundo escurecido tira o foco do
+   * diálogo e o leva ao <body>, e aí o alvo da tecla já não está dentro dele.
+   * Medido assim nas perguntas iniciais: Esc, clique fora, "E" — e a tela de
+   * trás ia para Eventos.
+   */
+  if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) {
+    return true
+  }
   if (!(alvo instanceof HTMLElement)) return false
   if (alvo.isContentEditable) return true
   const marca = alvo.tagName
