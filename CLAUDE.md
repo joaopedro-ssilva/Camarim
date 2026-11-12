@@ -10,9 +10,10 @@ Leia `docs/DESAFIOS.md` antes de mexer em banco, autenticação, dinheiro ou fus
 o código ou este arquivo citam "DESAFIOS.md 1.42", é a seção 1.42 dele.
 
 Onde fica cada coisa fora do código: `docs/` guarda a especificação, os desafios, a auditoria de
-produto (`AUDITORIA-DE-PRODUTO.md`), o registro do plano que a executou (`PLANO.md`) e a fonte do
-favicon (`docs/marca/`). `faculdade/` e `migracao/` existem só na máquina e estão no
-`.gitignore`: a primeira é material de apresentação, a segunda é dado real de cliente.
+produto (`AUDITORIA-DE-PRODUTO.md`), o registro do plano que a executou (`PLANO.md`), o que foi
+decidido e ainda não começou (`ROADMAP.md`) e a fonte do favicon (`docs/marca/`). `faculdade/` e
+`migracao/` existem só na máquina e estão no `.gitignore`: a primeira é material de
+apresentação, a segunda é dado real de cliente.
 
 ---
 
@@ -140,7 +141,7 @@ src/
 ```
 Route Handler / Server Component
   → service            começa por getContextoOrg() ou contextoComPermissao(acao)
-    → comOrg(orgId)    abre transação e seta app.organizacao_id (RLS)
+    → comOrg(contexto) abre transação e seta app.organizacao_id (RLS) e app.usuario_id (autor)
       → repository     recebe (organizacaoId, executor, ...), filtra por organizacao_id
 ```
 
@@ -599,6 +600,9 @@ sozinha não vai encontrá-los:
 | **Sem imposto em lugar nenhum** (2026-11-12) | `relatorios/domain/calculos.ts`, ver abaixo |
 | **Cadastro rápido sem sair da tela**: local no formulário do evento, categoria no "Adicionar" das grades, pessoa na célula | `cadastros/formulario-de-{local,categoria,pessoa}.tsx`, `grades/adicionar-por-categoria.tsx` |
 | **Perguntas do primeiro acesso em modal obrigatório** | `organizacao/primeiras-perguntas.tsx`, montado por `layout/casca.tsx` |
+| **Trocar a própria senha** em Configurações | `organizacao/alterar-senha.tsx` |
+| **Modal "Em breve"** nas funções que dependem de e-mail, enquanto não há Resend | `lib/email-disponivel.ts`, `ui/modal-em-breve.tsx` |
+| **Registro de atividade** (só o dono vê), escrito por gatilho do banco | `modules/auditoria`, `db/sql/auditoria.sql`, migration 0012, DESAFIOS.md 1.44 |
 
 **Não há imposto no sistema**, por decisão do dono do produto (2026-11-12): um percentual sobre a
 receita bruta inteira errava mais do que acertava — ingresso de plataforma já chega líquido, e o
@@ -653,6 +657,7 @@ filtráveis no topo, que responde "quanto devo para Atração?" sem reordenar na
 ### Módulos, e o que cada um resolve
 `categorias`, `canais`, `pessoas`, `locais` (cadastros globais) · `eventos` · `custos` · `receitas` ·
 `recorrentes` (custo fixo mensal, fase 8) · `cronograma` (campanha e posts, fase 9) ·
+`auditoria` (registro de atividade; só lê — quem escreve é o gatilho do banco) ·
 `relatorios` (cálculos puros + exportação CSV; **não tem repository**, lê pelos services dos
 outros) · `organizacao` (perfil e equipe).
 
