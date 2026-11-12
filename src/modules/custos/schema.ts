@@ -106,7 +106,10 @@ export const marcarPagamento = z.object({
  */
 export const registrarPagamento = z.object({
   valorCentavos: centavos.refine((valor) => valor > 0, 'o valor pago precisa ser maior que zero'),
-  dataPagamento: z.string().regex(/^d{4}-d{2}-d{2}$/, 'data inválida'),
+  // Sem `\d` esta regex aceitava só a letra "d" e recusava toda data real — o
+  // painel "Registrar pagamento" ficou quebrado de 5ad3398 até aqui. O teste em
+  // schema.test.ts trava isso.
+  dataPagamento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'data inválida'),
   formaPagamento: formaPagamento.nullish().transform((valor) => valor ?? null),
   comprovanteNome: z
     .string()

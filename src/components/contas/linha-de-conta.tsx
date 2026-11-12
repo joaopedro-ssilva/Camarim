@@ -178,13 +178,21 @@ function RegistrarPagamento({
   aoCancelar: () => void
   aoConfirmar: (pagamento: Pagamento) => void
 }) {
-  const [valor, setValor] = useState(textoDeCentavos(devido))
+  /*
+   * Sem valor conhecido o campo começa VAZIO, e não com "0,00". É o caso do
+   * custo percentual na fila da organização: o valor dele depende da receita da
+   * festa, que aquela tela não tem à mão. Pré-preencher zero era oferecer um
+   * valor que este mesmo painel recusa — o "Confirmar" já vinha com a resposta
+   * de que não ia funcionar.
+   */
+  const valorConhecido = devido > 0
+  const [valor, setValor] = useState(valorConhecido ? textoDeCentavos(devido) : '')
   const [data, setData] = useState(hoje)
   const [forma, setForma] = useState<FormaPagamento>(formaAnterior ?? 'pix')
   const [erro, setErro] = useState<string | undefined>()
 
   const centavos = centavosDeTexto(valor)
-  const parcial = centavos !== null && centavos > 0 && centavos < devido
+  const parcial = valorConhecido && centavos !== null && centavos > 0 && centavos < devido
 
   function confirmar() {
     if (centavos === null || centavos <= 0) {
@@ -254,7 +262,9 @@ function RegistrarPagamento({
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-md text-xs leading-relaxed text-tinta3">
-          {parcial ? (
+          {!valorConhecido ? (
+            'Este valor depende da receita da festa. Digite quanto foi pago.'
+          ) : parcial ? (
             <span className="text-atencao">
               Pagamento parcial: {formatarBRL(devido - (centavos ?? 0))} seguem em aberto nesta
               mesma conta.
