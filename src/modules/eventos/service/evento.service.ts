@@ -8,7 +8,7 @@ import {
   type DataISO,
 } from '@/lib/dates'
 import { naoEncontrado, regraDeNegocio } from '@/lib/erros'
-import { bpsDePercentual, percentualDeBps, somarLista } from '@/lib/money'
+import { bpsDePercentual, somarLista } from '@/lib/money'
 import { contextoComPermissao, getContextoOrg, type ContextoOrg } from '@/lib/tenant'
 import {
   calcularCenario,
@@ -95,8 +95,8 @@ function montarEvento(
 
   return {
     ...base,
-    orcado: calcularCenario(custos, receitas, base.percentualImpostoBps, 'orcado'),
-    realizado: calcularCenario(custos, receitas, base.percentualImpostoBps, 'realizado'),
+    orcado: calcularCenario(custos, receitas, 'orcado'),
+    realizado: calcularCenario(custos, receitas, 'realizado'),
     ticketMedioCentavos: ticketMedio(bilheteriaRealizada, base.publicoPagante),
     receitaBilheteriaRealizadaCentavos: bilheteriaRealizada,
     publicoTotal: (base.publicoPagante ?? 0) + (base.publicoCortesia ?? 0),
@@ -244,7 +244,6 @@ export async function criar(entradaBruta: EntradaCriarEvento): Promise<EventoDet
       dataInicio: localParaUtc(entrada.dataInicioLocal, contexto.timezone),
       dataFim: localParaUtc(entrada.dataFimLocal, contexto.timezone),
       capacidade: entrada.capacidade,
-      percentualImposto: percentualDeBps(bpsDePercentual(entrada.percentualImposto)),
       observacoes: entrada.observacoes,
       criadoPor: contexto.usuarioId,
     }),
@@ -283,9 +282,6 @@ export async function atualizar(
       ...(entrada.dataInicioLocal !== undefined && { dataInicio: inicio }),
       ...(entrada.dataFimLocal !== undefined && { dataFim: fim }),
       ...(entrada.capacidade !== undefined && { capacidade: entrada.capacidade }),
-      ...(entrada.percentualImposto !== undefined && {
-        percentualImposto: percentualDeBps(bpsDePercentual(entrada.percentualImposto)),
-      }),
       ...(entrada.status !== undefined && { status: entrada.status }),
       ...(entrada.publicoPagante !== undefined && { publicoPagante: entrada.publicoPagante }),
       ...(entrada.publicoCortesia !== undefined && { publicoCortesia: entrada.publicoCortesia }),
@@ -317,7 +313,6 @@ export interface RascunhoDeDuplicacao {
   dataInicioLocal: string
   dataFimLocal: string
   capacidade: number | null
-  percentualImposto: string
   totalDeCustos: number
   totalDeReceitas: number
 }
@@ -341,7 +336,6 @@ export async function prepararDuplicacao(origemId: string): Promise<RascunhoDeDu
     dataInicioLocal: sugestao.dataInicioLocal,
     dataFimLocal: sugestao.dataFimLocal,
     capacidade: origem.capacidade,
-    percentualImposto: percentualDeBps(origem.percentualImpostoBps),
     totalDeCustos: origem.totalDeCustos,
     totalDeReceitas: origem.totalDeReceitas,
   }
@@ -380,7 +374,6 @@ export async function duplicar(entradaBruta: EntradaDuplicarEvento): Promise<{
       dataInicio: localParaUtc(entrada.dataInicioLocal, contexto.timezone),
       dataFim: localParaUtc(entrada.dataFimLocal, contexto.timezone),
       capacidade: entrada.capacidade,
-      percentualImposto: percentualDeBps(bpsDePercentual(entrada.percentualImposto)),
       // O novo evento nasce planejado, mesmo que a origem já tenha acontecido.
       status: 'planejado',
       observacoes: origem.observacoes,

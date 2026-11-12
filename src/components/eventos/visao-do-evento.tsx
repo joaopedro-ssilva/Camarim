@@ -19,7 +19,6 @@ import {
   IconeLapis,
   IconeLixeira,
   IconeLocal,
-  IconePercentual,
   IconePessoas,
 } from '@/components/ui/icones'
 import { IconeReticencias, Menu } from '@/components/ui/menu'
@@ -34,7 +33,7 @@ import { FormularioDeEvento } from './formulario-de-evento'
 import { atualizar, buscar, criar, mensagemDoErro } from '@/lib/http'
 import { chaves } from '@/lib/query'
 import { dataISODeInstante, diferencaEmDias, formatarDataCurta, formatarHora } from '@/lib/dates'
-import { formatarPercentual, somarLista } from '@/lib/money'
+import { somarLista } from '@/lib/money'
 import { cn, plural } from '@/lib/ui'
 import { TOM_STATUS } from '@/modules/eventos/domain/evento'
 import { ROTULO_STATUS } from '@/modules/eventos/schema'
@@ -123,16 +122,15 @@ export function VisaoDoEvento({
       valorPrevistoCentavos: receita.valorPrevistoCentavos,
       valorRealizadoCentavos: receita.valorRealizadoCentavos,
     }))
-    const impostoBps = evento.percentualImpostoBps
 
     return {
-      orcado: calcularCenario(linhasDeCusto, linhasDeReceita, impostoBps, 'orcado'),
-      realizado: calcularCenario(linhasDeCusto, linhasDeReceita, impostoBps, 'realizado'),
+      orcado: calcularCenario(linhasDeCusto, linhasDeReceita, 'orcado'),
+      realizado: calcularCenario(linhasDeCusto, linhasDeReceita, 'realizado'),
       temRealizado:
         receitas.some((receita) => receita.valorRealizadoCentavos !== null) ||
         custos.some((custo) => custo.tipoValor === 'fixo' && custo.valorRealizadoCentavos !== null),
     }
-  }, [custos, receitas, evento.percentualImpostoBps])
+  }, [custos, receitas])
 
   const pendentes = custos.filter((custo) => custo.statusPagamento === 'pendente').length
   const pago = somarLista(custos.map((custo) => custo.valorPagoCentavos ?? 0))
@@ -197,14 +195,6 @@ export function VisaoDoEvento({
                 <Separador />
                 <Meta icone={<IconePessoas />}>
                   capacidade {evento.capacidade.toLocaleString('pt-BR')}
-                </Meta>
-              </>
-            ) : null}
-            {evento.percentualImpostoBps > 0 ? (
-              <>
-                <Separador />
-                <Meta icone={<IconePercentual />}>
-                  imposto {formatarPercentual(evento.percentualImpostoBps, evento.percentualImpostoBps % 100 === 0 ? 0 : 1)}
                 </Meta>
               </>
             ) : null}
@@ -328,7 +318,6 @@ export function VisaoDoEvento({
 
       <ResumoDoEvento
         resultado={resultado}
-        impostoBps={evento.percentualImpostoBps}
         pagoCentavos={pago}
         pendentes={pendentes}
       />
@@ -380,7 +369,6 @@ export function VisaoDoEvento({
                 eventoId={evento.id}
                 inicial={receitasIniciais}
                 categorias={categoriasDeReceita}
-                impostoBps={evento.percentualImpostoBps}
                 podeEditar={podeEditar}
                 comVendasExternas={ajustes.mostrarVendasExternas}
                 aoIrParaVendas={
@@ -445,7 +433,6 @@ export function VisaoDoEvento({
               <PontoDeEquilibrio
                 custos={custos}
                 receitas={receitas}
-                impostoBps={evento.percentualImpostoBps}
                 capacidade={evento.capacidade}
                 referencia={referenciaDeTicket}
               />
@@ -510,14 +497,13 @@ function Separador() {
 
 /**
  * O resumo do evento em vidro: a conta inteira, da esquerda para a direita.
- * Receita prevista − custos previstos − imposto = resultado.
+ * Receita prevista − custos previstos = resultado.
  *
  * O resultado fica numa caixa própria, na cor da regra 2: violeta enquanto é
  * previsão ("previsto"), lima depois que alguém apura valores.
  */
 function ResumoDoEvento({
   resultado,
-  impostoBps,
   pagoCentavos,
   pendentes,
 }: {
@@ -526,7 +512,6 @@ function ResumoDoEvento({
     realizado: ReturnType<typeof calcularCenario>
     temRealizado: boolean
   }
-  impostoBps: number
   pagoCentavos: number
   pendentes: number
 }) {
@@ -537,7 +522,7 @@ function ResumoDoEvento({
   const vale = temRealizado ? realizado : orcado
 
   return (
-    <Vidro className="grid items-stretch gap-5 px-6.5 py-5 lg:grid-cols-[1fr_auto_1fr_auto_1fr_auto_minmax(15rem,1.15fr)] lg:gap-4">
+    <Vidro className="grid items-stretch gap-5 px-6.5 py-5 lg:grid-cols-[1fr_auto_1fr_auto_minmax(15rem,1.15fr)] lg:gap-4">
       <Parcela rotulo="Receita prevista" valor={orcado.receitaBruta}>
         <Barra fracao={fracaoRecebida} altura="sm" className="mb-2.5 mt-3" />
         <Valor centavos={recebido} className="text-tinta2" /> recebido ·{' '}
@@ -553,13 +538,6 @@ function ResumoDoEvento({
             <span className="font-medium text-atencao">{pendentes} em aberto</span>
           </>
         ) : null}
-      </Parcela>
-      <Operador>−</Operador>
-      <Parcela
-        rotulo={`Imposto · ${formatarPercentual(impostoBps, impostoBps % 100 === 0 ? 0 : 1)}`}
-        valor={vale.imposto}
-      >
-        <span className="mt-[1.4rem] block">sobre a receita bruta</span>
       </Parcela>
       <Operador>=</Operador>
 
@@ -585,7 +563,7 @@ function ResumoDoEvento({
         />
         <span className="text-xs text-tinta2">
           margem{' '}
-          {vale.receitaLiquida !== 0 ? <Percentual bps={vale.margemBps} /> : '—'}
+          {vale.receitaBruta !== 0 ? <Percentual bps={vale.margemBps} /> : '—'}
           {temRealizado ? (
             <>
               {' · previsto '}

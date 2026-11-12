@@ -97,9 +97,9 @@ function valorDaColuna(evento: EventoNaLista, coluna: Coluna): number | string {
     case 'resultado':
       return cenario.resultado
     case 'margem':
-      // Sem receita líquida não existe margem; mandar para o fim da ordenação
+      // Sem receita não existe margem; mandar para o fim da ordenação
       // decrescente evita que um "—" apareça no topo do ranking.
-      return cenario.receitaLiquida === 0 ? Number.NEGATIVE_INFINITY : cenario.margemBps
+      return cenario.receitaBruta === 0 ? Number.NEGATIVE_INFINITY : cenario.margemBps
     case 'pagantes':
       return evento.publicoPagante ?? 0
     case 'ticket':
@@ -187,7 +187,7 @@ export function ComparativoDeEventos({
   /**
    * Totais somados antes de dividir.
    *
-   * A margem do conjunto sai de `Σ resultado / Σ receita líquida`, e o ticket de
+   * A margem do conjunto sai de `Σ resultado / Σ receita`, e o ticket de
    * `Σ bilheteria / Σ pagantes` — nunca da média das margens nem da média dos
    * tickets. Média de razão não é a razão das somas, e o rodapé discordaria das
    * linhas logo acima dele. Mesmas funções puras que o servidor usa.
@@ -195,7 +195,6 @@ export function ComparativoDeEventos({
   const total = useMemo(() => {
     const cenarios = visiveis.map(valeAgora)
     const receita = somarLista(cenarios.map((cenario) => cenario.receitaBruta))
-    const liquida = somarLista(cenarios.map((cenario) => cenario.receitaLiquida))
     const custo = somarLista(cenarios.map((cenario) => cenario.custoTotal))
     const resultado = somarLista(cenarios.map((cenario) => cenario.resultado))
     const pagantes = visiveis.reduce((soma, evento) => soma + (evento.publicoPagante ?? 0), 0)
@@ -204,11 +203,10 @@ export function ComparativoDeEventos({
     )
     return {
       receita,
-      liquida,
       custo,
       resultado,
       pagantes,
-      margemBps: margem(resultado, liquida),
+      margemBps: margem(resultado, receita),
       ticketCentavos: ticketMedio(bilheteria, pagantes),
     }
   }, [visiveis])
@@ -452,7 +450,7 @@ export function ComparativoDeEventos({
                         />
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-right text-sm font-medium">
-                        {total.liquida === 0 ? '—' : <Percentual bps={total.margemBps} lucro />}
+                        {total.receita === 0 ? '—' : <Percentual bps={total.margemBps} lucro />}
                       </td>
                       <td className="num whitespace-nowrap px-4 py-3.5 text-right text-sm font-medium">
                         {total.pagantes > 0 ? total.pagantes.toLocaleString('pt-BR') : '—'}
@@ -615,7 +613,7 @@ function LinhaComparada({ evento, timezone }: { evento: EventoNaLista; timezone:
         {!apurado ? <span className="block text-2xs text-tinta3">previsto</span> : null}
       </td>
       <td className="whitespace-nowrap text-right text-sm font-semibold">
-        {cenario.receitaLiquida === 0 ? (
+        {cenario.receitaBruta === 0 ? (
           <span className="text-tinta3">—</span>
         ) : (
           <Percentual bps={cenario.margemBps} lucro={apurado} previsto={!apurado} />
@@ -665,7 +663,7 @@ function CartaoComparado({ evento, timezone }: { evento: EventoNaLista; timezone
 
         <dl className="mt-2 grid grid-cols-3 gap-2 text-2xs">
           <Medida rotulo="Margem">
-            {cenario.receitaLiquida === 0 ? <span className="text-tinta3">—</span> : <Percentual bps={cenario.margemBps} lucro={evento.temRealizado} previsto={!evento.temRealizado} />}
+            {cenario.receitaBruta === 0 ? <span className="text-tinta3">—</span> : <Percentual bps={cenario.margemBps} lucro={evento.temRealizado} previsto={!evento.temRealizado} />}
           </Medida>
           <Medida rotulo="Pagantes">
             <span className="num text-tinta2">

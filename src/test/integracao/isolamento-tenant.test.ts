@@ -142,7 +142,6 @@ async function montarCenario(rotulo: string): Promise<Cenario> {
       dataInicio: new Date('2026-09-11T22:00:00Z'),
       dataFim: new Date('2026-09-12T05:00:00Z'),
       capacidade: 300,
-      percentualImposto: '6.00',
       criadoPor: usuarioId,
     })
     const custoId = await repoCustos.inserir(organizacaoId, tx, {

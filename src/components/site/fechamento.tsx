@@ -20,7 +20,7 @@ import { SECOES_DO_SITE } from './heroi'
 const PERGUNTAS: Array<{ pergunta: string; resposta: string | null }> = [
   {
     pergunta: 'Preciso entender de finanças?',
-    resposta: `Não. Se você sabe quanto custou o DJ e quanto entrou na porta, já sabe usar. O ${NOME_DO_PRODUTO} faz as contas — imposto, margem, ponto de equilíbrio — e mostra de onde cada número veio.`,
+    resposta: `Não. Se você sabe quanto custou o DJ e quanto entrou na porta, já sabe usar. O ${NOME_DO_PRODUTO} faz as contas — resultado, margem, ponto de equilíbrio — e mostra de onde cada número veio.`,
   },
   {
     pergunta: 'Preciso instalar alguma coisa?',

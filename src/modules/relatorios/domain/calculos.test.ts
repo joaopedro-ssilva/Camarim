@@ -84,43 +84,41 @@ describe('custos', () => {
 
 describe('cenário completo', () => {
   it('fecha a conta do começo ao fim', () => {
-    // Receita 10.000, imposto 5%, custo fixo 4.000, custo percentual 10%.
-    const custos = [fixo(400_000), percentual(1000)]
+    // Receita 10.000, custo fixo 3.500, custo percentual 10%.
+    const custos = [fixo(350_000), percentual(1000)]
     const receitas = [receita(1_000_000, null, true)]
-    const cenario = calcularCenario(custos, receitas, 500, 'orcado')
+    const cenario = calcularCenario(custos, receitas, 'orcado')
 
     expect(cenario.receitaBruta).toBe(1_000_000)
-    expect(cenario.imposto).toBe(50_000)
-    expect(cenario.receitaLiquida).toBe(950_000)
-    expect(cenario.custoFixo).toBe(400_000)
+    expect(cenario.custoFixo).toBe(350_000)
     expect(cenario.custoPercentual).toBe(100_000)
-    expect(cenario.custoTotal).toBe(500_000)
-    expect(cenario.resultado).toBe(450_000)
-    // 450.000 / 950.000 = 47,37%
-    expect(cenario.margemBps).toBe(4737)
+    expect(cenario.custoTotal).toBe(450_000)
+    expect(cenario.resultado).toBe(550_000)
+    // 5.500 / 10.000 = 55%
+    expect(cenario.margemBps).toBe(5500)
   })
 
   it('mostra resultado negativo quando o custo estoura a receita', () => {
-    const cenario = calcularCenario([fixo(200_000)], [receita(100_000)], 0, 'orcado')
+    const cenario = calcularCenario([fixo(200_000)], [receita(100_000)], 'orcado')
     expect(cenario.resultado).toBe(-100_000)
     expect(cenario.margemBps).toBe(-10_000) // -100%
   })
 
   it('não divide por zero quando não há receita', () => {
-    const cenario = calcularCenario([fixo(50_000)], [], 1000, 'orcado')
-    expect(cenario.receitaLiquida).toBe(0)
+    const cenario = calcularCenario([fixo(50_000)], [], 'orcado')
+    expect(cenario.receitaBruta).toBe(0)
     expect(cenario.resultado).toBe(-50_000)
     expect(cenario.margemBps).toBe(0)
   })
 
-  it('imposto zerado não muda a receita líquida', () => {
-    const cenario = calcularCenario([], [receita(123_457)], 0, 'orcado')
-    expect(cenario.receitaLiquida).toBe(123_457)
+  it('o resultado é a receita inteira menos os custos, sem desconto nenhum', () => {
+    const cenario = calcularCenario([fixo(23_457)], [receita(123_457)], 'orcado')
+    expect(cenario.resultado).toBe(100_000)
   })
 })
 
 describe('margem, ticket médio e público', () => {
-  it('calcula margem sobre a receita líquida', () => {
+  it('calcula margem sobre a receita', () => {
     expect(margem(25_000, 100_000)).toBe(2500)
     expect(margem(1, 0)).toBe(0)
   })
@@ -141,7 +139,6 @@ describe('margem, ticket médio e público', () => {
     const resultado = calcularResultadoDoEvento({
       custos: [],
       receitas: [],
-      impostoBps: 0,
       publicoPagante: 320,
       publicoCortesia: 45,
     })
@@ -154,7 +151,6 @@ describe('distinção entre não preenchido e zero', () => {
     const resultado = calcularResultadoDoEvento({
       custos: [fixo(100_000)],
       receitas: [receita(200_000)],
-      impostoBps: 0,
       publicoPagante: null,
       publicoCortesia: null,
     })
@@ -167,7 +163,6 @@ describe('distinção entre não preenchido e zero', () => {
     const resultado = calcularResultadoDoEvento({
       custos: [fixo(100_000, 0)],
       receitas: [receita(200_000)],
-      impostoBps: 0,
       publicoPagante: null,
       publicoCortesia: null,
     })
@@ -178,7 +173,6 @@ describe('distinção entre não preenchido e zero', () => {
     const resultado = calcularResultadoDoEvento({
       custos: [percentual(1000)],
       receitas: [receita(200_000)],
-      impostoBps: 0,
       publicoPagante: null,
       publicoCortesia: null,
     })
@@ -191,7 +185,6 @@ describe('ponto de equilíbrio', () => {
     ticketMedioCentavos: 5000, // R$ 50
     outrasReceitasCentavos: 0,
     custoFixoCentavos: 1_000_000, // R$ 10.000
-    impostoBps: 0,
     percentuaisVariaveisBps: 0,
   }
 
@@ -203,13 +196,9 @@ describe('ponto de equilíbrio', () => {
     expect(ponto.pagantesNecessarios).toBe(200)
   })
 
-  it('desconta imposto e custo percentual da contribuição', () => {
-    // 50 x (1 - 0,10 - 0,20) = 35
-    const ponto = calcularPontoDeEquilibrio({
-      ...base,
-      impostoBps: 1000,
-      percentuaisVariaveisBps: 2000,
-    })
+  it('desconta o custo percentual da contribuição', () => {
+    // 50 x (1 - 0,30) = 35
+    const ponto = calcularPontoDeEquilibrio({ ...base, percentuaisVariaveisBps: 3000 })
     expect(ponto.viavel).toBe(true)
     if (!ponto.viavel) return
     expect(ponto.contribuicaoPorPaganteCentavos).toBe(3500)
@@ -239,12 +228,8 @@ describe('ponto de equilíbrio', () => {
     expect(ponto.pagantesNecessarios).toBe(0)
   })
 
-  it('declara inviável quando imposto e percentuais somam 100%', () => {
-    const ponto = calcularPontoDeEquilibrio({
-      ...base,
-      impostoBps: 2000,
-      percentuaisVariaveisBps: 8000,
-    })
+  it('declara inviável quando os percentuais somam 100%', () => {
+    const ponto = calcularPontoDeEquilibrio({ ...base, percentuaisVariaveisBps: 10_000 })
     expect(ponto.viavel).toBe(false)
     if (ponto.viavel) return
     expect(ponto.motivo).toMatch(/nenhum volume de público/)

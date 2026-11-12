@@ -17,7 +17,6 @@ import {
   postPlanejado,
   receitaEvento,
 } from '@/db/schema'
-import { bpsDePercentual } from '@/lib/money'
 import type { StatusEvento } from '../schema'
 import type { EventoBase } from '../types'
 
@@ -40,7 +39,6 @@ const colunasEvento = {
   dataFim: evento.dataFim,
   capacidade: evento.capacidade,
   status: evento.status,
-  percentualImposto: evento.percentualImposto,
   publicoPagante: evento.publicoPagante,
   publicoCortesia: evento.publicoCortesia,
   observacoes: evento.observacoes,
@@ -58,7 +56,6 @@ type LinhaEvento = {
   dataFim: Date
   capacidade: number | null
   status: StatusEvento
-  percentualImposto: string
   publicoPagante: number | null
   publicoCortesia: number | null
   observacoes: string | null
@@ -77,7 +74,6 @@ function paraEventoBase(linha: LinhaEvento): EventoBase {
     dataFim: linha.dataFim,
     capacidade: linha.capacidade,
     status: linha.status,
-    percentualImpostoBps: bpsDePercentual(linha.percentualImposto),
     publicoPagante: linha.publicoPagante,
     publicoCortesia: linha.publicoCortesia,
     observacoes: linha.observacoes,
@@ -250,7 +246,6 @@ export interface DadosEvento {
   dataInicio: Date
   dataFim: Date
   capacidade: number | null
-  percentualImposto: string
   status?: StatusEvento
   publicoPagante?: number | null
   publicoCortesia?: number | null
@@ -272,7 +267,6 @@ export async function inserir(
       dataInicio: dados.dataInicio,
       dataFim: dados.dataFim,
       capacidade: dados.capacidade,
-      percentualImposto: dados.percentualImposto,
       ...(dados.status && { status: dados.status }),
       observacoes: dados.observacoes ?? null,
       criadoPor: dados.criadoPor,

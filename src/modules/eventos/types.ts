@@ -14,8 +14,6 @@ export interface EventoBase {
   dataFim: Date
   capacidade: number | null
   status: StatusEvento
-  /** Percentual em pontos-base: 10% = 1000. Ver lib/money. */
-  percentualImpostoBps: number
   publicoPagante: number | null
   publicoCortesia: number | null
   observacoes: string | null

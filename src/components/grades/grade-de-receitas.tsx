@@ -6,7 +6,7 @@ import { Barra, Contador, Etiqueta, Valor, Vazio } from '@/components/ui/basicos
 import { Botao } from '@/components/ui/botao'
 import { useAvisos } from '@/components/ui/avisos'
 import { atualizar, buscar, criar, mensagemDoErro, remover, substituir } from '@/lib/http'
-import { aplicarBps, formatarPercentual, somarLista } from '@/lib/money'
+import { formatarPercentual, somarLista } from '@/lib/money'
 import { chaves } from '@/lib/query'
 import { cn, plural } from '@/lib/ui'
 import { ROTULO_CENARIO_RECEITA, type EntradaAtualizarReceita } from '@/modules/receitas/schema'
@@ -19,7 +19,6 @@ import { useGrupos, useRecolhidas } from './agrupar'
 import {
   IconeChevron,
   IconeConfere,
-  IconeInfo,
   IconeIngresso,
   IconeLixeira,
   IconeMais,
@@ -46,7 +45,6 @@ export function GradeDeReceitas({
   eventoId,
   inicial,
   categorias,
-  impostoBps = 0,
   podeEditar,
   aoIrParaVendas,
   comVendasExternas,
@@ -54,8 +52,6 @@ export function GradeDeReceitas({
   eventoId: string
   inicial: ReceitaVisivel[]
   categorias: CategoriaVisivel[]
-  /** Para a nota do imposto no rodapé. */
-  impostoBps?: number
   podeEditar: boolean
   /** Leva à aba de vendas externas, pela linha fixa de vendas. */
   aoIrParaVendas?: () => void
@@ -696,17 +692,6 @@ export function GradeDeReceitas({
         </div>
       )}
 
-      {impostoBps > 0 ? (
-        <p className="flex items-center gap-2 border-t border-linha-sutil px-5 py-4 text-xs text-tinta3">
-          <IconeInfo className="size-4 shrink-0" />
-          <span>
-            O imposto de {formatarPercentual(impostoBps, impostoBps % 100 === 0 ? 0 : 1)} é calculado
-            sobre o total previsto:{' '}
-            <Valor centavos={aplicarBps(totais.previsto, impostoBps)} className="font-semibold text-tinta" />
-            . Ele já está descontado do resultado previsto lá em cima.
-          </span>
-        </p>
-      ) : null}
     </section>
   )
 }

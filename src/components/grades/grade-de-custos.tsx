@@ -664,8 +664,7 @@ export function GradeDeCustos({
         A ÚNICA explicação dos três dinheiros que existe na aplicação.
         Antes ela morava em comentário de código, o que serve ao programador e a
         ninguém mais: a tela mostrava três números parecidos e nenhuma frase
-        dizendo qual é qual. Mesmo lugar e mesmo formato da nota do imposto na
-        grade de receitas — pé da tabela, uma linha, sem competir com o número.
+        dizendo qual é qual. Pé da tabela, uma linha, sem competir com o número.
       */}
       {custos.length > 0 ? (
         <p className="flex items-start gap-2 border-t border-linha-sutil px-5 py-4 text-xs leading-relaxed text-tinta3">

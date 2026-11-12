@@ -130,7 +130,6 @@ export default async function PaginaDeInicio() {
           ticketMedioCentavos: referenciaDeTicket.centavos,
           outrasReceitasCentavos: proximo.receitaNaoBilheteriaPrevistaCentavos,
           custoFixoCentavos: proximo.orcado.custoFixo,
-          impostoBps: proximo.percentualImpostoBps,
           percentuaisVariaveisBps: proximo.somaPercentuaisBps,
         })
       : null

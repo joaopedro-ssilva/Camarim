@@ -56,7 +56,6 @@ export default async function PaginaDeResumoDoEvento({
     const resultado = calcularResultadoDoEvento({
       custos: linhasDeCusto,
       receitas: linhasDeReceita,
-      impostoBps: evento.percentualImpostoBps,
       publicoPagante: evento.publicoPagante,
       publicoCortesia: evento.publicoCortesia,
     })

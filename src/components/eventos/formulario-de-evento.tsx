@@ -19,7 +19,6 @@ import { Selecao } from '@/components/ui/selecao'
 import { ROTULO_STATUS, type StatusEvento } from '@/modules/eventos/schema'
 import { ehCorDeIdentidade, type CorDeIdentidade } from '@/lib/cores'
 import { TIMEZONE_PADRAO, utcParaInputLocal } from '@/lib/dates'
-import { percentualDeBps } from '@/lib/money'
 import { DESCRICAO_STATUS, deslocarDataHoraLocal } from '@/modules/eventos/domain/evento'
 import type { EventoNaLista } from '@/modules/eventos/types'
 import {
@@ -43,7 +42,6 @@ interface Rascunho {
   dataInicioLocal: string
   dataFimLocal: string
   capacidade: string
-  percentualImposto: string
 }
 
 interface RascunhoDoServidor {
@@ -53,7 +51,6 @@ interface RascunhoDoServidor {
   dataInicioLocal: string
   dataFimLocal: string
   capacidade: number | null
-  percentualImposto: string
   totalDeCustos: number
   totalDeReceitas: number
 }
@@ -148,7 +145,6 @@ export function FormularioDeEvento({
       dataInicioLocal: utcParaInputLocal(origem.dataInicio, timezone),
       dataFimLocal: utcParaInputLocal(origem.dataFim, timezone),
       capacidade: origem.capacidade === null ? '' : String(origem.capacidade),
-      percentualImposto: percentualNoCampo(percentualDeBps(origem.percentualImpostoBps)),
     })
     setErros({})
   }, [editando, origem, aberto, timezone])
@@ -167,7 +163,6 @@ export function FormularioDeEvento({
       dataInicioLocal: doServidor.dataInicioLocal,
       dataFimLocal: doServidor.dataFimLocal,
       capacidade: doServidor.capacidade === null ? '' : String(doServidor.capacidade),
-      percentualImposto: percentualNoCampo(doServidor.percentualImposto),
     })
   }, [doServidor])
 
@@ -184,7 +179,6 @@ export function FormularioDeEvento({
         dataInicioLocal: rascunho.dataInicioLocal,
         dataFimLocal: rascunho.dataFimLocal,
         capacidade: rascunho.capacidade === '' ? null : Number(rascunho.capacidade),
-        percentualImposto: rascunho.percentualImposto || '0',
       }
 
       if (editando && origem) {
@@ -460,9 +454,7 @@ export function FormularioDeEvento({
               />
             )}
           </Campo>
-          <Campo rotulo="Imposto" ajuda="Sobre a receita bruta." erro={erro('percentualImposto')}>
-            {(props) => <EntradaValor {...props} sufixo="%" {...campo('percentualImposto')} />}
-          </Campo>
+          <span aria-hidden />
         </LinhaDeCampos>
 
         {/* Permite Enter salvar sem precisar de botão visível duplicado. */}
@@ -560,14 +552,5 @@ function rascunhoInicial(): Rascunho {
     dataInicioLocal: `${dia}T22:00`,
     dataFimLocal: deslocarDataHoraLocal(`${dia}T04:00`, 1),
     capacidade: '',
-    percentualImposto: '0',
   }
-}
-
-/**
- * "8.00" (formato do banco) vira "8", e "8.50" vira "8,5": o campo mostra o
- * número como a pessoa escreveria. O contrato aceita vírgula e ponto.
- */
-function percentualNoCampo(doBanco: string): string {
-  return doBanco.replace(/\.?0+$/, '').replace('.', ',')
 }

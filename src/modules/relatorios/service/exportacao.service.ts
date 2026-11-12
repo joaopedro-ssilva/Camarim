@@ -45,7 +45,6 @@ export async function exportarEvento(eventoId: string): Promise<ArquivoExportado
   linhas.push(['Evento', evento.nome])
   linhas.push(['Data', dataParaCsv(dataISODeInstante(evento.dataInicio, contexto.timezone))])
   if (evento.localNome) linhas.push(['Local', evento.localNome])
-  linhas.push(['Imposto', formatarPercentual(evento.percentualImpostoBps)])
   linhas.push([])
 
   linhas.push(['RECEITAS'])
@@ -101,19 +100,9 @@ export async function exportarEvento(eventoId: string): Promise<ArquivoExportado
 
   linhas.push(['RESUMO', PREVISTO, APURADO])
   linhas.push([
-    'Receita bruta',
+    'Receita',
     valorParaCsv(evento.orcado.receitaBruta),
     evento.temRealizado ? valorParaCsv(evento.realizado.receitaBruta) : '',
-  ])
-  linhas.push([
-    'Imposto',
-    valorParaCsv(evento.orcado.imposto),
-    evento.temRealizado ? valorParaCsv(evento.realizado.imposto) : '',
-  ])
-  linhas.push([
-    'Receita líquida',
-    valorParaCsv(evento.orcado.receitaLiquida),
-    evento.temRealizado ? valorParaCsv(evento.realizado.receitaLiquida) : '',
   ])
   linhas.push([
     'Custo fixo',

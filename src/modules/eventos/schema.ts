@@ -32,12 +32,6 @@ const dataHoraLocal = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/, 'data e hora inválidas')
 
-const percentual = z
-  .union([z.string(), z.number()])
-  .transform((valor) => (typeof valor === 'number' ? valor.toFixed(2) : valor.trim()))
-  .refine((valor) => /^\d{1,3}([.,]\d{1,2})?$/.test(valor), 'percentual inválido')
-  .refine((valor) => Number(valor.replace(',', '.')) <= 100, 'percentual não pode passar de 100')
-
 const inteiroOpcional = (max: number) =>
   z
     .number()
@@ -71,7 +65,6 @@ export const criarEvento = z
     dataInicioLocal: dataHoraLocal,
     dataFimLocal: dataHoraLocal,
     capacidade: inteiroOpcional(1_000_000),
-    percentualImposto: percentual.default('0'),
     observacoes: textoOpcional(2000),
   })
   .refine((dados) => dados.dataFimLocal > dados.dataInicioLocal, {
@@ -92,7 +85,6 @@ export const atualizarEvento = z
     dataInicioLocal: dataHoraLocal.optional(),
     dataFimLocal: dataHoraLocal.optional(),
     capacidade: inteiroOpcional(1_000_000).optional(),
-    percentualImposto: percentual.optional(),
     status: statusEvento.optional(),
     publicoPagante: inteiroOpcional(1_000_000).optional(),
     publicoCortesia: inteiroOpcional(1_000_000).optional(),
@@ -119,7 +111,6 @@ export const duplicarEvento = z.object({
   dataInicioLocal: dataHoraLocal,
   dataFimLocal: dataHoraLocal,
   capacidade: inteiroOpcional(1_000_000),
-  percentualImposto: percentual,
   /** Levar junto a campanha e os posts planejados, deslocando as datas. */
   copiarCronograma: z.boolean().default(true),
 })

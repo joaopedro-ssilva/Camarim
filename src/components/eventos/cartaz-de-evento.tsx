@@ -76,7 +76,7 @@ export function CartazDeEvento({
     : formatarHora(evento.dataInicio, timezone)
 
   const margem =
-    cenario.receitaLiquida === 0 ? 'sem receita' : `margem ${formatarPercentual(cenario.margemBps, 1)}`
+    cenario.receitaBruta === 0 ? 'sem receita' : `margem ${formatarPercentual(cenario.margemBps, 1)}`
   const pagantes = evento.publicoPagante ?? 0
 
   return (

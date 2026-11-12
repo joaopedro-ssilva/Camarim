@@ -594,7 +594,7 @@ function LinhaDeEvento({
         {!evento.temRealizado ? <span className="block text-2xs text-tinta3">previsto</span> : null}
       </td>
       <td className="whitespace-nowrap text-right text-sm font-medium">
-        {cenario.receitaLiquida === 0 ? (
+        {cenario.receitaBruta === 0 ? (
           <span className="text-tinta3">—</span>
         ) : (
           <Percentual

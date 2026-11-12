@@ -293,7 +293,6 @@ interface EventoDeExemplo {
   /** Dias a partir de hoje. Negativo = passado. */
   dias: number
   horario: (typeof HORA)[keyof typeof HORA]
-  imposto: string
   pagantes?: number
   cortesias?: number
   custos: Custo[]
@@ -331,7 +330,6 @@ const EVENTOS: EventoDeExemplo[] = [
     status: 'realizado',
     dias: -34,
     horario: HORA.noturna,
-    imposto: '6.00',
     pagantes: 280,
     cortesias: 35,
     custos: [
@@ -357,7 +355,6 @@ const EVENTOS: EventoDeExemplo[] = [
     status: 'realizado',
     dias: -13,
     horario: HORA.noturna,
-    imposto: '6.00',
     pagantes: 360,
     cortesias: 40,
     custos: [
@@ -405,7 +402,6 @@ const EVENTOS: EventoDeExemplo[] = [
     status: 'realizado',
     dias: -4,
     horario: HORA.diurna,
-    imposto: '6.00',
     pagantes: 110,
     cortesias: 30,
     custos: [
@@ -428,7 +424,6 @@ const EVENTOS: EventoDeExemplo[] = [
     status: 'confirmado',
     dias: 8,
     horario: HORA.noturna,
-    imposto: '6.00',
     custos: [
       // Sinal de 40% adiantado; o resto vence no dia da festa.
       { categoria: 'Atração', pessoa: 'Bia Marques', descricao: 'cachê principal', orcado: 2500, parcial: 1000, vence: 0 },
@@ -468,7 +463,6 @@ const EVENTOS: EventoDeExemplo[] = [
     status: 'cancelado',
     dias: 24,
     horario: HORA.diurna,
-    imposto: '6.00',
     custos: [
       { categoria: 'Atração', pessoa: 'DJ Noronha', descricao: 'cachê residente', orcado: 1500 },
       { categoria: 'Locação', descricao: 'locação do clube', orcado: 2500 },
@@ -483,7 +477,6 @@ const EVENTOS: EventoDeExemplo[] = [
     status: 'planejado',
     dias: 37,
     horario: HORA.noturna,
-    imposto: '6.00',
     custos: [
       { categoria: 'Atração', descricao: 'atração nacional (a definir)', orcado: 12000 },
       { categoria: 'Atração', pessoa: 'Bia Marques', descricao: 'cachê abertura', orcado: 2500 },
@@ -507,7 +500,6 @@ const EVENTOS: EventoDeExemplo[] = [
     status: 'rascunho',
     dias: 73,
     horario: HORA.diurna,
-    imposto: '0.00',
     custos: [{ categoria: 'Locação', descricao: 'locação do clube', orcado: 2500 }],
     receitas: [],
   },
@@ -676,7 +668,6 @@ async function principal(): Promise<void> {
           dataFim: localParaUtc(`${diaDoFim}T${exemplo.horario.fim}`, TIMEZONE),
           capacidade: exemplo.capacidade,
           status: exemplo.status,
-          percentualImposto: exemplo.imposto,
           publicoPagante: exemplo.pagantes ?? null,
           publicoCortesia: exemplo.cortesias ?? null,
           criadoPor: usuarioId,

@@ -7,12 +7,10 @@ import { FaixaDeAviso } from '@/components/ui/faixa-de-aviso'
 import { IconeAlerta, IconeConfere } from '@/components/ui/icones'
 import { Interruptor } from '@/components/ui/interruptor'
 import {
-  aplicarBps,
   centavosDeTexto,
   formatarBRL,
   formatarPercentual,
   formatarValor,
-  subtrair,
   textoDeCentavos,
   type Centavos,
 } from '@/lib/money'
@@ -44,13 +42,11 @@ import {
 export function PontoDeEquilibrio({
   custos,
   receitas,
-  impostoBps,
   capacidade,
   referencia,
 }: {
   custos: CustoVisivel[]
   receitas: ReceitaVisivel[]
-  impostoBps: number
   capacidade: number | null
   /** Ticket médio real do último evento apurado. null na primeira simulação. */
   referencia: { centavos: number; eventoNome: string } | null
@@ -108,10 +104,9 @@ export function PontoDeEquilibrio({
         ticketMedioCentavos,
         outrasReceitasCentavos,
         custoFixoCentavos,
-        impostoBps,
         percentuaisVariaveisBps: percentuaisBps,
       }),
-    [ticketMedioCentavos, outrasReceitasCentavos, custoFixoCentavos, impostoBps, percentuaisBps],
+    [ticketMedioCentavos, outrasReceitasCentavos, custoFixoCentavos, percentuaisBps],
   )
 
   // Quantos pagantes a bilheteria ESPERADA do orçamento representa.
@@ -132,7 +127,6 @@ export function PontoDeEquilibrio({
   )
   const acimaDaCapacidade =
     resultado.viavel && capacidade !== null && resultado.pagantesNecessarios > capacidade
-  const outrasSemImposto = subtrair(outrasReceitasPrevistas, aplicarBps(outrasReceitasPrevistas, impostoBps))
 
   return (
     <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,25rem)_1fr]">
@@ -188,11 +182,6 @@ export function PontoDeEquilibrio({
         <dl className="border-t border-linha">
           <LinhaDeApoio rotulo="Custos previstos">
             <Valor centavos={custoFixoCentavos} className="font-semibold text-tinta-forte" />
-          </LinhaDeApoio>
-          <LinhaDeApoio rotulo="Imposto">
-            <span className="num font-semibold text-tinta-forte">
-              {formatarPercentual(impostoBps, impostoBps % 100 === 0 ? 0 : 1)}
-            </span>
           </LinhaDeApoio>
           <LinhaDeApoio rotulo="Custos percentuais" apoio="taxas de canal e comissões">
             <span className="num font-semibold text-tinta-forte">
@@ -250,7 +239,7 @@ export function PontoDeEquilibrio({
 
             {!contarOutras && outrasReceitasPrevistas > 0 ? (
               <OutrasReceitas
-                outrasSemImposto={outrasSemImposto}
+                outras={outrasReceitasPrevistas}
                 custoFixo={custoFixoCentavos}
               />
             ) : null}
@@ -278,7 +267,7 @@ export function PontoDeEquilibrio({
               <span className="rotulo">Como calculamos</span>
               <span>
                 {formatarValor(resultado.faltaCobrirCentavos)} ÷ ({formatarValor(ticketMedioCentavos)} ×
-                (1 − {formatarPercentual(impostoBps, 0)} − {formatarPercentual(percentuaisBps, 0)})) ={' '}
+                (1 − {formatarPercentual(percentuaisBps, 0)})) ={' '}
                 {resultado.contribuicaoPorPaganteCentavos > 0
                   ? (resultado.faltaCobrirCentavos / resultado.contribuicaoPorPaganteCentavos)
                       .toFixed(1)
@@ -297,9 +286,8 @@ export function PontoDeEquilibrio({
             <p className="max-w-lg text-sm leading-relaxed text-tinta2">{resultado.motivo}</p>
             {resultado.contribuicaoPorPaganteCentavos <= 0 && ticketMedioCentavos > 0 ? (
               <p className="text-xs text-tinta3">
-                Imposto ({formatarPercentual(impostoBps)}) mais custos percentuais (
-                {formatarPercentual(percentuaisBps)}) consomem{' '}
-                {formatarPercentual(impostoBps + percentuaisBps)} de cada ingresso.
+                Os custos percentuais consomem {formatarPercentual(percentuaisBps)} de cada
+                ingresso.
               </p>
             ) : null}
           </div>
@@ -374,22 +362,15 @@ function BarraDeEquilibrio({
   )
 }
 
-function OutrasReceitas({
-  outrasSemImposto,
-  custoFixo,
-}: {
-  outrasSemImposto: number
-  custoFixo: number
-}) {
-  const pagaSozinha = outrasSemImposto >= custoFixo
+function OutrasReceitas({ outras, custoFixo }: { outras: number; custoFixo: number }) {
+  const pagaSozinha = outras >= custoFixo
   return (
     <FaixaDeAviso tom="acento" icone={<IconeConfere />}>
       Contando as outras receitas (
-      <span className="font-semibold text-acento">{formatarBRL(outrasSemImposto)}</span> já sem
-      imposto),{' '}
+      <span className="font-semibold text-acento">{formatarBRL(outras)}</span>),{' '}
       {pagaSozinha
         ? 'a festa se paga antes do primeiro ingresso vendido.'
-        : `faltariam ${formatarBRL(custoFixo - outrasSemImposto)} para a bilheteria cobrir. Ligue o interruptor para ver quantos pagantes.`}
+        : `faltariam ${formatarBRL(custoFixo - outras)} para a bilheteria cobrir. Ligue o interruptor para ver quantos pagantes.`}
     </FaixaDeAviso>
   )
 }

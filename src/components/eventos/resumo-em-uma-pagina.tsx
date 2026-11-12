@@ -218,15 +218,9 @@ export function ResumoEmUmaPagina({
           ) : null}
         </div>
 
-        <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-3">
           <Conta rotulo="Receita" previsto={orcado.receitaBruta} final={realizado.receitaBruta} duasColunas={duasColunas} />
           <Conta rotulo="Custos" previsto={orcado.custoTotal} final={realizado.custoTotal} duasColunas={duasColunas} />
-          <Conta
-            rotulo={`Imposto · ${formatarPercentual(evento.percentualImpostoBps, evento.percentualImpostoBps % 100 === 0 ? 0 : 1)}`}
-            previsto={orcado.imposto}
-            final={realizado.imposto}
-            duasColunas={duasColunas}
-          />
           <div className="flex flex-col gap-1">
             <dt className="rotulo">Pago até agora</dt>
             <dd>

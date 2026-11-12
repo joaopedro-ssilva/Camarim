@@ -14,6 +14,13 @@
  *  - percentual em bps (1% = 100 bps)
  *  - `valor_realizado` nulo conta como zero no total, mas quem chama sabe
  *    distinguir "não preenchido" de "zero" pelo campo `temRealizado`
+ *
+ * SEM IMPOSTO, por decisão do dono do produto (2026-11-12). Um percentual
+ * sobre a receita bruta inteira estava errado mais vezes do que certo: o
+ * ingresso de plataforma já chega líquido, e o imposto costuma valer só para
+ * algumas receitas. Em vez de um número que engana, nenhum. A coluna
+ * `evento.percentual_imposto` continua no banco, com o que foi digitado, e
+ * nada a lê. Quando o imposto voltar, ele volta por receita, não por evento.
  */
 import {
   aplicarBps,
@@ -45,8 +52,6 @@ export interface LinhaDeReceita {
 
 export interface ResumoDeCenario {
   receitaBruta: Centavos
-  imposto: Centavos
-  receitaLiquida: Centavos
   custoFixo: Centavos
   custoPercentual: Centavos
   custoTotal: Centavos
@@ -76,14 +81,6 @@ export function receitaBruta(receitas: readonly LinhaDeReceita[], cenario: Cenar
       cenario === 'orcado' ? linha.valorPrevistoCentavos : (linha.valorRealizadoCentavos ?? 0),
     ),
   )
-}
-
-export function imposto(receitaBrutaCentavos: Centavos, impostoBps: Bps): Centavos {
-  return aplicarBps(receitaBrutaCentavos, impostoBps)
-}
-
-export function receitaLiquida(receitaBrutaCentavos: Centavos, impostoBps: Bps): Centavos {
-  return subtrair(receitaBrutaCentavos, imposto(receitaBrutaCentavos, impostoBps))
 }
 
 /** Σ dos custos de valor fixo, na coluna do cenário. */
@@ -126,9 +123,9 @@ export function somaDosPercentuais(custos: readonly LinhaDeCusto[]): Bps {
   return total
 }
 
-/** margem = resultado / receita_liquida. 0 quando a receita líquida é zero. */
-export function margem(resultadoCentavos: Centavos, receitaLiquidaCentavos: Centavos): Bps {
-  return razaoEmBps(resultadoCentavos, receitaLiquidaCentavos)
+/** margem = resultado / receita. 0 quando não há receita. */
+export function margem(resultadoCentavos: Centavos, receitaCentavos: Centavos): Bps {
+  return razaoEmBps(resultadoCentavos, receitaCentavos)
 }
 
 export function receitaDeBilheteria(
@@ -160,37 +157,31 @@ export function ticketMedio(
 export function calcularCenario(
   custos: readonly LinhaDeCusto[],
   receitas: readonly LinhaDeReceita[],
-  impostoBps: Bps,
   cenario: Cenario,
 ): ResumoDeCenario {
   const bruta = receitaBruta(receitas, cenario)
-  const impostoCentavos = imposto(bruta, impostoBps)
-  const liquida = subtrair(bruta, impostoCentavos)
   const fixo = custoFixo(custos, cenario)
   const percentual = custoPercentual(custos, bruta)
   const total = fixo + percentual
-  const resultado = subtrair(liquida, total)
+  const resultado = subtrair(bruta, total)
 
   return {
     receitaBruta: bruta,
-    imposto: impostoCentavos,
-    receitaLiquida: liquida,
     custoFixo: fixo,
     custoPercentual: percentual,
     custoTotal: total,
     resultado,
-    margemBps: margem(resultado, liquida),
+    margemBps: margem(resultado, bruta),
   }
 }
 
 export function calcularResultadoDoEvento(entrada: {
   custos: readonly LinhaDeCusto[]
   receitas: readonly LinhaDeReceita[]
-  impostoBps: Bps
   publicoPagante: number | null
   publicoCortesia: number | null
 }): ResultadoDoEvento {
-  const { custos, receitas, impostoBps, publicoPagante, publicoCortesia } = entrada
+  const { custos, receitas, publicoPagante, publicoCortesia } = entrada
 
   const bilheteriaRealizada = receitaDeBilheteria(receitas, 'realizado')
 
@@ -199,8 +190,8 @@ export function calcularResultadoDoEvento(entrada: {
     custos.some((linha) => linha.tipoValor === 'fixo' && linha.valorRealizadoCentavos !== null)
 
   return {
-    orcado: calcularCenario(custos, receitas, impostoBps, 'orcado'),
-    realizado: calcularCenario(custos, receitas, impostoBps, 'realizado'),
+    orcado: calcularCenario(custos, receitas, 'orcado'),
+    realizado: calcularCenario(custos, receitas, 'realizado'),
     receitaBilheteriaRealizada: bilheteriaRealizada,
     ticketMedioCentavos: ticketMedio(bilheteriaRealizada, publicoPagante),
     publicoTotal: (publicoPagante ?? 0) + (publicoCortesia ?? 0),
@@ -218,7 +209,6 @@ export interface EntradaPontoDeEquilibrio {
   /** Receitas previstas que NÃO são bilheteria (bar, camarote, patrocínio). */
   outrasReceitasCentavos: Centavos
   custoFixoCentavos: Centavos
-  impostoBps: Bps
   /** Σ dos percentuais dos custos variáveis. */
   percentuaisVariaveisBps: Bps
 }
@@ -236,7 +226,7 @@ export type PontoDeEquilibrio =
 /**
  * Quantos pagantes zeram o evento, dado um ticket médio hipotético.
  *
- *   contribuição por pagante = ticket × (1 − imposto − percentuais)
+ *   contribuição por pagante = ticket × (1 − percentuais)
  *   pagantes = teto((custo_fixo − outras_receitas) / contribuição)
  *
  * Quando a contribuição é zero ou negativa, não existe número de pagante que
@@ -250,11 +240,10 @@ export function calcularPontoDeEquilibrio(
     ticketMedioCentavos,
     outrasReceitasCentavos,
     custoFixoCentavos,
-    impostoBps,
     percentuaisVariaveisBps,
   } = entrada
 
-  const fatorBps = 10_000 - impostoBps - percentuaisVariaveisBps
+  const fatorBps = 10_000 - percentuaisVariaveisBps
   const contribuicao = aplicarBps(ticketMedioCentavos, fatorBps)
 
   if (ticketMedioCentavos <= 0) {
@@ -269,7 +258,7 @@ export function calcularPontoDeEquilibrio(
     return {
       viavel: false,
       motivo:
-        'imposto e custos percentuais somam 100% ou mais da receita: nenhum volume de público fecha a conta',
+        'os custos percentuais somam 100% ou mais da receita: nenhum volume de público fecha a conta',
       contribuicaoPorPaganteCentavos: contribuicao,
     }
   }
