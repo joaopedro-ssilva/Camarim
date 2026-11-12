@@ -1,13 +1,30 @@
+# Dependências e saída de build
 node_modules/
 .next/
 out/
 build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Ambiente e segredos. `.env.example` é o único versionado.
 .env
 .env.local
 .env*.local
-*.tsbuildinfo
-next-env.d.ts
 .vercel
-.DS_Store
-coverage/
 .sentryclirc
+
+# Configuração pessoal de editor e agente (a do time, .claude/settings.json, é versionada)
+.claude/settings.local.json
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+
+# Material da faculdade: decks, vídeo de demonstração e roteiro do pitch.
+# Fica na máquina, fora do repositório do produto.
+faculdade/
+
+# Dump de dados de cliente para a importação (Produtora Zeta). Dado real de
+# terceiro — valores de cachê, vendas, contatos — não entra em repositório.
+migracao/

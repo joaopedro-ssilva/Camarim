@@ -2,11 +2,17 @@
 
 Contexto operacional para agentes trabalhando neste repositório.
 
-A especificação funcional completa está em `camarim-especificacao-mvp.md`, na raiz. **Ela é a
+A especificação funcional completa está em `docs/especificacao-mvp.md`. **Ela é a
 fonte da verdade sobre O QUE construir.** Este arquivo cobre COMO o projeto está construído,
 o que já foi decidido, e as armadilhas que já custaram tempo aqui.
 
-Leia `DESAFIOS.md` antes de mexer em banco, autenticação, dinheiro ou fuso horário.
+Leia `docs/DESAFIOS.md` antes de mexer em banco, autenticação, dinheiro ou fuso horário. Quando
+o código ou este arquivo citam "DESAFIOS.md 1.42", é a seção 1.42 dele.
+
+Onde fica cada coisa fora do código: `docs/` guarda a especificação, os desafios, a auditoria de
+produto (`AUDITORIA-DE-PRODUTO.md`), o registro do plano que a executou (`PLANO.md`) e a fonte do
+favicon (`docs/marca/`). `faculdade/` e `migracao/` existem só na máquina e estão no
+`.gitignore`: a primeira é material de apresentação, a segunda é dado real de cliente.
 
 ---
 

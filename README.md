@@ -42,12 +42,15 @@ build não depende da conta.
 
 ## Documentação
 
-- **`camarim-especificacao-mvp.md`** — a especificação funcional. Fonte da verdade sobre o que
-  construir.
 - **`CLAUDE.md`** — como o projeto está construído: arquitetura, convenções, regras verificadas
   por lint, estado das fases. Leitura obrigatória antes de escrever código aqui.
-- **`DESAFIOS.md`** — o que este projeto tem de difícil, o que já foi resolvido e a que custo, e
-  o que ainda vem pela frente.
+- **`docs/especificacao-mvp.md`** — a especificação funcional. Fonte da verdade sobre o que
+  construir.
+- **`docs/DESAFIOS.md`** — o que este projeto tem de difícil, o que já foi resolvido e a que
+  custo, e o que ainda vem pela frente.
+- **`docs/AUDITORIA-DE-PRODUTO.md`** e **`docs/PLANO.md`** — a auditoria de produto de
+  2026-10-26 e o registro do plano que a executou.
+- **`docs/marca/`** — a fonte do favicon e como gerar os PNG.
 
 ## Duas URLs de banco
 

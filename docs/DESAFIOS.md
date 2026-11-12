@@ -601,7 +601,7 @@ Duas descobertas no caminho:
 
 - **Quando `icon.png` e `icon.svg` coexistem, o Next emite só o PNG.** O SVG
   virava arquivo morto dentro de `app/`, o que é convite a achar que está ativo.
-  Foi para `docs/favicon-fonte.svg`, com `docs/favicon.md` explicando.
+  Foi para `docs/marca/favicon-fonte.svg`, com `docs/marca/favicon.md` explicando.
 - **Ícone de 16px não é o mesmo desenho do sinal da marca.** O sinal de
   `layout/marca.tsx` tem traço fino e seis lâmpadas; nesse tamanho vira borrão
   cinza. O favicon é sólido e vazado, com quatro lâmpadas grandes.

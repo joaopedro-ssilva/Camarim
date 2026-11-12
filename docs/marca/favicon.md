@@ -7,7 +7,7 @@ de arquivo do App Router — nenhuma configuração de `metadata` necessária.
 
 **Por que PNG e não o SVG.** O SVG funcionava e era servido com o `<link>`
 certo, mas o dono do produto não via o ícone na aba. O desenho estava correto
-(renderizado no Chrome, confere em `docs/favicon-fonte.svg`), então a causa era
+(renderizado no Chrome, confere em `docs/marca/favicon-fonte.svg`), então a causa era
 cache de favicon — que é por origem, sobrevive a recarga normal e, em
 `localhost`, guarda o globo cinza de antes de existir ícone. PNG de 32px é o que
 o navegador de fato pinta na aba e pega em todo contexto.
@@ -26,7 +26,7 @@ Não é build. É cache. Em ordem de esforço:
 
 ## Regerar a partir do SVG
 
-`docs/favicon-fonte.svg` é a fonte do desenho. Para gerar os PNG de novo, abra
+`docs/marca/favicon-fonte.svg` é a fonte do desenho. Para gerar os PNG de novo, abra
 o SVG num navegador em 32 e em 180 px e exporte — foi como os atuais saíram
 (render no Chrome via CDP, sem dependência de biblioteca de imagem).
 
