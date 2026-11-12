@@ -15,6 +15,8 @@ export interface ItemDeMenu {
   rotulo: string
   aoEscolher: () => void
   perigo?: boolean
+  /** Divisor antes do item, como o de perigo, para uma ação que não é escolha da lista. */
+  separado?: boolean
   desabilitado?: boolean
   /** Motivo da desabilitação, mostrado como title. */
   motivo?: string
@@ -42,6 +44,7 @@ export function Menu({
           sideOffset={4}
           className={cn(
             'camada-entra z-50 min-w-48 rounded-[var(--raio-medio)] border border-[var(--vidro-borda)] p-1.5',
+            'max-h-[min(26rem,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto',
             'bg-realce/90 shadow-elev2 backdrop-blur-xl',
           )}
         >
@@ -52,7 +55,7 @@ export function Menu({
           ) : null}
           {itens.map((item, indice) => (
             <DropdownMenu.Group key={item.rotulo}>
-              {item.perigo && indice > 0 ? (
+              {(item.perigo || item.separado) && indice > 0 ? (
                 <DropdownMenu.Separator className="mx-1 my-1 h-px bg-linha" />
               ) : null}
               <DropdownMenu.Item

@@ -37,10 +37,16 @@ export function FormularioDePessoa({
   aberto,
   pessoa,
   aoFechar,
+  aoSalvar,
 }: {
   aberto: boolean
   pessoa: PessoaVisivel | null
   aoFechar: () => void
+  /**
+   * Quem abriu recebe a pessoa salva. A grade de custos usa isto para o
+   * "Cadastrar pessoa" da célula: cadastra o DJ e já o põe na linha.
+   */
+  aoSalvar?: (salva: PessoaVisivel) => void
 }) {
   const clienteDeQuery = useQueryClient()
   const avisos = useAvisos()
@@ -74,8 +80,9 @@ export function FormularioDePessoa({
         ? atualizar<PessoaVisivel>(`/api/pessoas/${pessoa.id}`, corpo)
         : criar<PessoaVisivel>('/api/pessoas', corpo)
     },
-    onSuccess: () => {
+    onSuccess: (salva) => {
       clienteDeQuery.invalidateQueries({ queryKey: chaves.pessoas() })
+      aoSalvar?.(salva)
       aoFechar()
     },
     onError: (erro) => {

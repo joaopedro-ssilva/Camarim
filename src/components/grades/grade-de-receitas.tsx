@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
+import { FormularioDeCategoria } from '@/components/cadastros/formulario-de-categoria'
 import { Barra, Contador, Etiqueta, Valor, Vazio } from '@/components/ui/basicos'
 import { Botao } from '@/components/ui/botao'
 import { useAvisos } from '@/components/ui/avisos'
@@ -12,6 +13,7 @@ import { cn, plural } from '@/lib/ui'
 import { ROTULO_CENARIO_RECEITA, type EntradaAtualizarReceita } from '@/modules/receitas/schema'
 import type { ReceitaVisivel } from '@/modules/receitas/types'
 import type { CategoriaVisivel } from '@/modules/categorias/types'
+import { AdicionarPorCategoria } from './adicionar-por-categoria'
 import { CampoDoCartao, SetasDeOrdem } from './cartao'
 import { useEhCompacto } from './usar-largura'
 import { CelulaSelecao, CelulaTexto, CelulaValor } from './celula'
@@ -186,17 +188,31 @@ export function GradeDeReceitas({
     },
   })
 
+  /*
+   * Categorias cadastradas DAQUI, pelo "Nova categoria…" do botão de adicionar.
+   * A lista da grade chega do servidor como prop; a nova entra nesta lista
+   * local para o seletor da linha já conhecê-la.
+   */
+  const [categoriasNovas, setCategoriasNovas] = useState<CategoriaVisivel[]>([])
+  const [criandoCategoria, setCriandoCategoria] = useState(false)
+  const todasAsCategorias = useMemo(
+    () => [...categorias, ...categoriasNovas.filter((nova) => !categorias.some((c) => c.id === nova.id))],
+    [categorias, categoriasNovas],
+  )
+
+  /**
+   * A linha nasce NA categoria escolhida. Antes nascia sempre na primeira da
+   * lista, e com a grade em pastas a receita de bar caía na pasta da
+   * bilheteria. Ver adicionar-por-categoria.tsx.
+   */
   const adicionar = useMutation({
-    mutationFn: () => {
-      const primeira = categorias[0]
-      if (!primeira) throw new Error('cadastre uma categoria de receita antes')
-      return criar<ReceitaVisivel>('/api/receitas', {
+    mutationFn: (categoriaId: string) =>
+      criar<ReceitaVisivel>('/api/receitas', {
         eventoId,
-        categoriaId: primeira.id,
+        categoriaId,
         descricao: 'nova receita',
         valorPrevistoCentavos: 0,
-      })
-    },
+      }),
     onSuccess: (nova) => {
       clienteDeQuery.setQueryData<ReceitaVisivel[]>(chave, (atual) => [...(atual ?? []), nova])
       requestAnimationFrame(() => {
@@ -248,8 +264,8 @@ export function GradeDeReceitas({
   )
 
   const opcoesDeCategoria = useMemo(
-    () => categorias.map((categoria) => ({ valor: categoria.id, rotulo: categoria.nome })),
-    [categorias],
+    () => todasAsCategorias.map((categoria) => ({ valor: categoria.id, rotulo: categoria.nome })),
+    [todasAsCategorias],
   )
 
   function aplicarOrdem(reordenados: ReceitaVisivel[]) {
@@ -279,24 +295,45 @@ export function GradeDeReceitas({
   const aReceber = Math.max(0, totais.previsto - totais.realizado)
   const temGrupoDeVendas = grupos.some((grupo) => grupo.nome === NOME_CATEGORIA_VENDA_EXTERNA)
 
-  function adicionarReceita() {
-    adicionar.mutate()
+  function adicionarReceita(categoriaId: string) {
+    // Pasta recolhida abre: senão a linha nova nasceria invisível.
+    if (pastas.estaRecolhida(categoriaId)) pastas.alternar(categoriaId)
+    adicionar.mutate(categoriaId)
   }
+
+  const botaoDeAdicionar = (
+    extra: Partial<Pick<Parameters<typeof AdicionarPorCategoria>[0], 'variante' | 'tamanho' | 'className'>>,
+  ) => (
+    <AdicionarPorCategoria
+      rotulo="Adicionar receita"
+      categorias={todasAsCategorias}
+      aoEscolher={adicionarReceita}
+      aoCriarCategoria={() => setCriandoCategoria(true)}
+      {...extra}
+    />
+  )
+
+  const modais = criandoCategoria ? (
+    <FormularioDeCategoria
+      natureza="receita"
+      aoFechar={() => setCriandoCategoria(false)}
+      aoCriar={(categoria) => {
+        setCategoriasNovas((atuais) => [...atuais, categoria])
+        adicionarReceita(categoria.id)
+      }}
+    />
+  ) : null
 
   if (receitas.length === 0) {
     return (
       <section className="solido mt-5 rounded-[var(--raio-grande)]">
+        {modais}
         <Vazio
           icone={<IconeIngresso />}
           titulo="Nenhuma receita lançada"
           descricao="Comece pela bilheteria prevista. Bar, camarote e patrocínio entram como linhas separadas."
           acao={
-            podeEditar ? (
-              <Botao variante="secundario" onClick={adicionarReceita}>
-                <IconeMais className="size-4" />
-                Adicionar receita
-              </Botao>
-            ) : null
+            podeEditar ? botaoDeAdicionar({ variante: 'secundario', tamanho: 'md' }) : null
           }
         />
       </section>
@@ -339,12 +376,7 @@ export function GradeDeReceitas({
                 Marcar {semRecebido.length === 1 ? 'a receita como recebida' : 'todas recebidas'}
               </Botao>
             ) : null}
-            {podeEditar ? (
-              <Botao variante="primario" tamanho="sm" onClick={adicionarReceita}>
-                <IconeMais className="size-4" />
-                Adicionar receita
-              </Botao>
-            ) : null}
+            {podeEditar ? botaoDeAdicionar({}) : null}
           </div>
         </div>
       ) : null}
@@ -375,10 +407,7 @@ export function GradeDeReceitas({
           </div>
           {podeEditar ? (
             <div className="border-t border-linha px-3 py-3">
-              <Botao variante="primario" tamanho="sm" className="w-full" onClick={adicionarReceita}>
-                <IconeMais className="size-4" />
-                Adicionar receita
-              </Botao>
+              {botaoDeAdicionar({ className: 'w-full' })}
             </div>
           ) : null}
         </>
@@ -470,7 +499,20 @@ export function GradeDeReceitas({
                           <span className="text-previsto">A receber</span>
                         )}
                       </td>
-                      <td />
+                      <td className="pr-2 text-right">
+                        {/* Dentro da pasta, a categoria já está dita: o "+" daqui não pergunta. */}
+                        {podeEditar ? (
+                          <button
+                            type="button"
+                            onClick={() => adicionarReceita(grupo.categoriaId)}
+                            aria-label={`Adicionar receita em ${grupo.nome}`}
+                            title={`Adicionar receita em ${grupo.nome}`}
+                            className="alvo-de-toque inline-grid size-7 place-items-center rounded-[8px] text-tinta3 hover:bg-white/[0.06] hover:text-acento focus-visible:outline-2 focus-visible:outline-foco"
+                          >
+                            <IconeMais className="size-4" />
+                          </button>
+                        ) : null}
+                      </td>
                     </tr>
                   )
                 }
@@ -691,7 +733,7 @@ export function GradeDeReceitas({
           </table>
         </div>
       )}
-
+      {modais}
     </section>
   )
 }

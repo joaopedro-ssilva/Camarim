@@ -1,13 +1,14 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { FormularioDeCategoria } from '@/components/cadastros/formulario-de-categoria'
+import { FormularioDePessoa } from '@/components/cadastros/formulario-de-pessoa'
 import { Contador, Etiqueta, Valor, Vazio } from '@/components/ui/basicos'
 import { IconeChevron, IconeInfo, IconeLixeira, IconeMais, IconeRecibo } from '@/components/ui/icones'
 import { PontoDeCategoria } from '@/components/ui/identidade'
 import { ControleSegmentado } from '@/components/ui/segmentado'
 import { formatarDataCurta } from '@/lib/dates'
 import { Botao } from '@/components/ui/botao'
-import { useAvisos } from '@/components/ui/avisos'
 import { aplicarBps, formatarPercentual, somarLista } from '@/lib/money'
 import { cn, iniciais, plural } from '@/lib/ui'
 import {
@@ -22,6 +23,7 @@ import type { CategoriaVisivel } from '@/modules/categorias/types'
 import type { AjustesDeTela } from '@/lib/ajustes'
 import { VALOR_UNICO } from '@/modules/relatorios/domain/cenario'
 import type { PessoaParaSelecao } from '@/modules/pessoas/types'
+import { AdicionarPorCategoria } from './adicionar-por-categoria'
 import { CampoDoCartao, SetasDeOrdem } from './cartao'
 import { CelulaCalculada, CelulaData, CelulaSelecao, CelulaTexto, CelulaValor } from './celula'
 import { useEhCompacto } from './usar-largura'
@@ -42,6 +44,12 @@ import { useCustosDoEvento } from './usar-custos'
  * TanStack Query, atualizado linha a linha por `useCustosDoEvento` — o mesmo
  * hook que a aba de contas a pagar usa.
  */
+
+/**
+ * Valor da opção "Cadastrar pessoa…" no seletor de pessoa da linha. Não é id:
+ * escolher esta opção abre o formulário de pessoa em vez de gravar a célula.
+ */
+const CADASTRAR_PESSOA = '__cadastrar-pessoa__'
 export function GradeDeCustos({
   eventoId,
   inicial,
@@ -67,7 +75,6 @@ export function GradeDeCustos({
    */
   ajustes: AjustesDeTela
 }) {
-  const avisos = useAvisos()
   const ehCompacto = useEhCompacto()
   const { custos, editar, adicionar, excluir, reordenarLocalmente, mover } = useCustosDoEvento(
     eventoId,
@@ -109,6 +116,32 @@ export function GradeDeCustos({
    */
   const minimoDaTabela = 66 - (mostrarPessoa ? 0 : 12) - (comOrcamento ? 0 : 7)
   const [recolhidas, setRecolhidas] = useState<Set<string>>(() => new Set())
+
+  /*
+   * Categorias e pessoas cadastradas DAQUI, pelos atalhos "Nova categoria…" e
+   * "Cadastrar pessoa…". As listas da grade chegam do servidor como prop; o
+   * que nasce aqui entra numa lista local até a próxima visita, para a linha
+   * já mostrar o nome sem esperar o servidor remontar a tela.
+   */
+  const [categoriasNovas, setCategoriasNovas] = useState<CategoriaVisivel[]>([])
+  const [pessoasNovas, setPessoasNovas] = useState<PessoaParaSelecao[]>([])
+  const [criandoCategoria, setCriandoCategoria] = useState(false)
+  /** Id do custo que pediu "Cadastrar pessoa…": a pessoa nova vai para ele. */
+  const [cadastrandoPessoaPara, setCadastrandoPessoaPara] = useState<string | null>(null)
+
+  const todasAsCategorias = useMemo(
+    () => [...categorias, ...categoriasNovas.filter((nova) => !categorias.some((c) => c.id === nova.id))],
+    [categorias, categoriasNovas],
+  )
+  const todasAsPessoas = useMemo(
+    () => [...pessoas, ...pessoasNovas.filter((nova) => !pessoas.some((p) => p.id === nova.id))],
+    [pessoas, pessoasNovas],
+  )
+  /** As que servem ao evento: são as que o "Adicionar custo" oferece. */
+  const categoriasDoEvento = useMemo(
+    () => todasAsCategorias.filter((categoria) => servePara(categoria.uso, 'evento')),
+    [todasAsCategorias],
+  )
 
   /**
    * Totais no cliente, na hora. É a diferença entre a grade parecer uma
@@ -284,27 +317,60 @@ export function GradeDeCustos({
    */
   const opcoesDeCategoria = useMemo(() => {
     const emUso = new Set(custos.map((custo) => custo.categoriaId))
-    return categorias
+    return todasAsCategorias
       .filter((categoria) => servePara(categoria.uso, 'evento') || emUso.has(categoria.id))
       .map((categoria) => ({ valor: categoria.id, rotulo: categoria.nome }))
-  }, [categorias, custos])
+  }, [todasAsCategorias, custos])
 
   const opcoesDePessoa = useMemo(
-    () => pessoas.map((pessoa) => ({ valor: pessoa.id, rotulo: pessoa.nome })),
-    [pessoas],
+    () => [
+      ...todasAsPessoas.map((pessoa) => ({ valor: pessoa.id, rotulo: pessoa.nome })),
+      // Por último, como no seletor de local do evento: cadastrar sem sair da grade.
+      ...(podeEditar ? [{ valor: CADASTRAR_PESSOA, rotulo: '+ Cadastrar pessoa…' }] : []),
+    ],
+    [todasAsPessoas, podeEditar],
   )
 
-  function adicionarLinha() {
-    const primeira = categorias.find((categoria) => servePara(categoria.uso, 'evento')) ?? categorias[0]
-    if (!primeira) {
-      avisos.falhou(
-        'nenhuma categoria de custo',
-        'cadastre ao menos uma categoria de custo antes de lançar.',
-      )
+  /**
+   * Vincular pessoa preenche o previsto com o valor padrão dela, mas só se o
+   * campo estiver vazio: nunca sobrescreve número já digitado. Linha
+   * percentual fica de fora — o valor dela é calculado sobre a receita.
+   */
+  function vincularPessoa(custo: CustoVisivel, pessoaId: string | null, escolhida?: PessoaParaSelecao) {
+    const preencheValor =
+      escolhida?.valorPadraoCentavos != null &&
+      custo.valorOrcadoCentavos === 0 &&
+      custo.tipoValor === 'fixo'
+    editar.mutate({
+      id: custo.id,
+      mudanca: {
+        pessoaId,
+        ...(preencheValor ? { valorOrcadoCentavos: escolhida.valorPadraoCentavos as number } : {}),
+      },
+    })
+  }
+
+  function escolherPessoa(custo: CustoVisivel, valor: string | null) {
+    if (valor === CADASTRAR_PESSOA) {
+      setCadastrandoPessoaPara(custo.id)
       return
     }
+    vincularPessoa(custo, valor, todasAsPessoas.find((pessoa) => pessoa.id === valor))
+  }
+
+  /**
+   * A linha nasce NA categoria escolhida, no fim da lista. Se a pasta dela
+   * estava recolhida, abre — senão a linha nova nasceria invisível.
+   */
+  function adicionarLinha(categoriaId: string) {
+    setRecolhidas((atuais) => {
+      if (!atuais.has(categoriaId)) return atuais
+      const proximas = new Set(atuais)
+      proximas.delete(categoriaId)
+      return proximas
+    })
     const posicaoNova = custos.length
-    adicionar.mutate(primeira.id, {
+    adicionar.mutate(categoriaId, {
       onSuccess: () => {
         // Insere no fim e foca a primeira célula da linha nova (seção 8).
         requestAnimationFrame(() => {
@@ -390,18 +456,54 @@ export function GradeDeCustos({
           </Botao>
         ) : null}
         {podeEditar ? (
-          <Botao variante="primario" tamanho="sm" onClick={adicionarLinha}>
-            <IconeMais className="size-4" />
-            Adicionar custo
-          </Botao>
+          <AdicionarPorCategoria
+            rotulo="Adicionar custo"
+            categorias={categoriasDoEvento}
+            aoEscolher={adicionarLinha}
+            aoCriarCategoria={() => setCriandoCategoria(true)}
+          />
         ) : null}
       </div>
     </div>
   )
 
+  /** Os cadastros rápidos, abertos por cima da grade nos dois estados dela. */
+  const modais = (
+    <>
+      {criandoCategoria ? (
+        <FormularioDeCategoria
+          natureza="custo"
+          aoFechar={() => setCriandoCategoria(false)}
+          aoCriar={(categoria) => {
+            setCategoriasNovas((atuais) => [...atuais, categoria])
+            adicionarLinha(categoria.id)
+          }}
+        />
+      ) : null}
+      {cadastrandoPessoaPara !== null ? (
+        <FormularioDePessoa
+          aberto
+          pessoa={null}
+          aoFechar={() => setCadastrandoPessoaPara(null)}
+          aoSalvar={(salva) => {
+            const nova: PessoaParaSelecao = {
+              id: salva.id,
+              nome: salva.nome,
+              valorPadraoCentavos: salva.valorPadraoCentavos,
+            }
+            setPessoasNovas((atuais) => [...atuais, nova])
+            const custo = custos.find((item) => item.id === cadastrandoPessoaPara)
+            if (custo) vincularPessoa(custo, nova.id, nova)
+          }}
+        />
+      ) : null}
+    </>
+  )
+
   if (custos.length === 0) {
     return (
       <section className="solido mt-5 rounded-[var(--raio-grande)]">
+        {modais}
         <Vazio
           icone={<IconeRecibo />}
           titulo="Nenhum custo lançado"
@@ -412,10 +514,14 @@ export function GradeDeCustos({
           }
           acao={
             podeEditar ? (
-              <Botao variante="secundario" onClick={adicionarLinha}>
-                <IconeMais className="size-4" />
-                Adicionar custo
-              </Botao>
+              <AdicionarPorCategoria
+                rotulo="Adicionar custo"
+                variante="secundario"
+                tamanho="md"
+                categorias={categoriasDoEvento}
+                aoEscolher={adicionarLinha}
+                aoCriarCategoria={() => setCriandoCategoria(true)}
+              />
             ) : null
           }
         />
@@ -444,8 +550,8 @@ export function GradeDeCustos({
                 opcoesDePessoa={opcoesDePessoa}
                 mostrarPessoa={mostrarPessoa}
                 comOrcamento={comOrcamento}
-                pessoas={pessoas}
                 receitaBrutaRealizada={receitaBrutaRealizada}
+                aoEscolherPessoa={(valor) => escolherPessoa(custo, valor)}
                 aoEditar={(mudanca) => editar.mutate({ id: custo.id, mudanca })}
                 aoExcluir={() => excluir.mutate(custo.id)}
                 aoMover={(direcao) => mover(indice, direcao)}
@@ -463,10 +569,13 @@ export function GradeDeCustos({
           </div>
           {podeEditar ? (
             <div className="border-t border-linha px-3 py-3">
-              <Botao variante="primario" tamanho="sm" className="w-full" onClick={adicionarLinha}>
-                <IconeMais className="size-4" />
-                Adicionar custo
-              </Botao>
+              <AdicionarPorCategoria
+                rotulo="Adicionar custo"
+                className="w-full"
+                categorias={categoriasDoEvento}
+                aoEscolher={adicionarLinha}
+                aoCriarCategoria={() => setCriandoCategoria(true)}
+              />
             </div>
           ) : null}
         </>
@@ -573,7 +682,20 @@ export function GradeDeCustos({
                             </span>
                           )}
                         </td>
-                        <td />
+                        <td className="pr-2 text-right">
+                          {/* Dentro da pasta, a categoria já está dita: o "+" daqui não pergunta. */}
+                          {podeEditar ? (
+                            <button
+                              type="button"
+                              onClick={() => adicionarLinha(grupo.categoriaId)}
+                              aria-label={`Adicionar custo em ${grupo.nome}`}
+                              title={`Adicionar custo em ${grupo.nome}`}
+                              className="alvo-de-toque inline-grid size-7 place-items-center rounded-[8px] text-tinta3 hover:bg-white/[0.06] hover:text-acento focus-visible:outline-2 focus-visible:outline-foco"
+                            >
+                              <IconeMais className="size-4" />
+                            </button>
+                          ) : null}
+                        </td>
                       </tr>
 
                       {!recolhida &&
@@ -587,8 +709,8 @@ export function GradeDeCustos({
                             opcoesDePessoa={opcoesDePessoa}
                             mostrarPessoa={mostrarPessoa}
                             comOrcamento={comOrcamento}
-                            pessoas={pessoas}
                             receitaBrutaRealizada={receitaBrutaRealizada}
+                            aoEscolherPessoa={(valor) => escolherPessoa(custo, valor)}
                             arrastando={false}
                             aoIniciarArraste={() => undefined}
                             aoSoltar={() => undefined}
@@ -616,8 +738,8 @@ export function GradeDeCustos({
                       opcoesDePessoa={opcoesDePessoa}
                       mostrarPessoa={mostrarPessoa}
                       comOrcamento={comOrcamento}
-                      pessoas={pessoas}
                       receitaBrutaRealizada={receitaBrutaRealizada}
+                      aoEscolherPessoa={(valor) => escolherPessoa(custo, valor)}
                       arrastando={arrastando === indice}
                       aoIniciarArraste={() => setArrastando(indice)}
                       aoSoltar={() => soltarEm(indice)}
@@ -689,6 +811,7 @@ export function GradeDeCustos({
           )}
         </p>
       ) : null}
+      {modais}
     </section>
   )
 
@@ -719,8 +842,8 @@ function LinhaDeCusto({
   opcoesDePessoa,
   mostrarPessoa,
   comOrcamento,
-  pessoas,
   receitaBrutaRealizada,
+  aoEscolherPessoa,
   arrastando,
   aoIniciarArraste,
   aoSoltar,
@@ -735,8 +858,8 @@ function LinhaDeCusto({
   opcoesDePessoa: Array<{ valor: string; rotulo: string }>
   mostrarPessoa: boolean
   comOrcamento: boolean
-  pessoas: PessoaParaSelecao[]
   receitaBrutaRealizada: number
+  aoEscolherPessoa: (valor: string | null) => void
   arrastando: boolean
   aoIniciarArraste: () => void
   aoSoltar: () => void
@@ -753,18 +876,6 @@ function LinhaDeCusto({
   // Nome da linha para o leitor de tela. Linha recém-criada ainda não tem
   // descrição, e "linha 4" é melhor referência que string vazia.
   const daLinha = custo.descricao.trim() || `linha ${indice + 1}`
-
-  function escolherPessoa(valor: string | null) {
-    const escolhida = pessoas.find((pessoa) => pessoa.id === valor)
-    // Vincular pessoa preenche o previsto com o valor padrão dela, mas só se o
-    // campo estiver vazio: nunca sobrescreve número já digitado.
-    const preencheValor =
-      escolhida?.valorPadraoCentavos != null && custo.valorOrcadoCentavos === 0 && !ehPercentual
-    aoEditar({
-      pessoaId: valor,
-      ...(preencheValor ? { valorOrcadoCentavos: escolhida.valorPadraoCentavos as number } : {}),
-    })
-  }
 
   /**
    * Pagar num clique: preenche o pago com o previsto quando está VAZIO. Linha
@@ -861,7 +972,7 @@ function LinhaDeCusto({
               valor={custo.pessoaId}
               placeholder="—"
               opcoes={opcoesDePessoa}
-              aoGravar={escolherPessoa}
+              aoGravar={aoEscolherPessoa}
               className={custo.pessoaNome ? '!pl-1' : '-ml-2.5'}
             />
           </span>
@@ -1065,8 +1176,8 @@ function CartaoDeCusto({
   opcoesDePessoa,
   mostrarPessoa,
   comOrcamento,
-  pessoas,
   receitaBrutaRealizada,
+  aoEscolherPessoa,
   aoEditar,
   aoExcluir,
   aoMover,
@@ -1079,8 +1190,8 @@ function CartaoDeCusto({
   opcoesDePessoa: Array<{ valor: string; rotulo: string }>
   mostrarPessoa: boolean
   comOrcamento: boolean
-  pessoas: PessoaParaSelecao[]
   receitaBrutaRealizada: number
+  aoEscolherPessoa: (valor: string | null) => void
   aoEditar: (mudanca: EntradaAtualizarCusto) => void
   aoExcluir: () => void
   aoMover: (direcao: -1 | 1) => void
@@ -1156,19 +1267,7 @@ function CartaoDeCusto({
               valor={custo.pessoaId}
               placeholder="—"
               opcoes={opcoesDePessoa}
-              aoGravar={(valor) => {
-                const escolhida = pessoas.find((pessoa) => pessoa.id === valor)
-                const preencheValor =
-                  escolhida?.valorPadraoCentavos != null &&
-                  custo.valorOrcadoCentavos === 0 &&
-                  custo.tipoValor === 'fixo'
-                aoEditar({
-                  pessoaId: valor,
-                  ...(preencheValor
-                    ? { valorOrcadoCentavos: escolhida.valorPadraoCentavos as number }
-                    : {}),
-                })
-              }}
+              aoGravar={aoEscolherPessoa}
             />
           </CampoDoCartao>
         ) : null}
