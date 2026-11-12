@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useState, type FormEvent } from 'react'
 import { CartaoDeEntrada, Destaque } from '@/components/layout/cartao-de-entrada'
+import { useEmailDisponivel } from '@/components/providers/email'
+import { ModalEmBreve } from '@/components/ui/modal-em-breve'
 import { Botao } from '@/components/ui/botao'
 import { Campo, Entrada } from '@/components/ui/campo'
 import { mensagemDeAuth, signUp } from '@/lib/auth-client'
@@ -35,10 +37,21 @@ function FormularioDeCadastro() {
   const [aceitou, setAceitou] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
+  /*
+   * Sem envio de e-mail a conta nasce sem confirmação e não entra nunca
+   * (requireEmailVerification). O aviso abre junto com a tela, antes de a
+   * pessoa preencher tudo à toa, e volta se ela tentar enviar mesmo assim.
+   */
+  const emailDisponivel = useEmailDisponivel()
+  const [emBreve, setEmBreve] = useState(!emailDisponivel)
 
   async function enviar(evento: FormEvent) {
     evento.preventDefault()
     setErro(null)
+    if (!emailDisponivel) {
+      setEmBreve(true)
+      return
+    }
 
     if (!aceitou) {
       setErro('é preciso aceitar os termos e a política de privacidade')
@@ -152,6 +165,13 @@ function FormularioDeCadastro() {
           </Link>
         </p>
       </form>
+      <ModalEmBreve
+        aberto={emBreve}
+        aoFechar={() => setEmBreve(false)}
+        funcao="Criar conta pelo site"
+        detalhe="Se alguém já te passou um acesso, entre com o e-mail e a senha que recebeu."
+        saida={{ rotulo: 'Ir para entrar', href: '/entrar' }}
+      />
     </CartaoDeEntrada>
   )
 }

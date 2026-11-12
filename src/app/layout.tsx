@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Archivo, Instrument_Serif, Syne } from 'next/font/google'
 import { Provedores } from '@/components/providers/provedores'
+import { emailDisponivel } from '@/lib/email-disponivel'
 import { NOME_DO_PRODUTO, TITULO_COMPLETO } from '@/lib/marca'
 import { CHAVE_TEMA } from '@/lib/tema'
 import './globals.css'
@@ -98,7 +99,7 @@ export default function LayoutRaiz({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
       </head>
       <body className="min-h-dvh bg-fundo text-tinta antialiased">
-        <Provedores>{children}</Provedores>
+        <Provedores emailDisponivel={emailDisponivel()}>{children}</Provedores>
       </body>
     </html>
   )

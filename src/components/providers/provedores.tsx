@@ -6,6 +6,7 @@ import { criarQueryClient } from '@/lib/query'
 import { ProvedorDeAvisos } from '@/components/ui/avisos'
 import { ProvedorDeAtalhos } from '@/components/ui/atalho'
 import { PainelDeAtalhos } from '@/components/ui/painel-de-atalhos'
+import { ProvedorDoEmail } from './email'
 import { ProvedorDeTema } from './tema'
 
 /**
@@ -17,7 +18,14 @@ import { ProvedorDeTema } from './tema'
  * de módulo é compartilhado entre requisições de usuários diferentes — que num
  * produto multi-tenant é vazamento de dados, não detalhe de performance.
  */
-export function Provedores({ children }: { children: ReactNode }) {
+export function Provedores({
+  children,
+  emailDisponivel,
+}: {
+  children: ReactNode
+  /** Vem do servidor: ver lib/email-disponivel.ts. */
+  emailDisponivel: boolean
+}) {
   const [cliente] = useState(criarQueryClient)
 
   return (
@@ -25,9 +33,11 @@ export function Provedores({ children }: { children: ReactNode }) {
       <ProvedorDeTema>
         <ProvedorDeAtalhos>
           <ProvedorDeAvisos>
-            {children}
-            {/* Só se materializa quando há atalho registrado na tela. */}
-            <PainelDeAtalhos />
+            <ProvedorDoEmail disponivel={emailDisponivel}>
+              {children}
+              {/* Só se materializa quando há atalho registrado na tela. */}
+              <PainelDeAtalhos />
+            </ProvedorDoEmail>
           </ProvedorDeAvisos>
         </ProvedorDeAtalhos>
       </ProvedorDeTema>

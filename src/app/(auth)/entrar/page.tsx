@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useState, type FormEvent } from 'react'
 import { CampoDaEntrada, CartaoDeEntrada, Destaque } from '@/components/layout/cartao-de-entrada'
+import { useEmailDisponivel } from '@/components/providers/email'
+import { ModalEmBreve } from '@/components/ui/modal-em-breve'
 import { Botao } from '@/components/ui/botao'
 import {
   IconeCadeado,
@@ -39,6 +41,8 @@ function FormularioDeEntrada() {
   const [manterConectado, setManterConectado] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
+  const emailDisponivel = useEmailDisponivel()
+  const [emBreve, setEmBreve] = useState(false)
 
   const recemCadastrado = busca.get('cadastrado') === '1'
 
@@ -59,8 +63,17 @@ function FormularioDeEntrada() {
     const resposta = await signIn.email({ email, password: senha, rememberMe: manterConectado })
 
     if (resposta.error) {
-      setErro(mensagemDeAuth(resposta.error.code, 'não consegui entrar; tente de novo'))
       setEnviando(false)
+      /*
+       * "Confirme seu e-mail; reenviamos o link" seria mentira sem envio de
+       * e-mail: o link não sai. A conta só entra depois de confirmada, então
+       * aqui o certo é dizer que a confirmação ainda não está no ar.
+       */
+      if (resposta.error.code === 'EMAIL_NOT_VERIFIED' && !emailDisponivel) {
+        setEmBreve(true)
+        return
+      }
+      setErro(mensagemDeAuth(resposta.error.code, 'não consegui entrar; tente de novo'))
       return
     }
 
@@ -169,6 +182,12 @@ function FormularioDeEntrada() {
           Criar conta
         </Link>
       </p>
+      <ModalEmBreve
+        aberto={emBreve}
+        aoFechar={() => setEmBreve(false)}
+        funcao="Confirmar o e-mail da conta"
+        detalhe="Esta conta ainda não teve o e-mail confirmado, e só entra depois disso. Fale com quem te passou o acesso."
+      />
     </CartaoDeEntrada>
   )
 }

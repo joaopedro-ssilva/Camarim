@@ -7,6 +7,8 @@ import { Botao } from '@/components/ui/botao'
 import { IconeEnvelope, IconeMais } from '@/components/ui/icones'
 import { IconeReticencias, Menu } from '@/components/ui/menu'
 import { useAvisos } from '@/components/ui/avisos'
+import { ModalEmBreve } from '@/components/ui/modal-em-breve'
+import { useEmailDisponivel } from '@/components/providers/email'
 import { authClient, mensagemDeAuth } from '@/lib/auth-client'
 import { formatarDataCurta } from '@/lib/dates'
 import { buscar } from '@/lib/http'
@@ -57,6 +59,10 @@ export function Equipe({
   function invalidar() {
     clienteDeQuery.invalidateQueries({ queryKey: chaves.membros() })
   }
+
+  // O convite é um link por e-mail: sem envio, a pessoa convidada nunca o recebe.
+  const emailDisponivel = useEmailDisponivel()
+  const [emBreve, setEmBreve] = useState(false)
 
   const convidar = useMutation({
     mutationFn: async () => {
@@ -192,6 +198,10 @@ export function Equipe({
           className="flex flex-col gap-2.5 px-6 py-5"
           onSubmit={(evento) => {
             evento.preventDefault()
+            if (!emailDisponivel) {
+              setEmBreve(true)
+              return
+            }
             if (!email.trim()) {
               setErro('escreva o e-mail de quem você quer convidar')
               return
@@ -257,6 +267,12 @@ export function Equipe({
         </Etiqueta>
         <span className="text-xs text-tinta2">{DESCRICAO_PAPEL[papelDoUsuario]}.</span>
       </footer>
+      <ModalEmBreve
+        aberto={emBreve}
+        aoFechar={() => setEmBreve(false)}
+        funcao="Convidar pessoas para a equipe"
+        detalhe="Quando estiver no ar, quem você convidar recebe um link por e-mail e entra com a própria senha, no papel que você escolher."
+      />
     </section>
   )
 }
