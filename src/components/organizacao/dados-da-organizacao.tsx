@@ -11,11 +11,13 @@ import { useAvisos } from '@/components/ui/avisos'
 import { atualizar, mensagemDoErro } from '@/lib/http'
 import { plural } from '@/lib/ui'
 import { FUSOS_HORARIOS, ROTULO_FUSO } from '@/modules/organizacao/schema'
+import { LogoDaProdutora } from './logo-da-produtora'
 
 interface Dados {
   nome: string
   nomeFantasia: string | null
   timezone: string
+  logoUrl: string | null
 }
 
 /**
@@ -57,7 +59,7 @@ export function DadosDaOrganizacao({
         timezone,
       }),
     onSuccess: () => {
-      setSalvo({ nome: nome.trim(), nomeFantasia: nomeFantasia.trim() || null, timezone })
+      setSalvo((antes) => ({ ...antes, nome: nome.trim(), nomeFantasia: nomeFantasia.trim() || null, timezone }))
       // O nome aparece na barra lateral, que é Server Component.
       router.refresh()
     },
@@ -74,6 +76,7 @@ export function DadosDaOrganizacao({
   return (
     <Painel titulo="Dados da organização" apoio="Valem para todos os membros e aparecem nos relatórios.">
       <div className="grid gap-x-5 gap-y-6 px-6 pb-6 sm:grid-cols-2">
+        <LogoDaProdutora nome={salvo.nome} logoUrl={inicial.logoUrl} podeEditar={podeEditar} />
         <Campo rotulo="Nome da organização" erro={erro} ajuda="Usado em relatórios e exportações.">
           {(props) => (
             <Entrada

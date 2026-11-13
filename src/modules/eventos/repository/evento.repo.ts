@@ -250,6 +250,8 @@ export interface DadosEvento {
   publicoPagante?: number | null
   publicoCortesia?: number | null
   observacoes?: string | null
+  /** Foto do cartaz no armazenamento (lib/armazenamento.ts). */
+  capaUrl?: string | null
 }
 
 export async function inserir(

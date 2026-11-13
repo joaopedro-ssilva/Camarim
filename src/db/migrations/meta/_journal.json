@@ -99,6 +99,13 @@
       "when": 1794609779436,
       "tag": "0013_acesso_por_evento",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1794611330038,
+      "tag": "0014_logo_da_produtora",
+      "breakpoints": true
     }
   ]
 }

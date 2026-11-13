@@ -85,3 +85,39 @@ export function mensagemDoErro(erro: unknown): string {
   if (erro instanceof Error && erro.message) return erro.message
   return 'não consegui completar a ação'
 }
+
+/**
+ * Envia uma imagem (logo, foto do cartaz) como multipart, campo `arquivo`.
+ *
+ * Antes de subir, REDUZ no navegador: foto de celular passa fácil de 4 MB, que é
+ * o teto de uma função da Vercel, e o servidor vai reduzir de qualquer jeito.
+ * Reduzir aqui é só para caber na viagem — quem decide o que vale como imagem,
+ * e tira os metadados, é o servidor (lib/imagem.ts), nunca esta função.
+ */
+export async function enviarImagem<T>(url: string, arquivo: File, ladoMaximo = 2400): Promise<T> {
+  const corpo = new FormData()
+  corpo.append('arquivo', await reduzir(arquivo, ladoMaximo), 'imagem')
+  const resposta = await fetch(url, { method: 'POST', body: corpo, headers: { accept: 'application/json' } })
+  return tratar<T>(resposta)
+}
+
+async function reduzir(arquivo: File, ladoMaximo: number): Promise<Blob> {
+  // GIF animado e formato que o navegador não abre seguem como vieram: o
+  // servidor decide. Imagem já pequena também não precisa de canvas.
+  if (arquivo.size < 1.5 * 1024 * 1024 || typeof createImageBitmap !== 'function') return arquivo
+  try {
+    const bitmap = await createImageBitmap(arquivo)
+    const escala = Math.min(1, ladoMaximo / Math.max(bitmap.width, bitmap.height))
+    const largura = Math.round(bitmap.width * escala)
+    const altura = Math.round(bitmap.height * escala)
+    const tela = document.createElement('canvas')
+    tela.width = largura
+    tela.height = altura
+    tela.getContext('2d')?.drawImage(bitmap, 0, 0, largura, altura)
+    bitmap.close()
+    const reduzida = await new Promise<Blob | null>((pronto) => tela.toBlob(pronto, 'image/jpeg', 0.9))
+    return reduzida && reduzida.size < arquivo.size ? reduzida : arquivo
+  } catch {
+    return arquivo
+  }
+}

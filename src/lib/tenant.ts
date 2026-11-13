@@ -34,6 +34,8 @@ export interface ContextoOrg {
   nomeOrganizacao: string
   /** Nome curto da barra lateral e do seletor. null = usa o nome da organização. */
   nomeFantasia: string | null
+  /** Logo da produtora (lib/armazenamento.ts). null = o quadrado com as iniciais. */
+  logoUrl: string | null
   /** Fuso da organização. Toda exibição de data passa por ele. */
   timezone: string
   nomeUsuario: string
@@ -130,6 +132,7 @@ export const getContextoOrg = cache(async (): Promise<ContextoOrg> => {
       .select({
         timezone: perfilOrganizacao.timezone,
         nomeFantasia: perfilOrganizacao.nomeFantasia,
+        logoUrl: perfilOrganizacao.logoUrl,
         usarOrcamento: perfilOrganizacao.usarOrcamento,
         mostrarContasAPagar: perfilOrganizacao.mostrarContasAPagar,
         mostrarDivulgacao: perfilOrganizacao.mostrarDivulgacao,
@@ -169,6 +172,7 @@ export const getContextoOrg = cache(async (): Promise<ContextoOrg> => {
     restrito,
     nomeOrganizacao: encontrado.nomeOrganizacao,
     nomeFantasia: perfil?.nomeFantasia ?? null,
+    logoUrl: perfil?.logoUrl ?? null,
     timezone: perfil?.timezone ?? TIMEZONE_PADRAO,
     nomeUsuario: sessao.user.name,
     emailUsuario: sessao.user.email,

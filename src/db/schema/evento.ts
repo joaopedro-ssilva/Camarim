@@ -68,9 +68,11 @@ export const evento = pgTable(
     publicoCortesia: integer('publico_cortesia'),
     observacoes: text('observacoes'),
     /**
-     * Foto do cartaz (design system, tela Eventos). PRÉ-ESTRUTURA: upload está
-     * fora do escopo, então nada grava aqui ainda. Com a coluna pronta, ligar o
-     * armazenamento é só preencher a URL — a tela já troca a arte pela foto.
+     * Foto do cartaz (design system, tela Eventos): URL pública da imagem já
+     * recomprimida no armazenamento (lib/armazenamento.ts). null = a arte gerada
+     * pela cor do evento. Duplicar o evento NÃO copia a foto: cada edição tem a
+     * sua arte, e duas linhas apontando para o mesmo arquivo apagariam uma a do
+     * outro ao trocar.
      */
     capaUrl: text('capa_url'),
     /** Soft delete. Evento arquivado sai de toda agregação. */

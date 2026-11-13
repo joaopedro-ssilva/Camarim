@@ -39,12 +39,22 @@ export default async function PaginaDeConfiguracoes() {
 
       <Vidro className="grid overflow-hidden lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex flex-col gap-5 px-7 py-7 sm:flex-row sm:items-center">
-          <span
-            aria-hidden
-            className="display grid size-21 shrink-0 place-items-center rounded-[var(--raio-grande)] border border-acento-borda bg-[rgba(188,242,63,0.1)] text-2xl font-extrabold text-acento shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_28px_-14px_rgba(188,242,63,0.6)]"
-          >
-            {iniciais(contexto.nomeOrganizacao)}
-          </span>
+          {contexto.logoUrl ? (
+            <span
+              aria-hidden
+              className="grid size-21 shrink-0 place-items-center overflow-hidden rounded-[var(--raio-grande)] border border-linha-forte bg-white/[0.04]"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- WebP já recomprimido no servidor (lib/imagem.ts). */}
+              <img src={contexto.logoUrl} alt="" className="size-full object-contain" />
+            </span>
+          ) : (
+            <span
+              aria-hidden
+              className="display grid size-21 shrink-0 place-items-center rounded-[var(--raio-grande)] border border-acento-borda bg-[rgba(188,242,63,0.1)] text-2xl font-extrabold text-acento shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_28px_-14px_rgba(188,242,63,0.6)]"
+            >
+              {iniciais(contexto.nomeOrganizacao)}
+            </span>
+          )}
           <div className="flex min-w-0 flex-col gap-3">
             <span className="rotulo">Organização</span>
             <h2 className="display truncate text-2xl font-extrabold leading-none text-tinta-forte">
@@ -98,6 +108,7 @@ export default async function PaginaDeConfiguracoes() {
             inicial={{
               nome: contexto.nomeOrganizacao,
               nomeFantasia: perfil.nomeFantasia,
+              logoUrl: perfil.logoUrl,
               timezone: perfil.timezone,
             }}
             podeEditar={podeExecutar(contexto, 'gerenciar_cadastros')}

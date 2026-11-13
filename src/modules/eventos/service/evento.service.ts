@@ -9,6 +9,8 @@ import {
 } from '@/lib/dates'
 import { naoEncontrado, regraDeNegocio } from '@/lib/erros'
 import { podeExecutar } from '@/lib/papeis'
+import { apagarImagem, guardarImagem } from '@/lib/armazenamento'
+import { prepararImagem } from '@/lib/imagem'
 import { bpsDePercentual, somarLista } from '@/lib/money'
 import { contextoComPermissao, getContextoOrg, type ContextoOrg } from '@/lib/tenant'
 import {
@@ -457,4 +459,50 @@ export async function duplicar(entradaBruta: EntradaDuplicarEvento): Promise<{
 export async function paraAgregacao(de: string, ate: string): Promise<EventoNaLista[]> {
   const eventos = await listar({ de, ate })
   return eventos.filter((evento) => entraNasAgregacoes(evento))
+}
+
+/**
+ * Troca a foto do cartaz. Editar o evento basta (`editar_evento`): é conteúdo
+ * do evento, e o membro restrito que o dono fez editor também pode — o RLS do
+ * UPDATE confere evento a evento (src/db/sql/acesso.sql).
+ *
+ * A ordem é a que não deixa lixo nem buraco: recomprime, guarda a imagem nova,
+ * grava a URL; se a gravação não passar (evento de outro, sem permissão), apaga
+ * a imagem que acabou de subir. A antiga só sai depois que a nova está no banco.
+ */
+export async function definirCapa(id: string, bytes: Buffer): Promise<{ capaUrl: string }> {
+  const contexto = await contextoComPermissao('editar_evento')
+  const imagem = await prepararImagem(bytes, 'capa')
+  const anterior = await obter(id)
+
+  const url = await guardarImagem(contexto.organizacaoId, 'capa', imagem)
+  try {
+    const alterou = await comOrg(contexto, (tx) =>
+      repositorio.atualizar(contexto.organizacaoId, tx, id, {
+        capaUrl: url,
+        atualizadoPor: contexto.usuarioId,
+      }),
+    )
+    if (!alterou) throw naoEncontrado('evento')
+  } catch (erro) {
+    await apagarImagem(url)
+    throw erro
+  }
+  await apagarImagem(anterior.capaUrl)
+  return { capaUrl: url }
+}
+
+/** Tira a foto: o cartaz volta à arte gerada pela cor do evento. */
+export async function removerCapa(id: string): Promise<{ capaUrl: null }> {
+  const contexto = await contextoComPermissao('editar_evento')
+  const anterior = await obter(id)
+  const alterou = await comOrg(contexto, (tx) =>
+    repositorio.atualizar(contexto.organizacaoId, tx, id, {
+      capaUrl: null,
+      atualizadoPor: contexto.usuarioId,
+    }),
+  )
+  if (!alterou) throw naoEncontrado('evento')
+  await apagarImagem(anterior.capaUrl)
+  return { capaUrl: null }
 }

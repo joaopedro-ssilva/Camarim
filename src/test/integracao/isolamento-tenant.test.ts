@@ -751,6 +751,15 @@ describe('acesso por evento', () => {
     expect(categorias.length).toBeGreaterThan(0)
   })
 
+  it('a tela pergunta o papel à mesma função que as policies usam', async () => {
+    const noLiberado = await comoR((tx) => repoEventos.papelNoEvento(a.organizacaoId, tx, a.eventoId))
+    expect(noLiberado).toBe('leitor')
+    const noSecreto = await comoR((tx) => repoEventos.papelNoEvento(a.organizacaoId, tx, outroEventoId))
+    expect(noSecreto).toBeNull()
+    const doDono = await comoDono((tx) => repoEventos.papelNoEvento(a.organizacaoId, tx, outroEventoId))
+    expect(doDono).toBe('editor')
+  })
+
   it('quem não está restrito continua vendo tudo', async () => {
     const doDono = await comoDono((tx) => tx.select({ id: esquema.evento.id }).from(esquema.evento))
     expect(doDono.map((e) => e.id).sort()).toEqual([a.eventoId, outroEventoId].sort())

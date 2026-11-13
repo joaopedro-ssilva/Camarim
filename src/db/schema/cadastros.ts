@@ -56,6 +56,11 @@ export const perfilOrganizacao = pgTable('perfil_organizacao', {
     .primaryKey()
     .references(() => organization.id, { onDelete: 'cascade' }),
   nomeFantasia: text('nome_fantasia'),
+  /**
+   * Logo da produtora no armazenamento de arquivos (lib/armazenamento.ts): a URL
+   * pública da imagem já recomprimida. null = o quadrado com as iniciais.
+   */
+  logoUrl: text('logo_url'),
   timezone: text('timezone').notNull().default('America/Sao_Paulo'),
 
   /**

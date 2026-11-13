@@ -7,7 +7,8 @@
  */
 import { NextResponse } from 'next/server'
 import { ZodError, type ZodType } from 'zod'
-import { ehErroApp, ehRecusaDeAcesso, ehViolacaoDeUnicidade } from './erros'
+import { ehErroApp, ehRecusaDeAcesso, ehViolacaoDeUnicidade, entradaInvalida } from './erros'
+import { TAMANHO_MAXIMO_DE_IMAGEM } from './tamanho-de-imagem'
 
 export interface CorpoDeErro {
   erro: string
@@ -95,6 +96,28 @@ export async function lerCorpo<T>(requisicao: Request, contrato: ZodType<T>): Pr
     ])
   }
   return contrato.parse(bruto)
+}
+
+/**
+ * Lê a imagem de um formulário multipart (campo `arquivo`). Recusa pelo tamanho
+ * declarado ANTES de ler o corpo, para um envio enorme não ocupar a função à toa.
+ * Conferir o que é o arquivo é com `lib/imagem.ts`, que decodifica de verdade.
+ */
+export async function lerImagem(requisicao: Request): Promise<Buffer> {
+  const declarado = Number(requisicao.headers.get('content-length') ?? 0)
+  if (declarado > TAMANHO_MAXIMO_DE_IMAGEM + 64 * 1024) {
+    throw entradaInvalida('a imagem passa de 4 MB')
+  }
+  let formulario: FormData
+  try {
+    formulario = await requisicao.formData()
+  } catch {
+    throw entradaInvalida('envie a imagem num formulário')
+  }
+  const arquivo = formulario.get('arquivo')
+  if (!(arquivo instanceof Blob)) throw entradaInvalida('escolha uma imagem')
+  if (arquivo.size > TAMANHO_MAXIMO_DE_IMAGEM) throw entradaInvalida('a imagem passa de 4 MB')
+  return Buffer.from(await arquivo.arrayBuffer())
 }
 
 /** Valida query string com o mesmo rigor do corpo. */

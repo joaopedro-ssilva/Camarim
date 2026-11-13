@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { CabecalhoDePagina, Rota } from '@/components/layout/cabecalho'
 import { useAtalho } from '@/components/ui/atalho'
 import { Etiqueta, Percentual, Valor, Vazio } from '@/components/ui/basicos'
@@ -23,8 +23,10 @@ import { IconeReticencias, Menu } from '@/components/ui/menu'
 import { FiltroSimples } from '@/components/ui/selecao'
 import { BarraDeVidro, CampoDeBusca, ControleSegmentado } from '@/components/ui/segmentado'
 import { useAvisos } from '@/components/ui/avisos'
+import { ModalEmBreve } from '@/components/ui/modal-em-breve'
+import { useImagensDisponiveis } from '@/components/providers/permissoes'
 import { dataISODeInstante, formatarDataCurta, formatarHora, type DataISO } from '@/lib/dates'
-import { buscar, criar, mensagemDoErro } from '@/lib/http'
+import { buscar, criar, enviarImagem, mensagemDoErro, remover as apagar } from '@/lib/http'
 import { chaves } from '@/lib/query'
 import { cn, plural } from '@/lib/ui'
 import { ACEITE_DE_CAPA, validarCapa } from '@/modules/eventos/capa'
@@ -184,6 +186,8 @@ export function ListaDeEventos({
         foto={fotos.previas[evento.id] ?? evento.capaUrl}
         podeEditar={podeEditar}
         aoPedirFoto={() => fotos.pedir(evento.id)}
+        aoRemoverFoto={evento.capaUrl ? () => fotos.remover(evento.id) : undefined}
+        enviandoFoto={fotos.enviando(evento.id)}
       />
     ))
   }
@@ -450,62 +454,115 @@ function apoioDasPassadas(eventos: EventoNaLista[]): string {
 }
 
 /**
- * Foto do cartaz — PRÉ-ESTRUTURA (ver modules/eventos/capa.ts).
+ * Foto do cartaz. Um seletor de arquivo para a tela inteira, e o envio por
+ * evento (`/api/eventos/[id]/capa`), que recomprime e guarda no Blob.
  *
- * Um seletor de arquivo para a tela inteira e uma prévia LOCAL por evento.
- * Nada vai ao servidor, e o aviso diz isso com todas as letras: ninguém pode
- * achar que a foto ficou salva e descobrir o contrário ao recarregar.
+ * Otimista como o resto (seção 7): a prévia local aparece no cartaz no mesmo
+ * quadro em que o arquivo é escolhido, e vira a URL de verdade quando o envio
+ * volta. Se o envio falhar, a prévia sai e o aviso diz por quê.
+ *
+ * Sem armazenamento neste ambiente, o botão abre o "Em breve" em vez de fingir.
  */
 function useFotosDoCartaz() {
   const avisos = useAvisos()
+  const clienteDeQuery = useQueryClient()
+  const imagensDisponiveis = useImagensDisponiveis()
   const entrada = useRef<HTMLInputElement>(null)
   const alvo = useRef<string | null>(null)
-  const criadas = useRef<string[]>([])
   const [previas, setPrevias] = useState<Record<string, string>>({})
+  const [emBreve, setEmBreve] = useState(false)
 
-  // Solta as URLs locais ao sair da tela; o navegador não faz isso sozinho.
-  useEffect(() => {
-    const lista = criadas.current
-    return () => lista.forEach((url) => URL.revokeObjectURL(url))
-  }, [])
+  function tirarPrevia(eventoId: string) {
+    setPrevias((atual) => {
+      const url = atual[eventoId]
+      if (url) URL.revokeObjectURL(url)
+      const { [eventoId]: _removida, ...resto } = atual
+      return resto
+    })
+  }
+
+  function gravarNoCache(eventoId: string, capaUrl: string | null) {
+    clienteDeQuery.setQueryData<EventoNaLista[]>(chaves.eventos(), (atual) =>
+      atual?.map((evento) => (evento.id === eventoId ? { ...evento, capaUrl } : evento)),
+    )
+  }
+
+  const enviar = useMutation({
+    mutationFn: ({ eventoId, arquivo }: { eventoId: string; arquivo: File }) =>
+      enviarImagem<{ capaUrl: string }>(`/api/eventos/${eventoId}/capa`, arquivo),
+    onSuccess: ({ capaUrl }, { eventoId }) => {
+      gravarNoCache(eventoId, capaUrl)
+      tirarPrevia(eventoId)
+    },
+    onError: (erro, { eventoId }) => {
+      tirarPrevia(eventoId)
+      avisos.falhou('Não consegui salvar a foto', mensagemDoErro(erro))
+    },
+  })
+
+  const remover = useMutation({
+    mutationFn: (eventoId: string) => apagar<{ capaUrl: null }>(`/api/eventos/${eventoId}/capa`),
+    onMutate: async (eventoId) => {
+      await clienteDeQuery.cancelQueries({ queryKey: chaves.eventos() })
+      const anterior = clienteDeQuery.getQueryData<EventoNaLista[]>(chaves.eventos())
+      gravarNoCache(eventoId, null)
+      return { anterior }
+    },
+    onError: (erro, _eventoId, contexto) => {
+      if (contexto?.anterior) clienteDeQuery.setQueryData(chaves.eventos(), contexto.anterior)
+      avisos.falhou('Não consegui tirar a foto', mensagemDoErro(erro))
+    },
+  })
 
   function pedir(eventoId: string) {
+    if (!imagensDisponiveis) {
+      setEmBreve(true)
+      return
+    }
     alvo.current = eventoId
     entrada.current?.click()
   }
 
   const seletor = (
-    <input
-      ref={entrada}
-      type="file"
-      accept={ACEITE_DE_CAPA}
-      className="sr-only"
-      tabIndex={-1}
-      aria-hidden
-      onChange={(evento) => {
-        const arquivo = evento.target.files?.[0]
-        const eventoId = alvo.current
-        evento.target.value = ''
-        if (!arquivo || !eventoId) return
-        const problema = validarCapa(arquivo)
-        if (problema) {
-          avisos.falhou('Não deu para usar essa imagem', problema)
-          return
-        }
-        const url = URL.createObjectURL(arquivo)
-        criadas.current.push(url)
-        setPrevias((atual) => ({ ...atual, [eventoId]: url }))
-        avisos.avisar({
-          tipo: 'neutro',
-          titulo: 'Prévia do cartaz',
-          detalhe:
-            'A foto ainda não é salva: ela some ao recarregar. O envio chega com o armazenamento de arquivos.',
-        })
-      }}
-    />
+    <>
+      <input
+        ref={entrada}
+        type="file"
+        accept={ACEITE_DE_CAPA}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(evento) => {
+          const arquivo = evento.target.files?.[0]
+          const eventoId = alvo.current
+          evento.target.value = ''
+          if (!arquivo || !eventoId) return
+          const problema = validarCapa(arquivo)
+          if (problema) {
+            avisos.falhou('Não deu para usar essa imagem', problema)
+            return
+          }
+          const url = URL.createObjectURL(arquivo)
+          setPrevias((atual) => ({ ...atual, [eventoId]: url }))
+          enviar.mutate({ eventoId, arquivo })
+        }}
+      />
+      <ModalEmBreve
+        aberto={emBreve}
+        aoFechar={() => setEmBreve(false)}
+        funcao="Foto do cartaz"
+        detalhe="Quando estiver no ar, a foto que você escolher fica guardada e aparece no cartaz do evento para toda a equipe."
+      />
+    </>
   )
 
-  return { previas, pedir, seletor }
+  return {
+    previas,
+    pedir,
+    remover: (eventoId: string) => remover.mutate(eventoId),
+    enviando: (eventoId: string) => enviar.isPending && enviar.variables?.eventoId === eventoId,
+    seletor,
+  }
 }
 
 /**

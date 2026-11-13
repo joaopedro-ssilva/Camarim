@@ -917,6 +917,11 @@ mesmo cartaz, no servidor e no cliente (`ui/cartaz.tsx`).
 
 ---
 
+**Superado em 2026-11-13 pela 1.46**: a foto sobe de verdade. A prévia local virou o estado
+otimista do envio, como este item previa.
+
+---
+
 ### 1.40 O cartaz cancelado cobria os próprios selos
 
 No modo Cartaz, o evento cancelado aparecia SEM o selo de data e sem "Cancelado", e com a arte
@@ -1122,6 +1127,59 @@ evento existe, não de quem ele é.
 
 ---
 
+### 1.46 Imagens: o servidor recomprime tudo, e o Blob é público de propósito
+
+Pedido do dono do produto (2026-11-13): subir a logo da produtora e a foto do cartaz. Upload
+estava na lista "fora do escopo" da especificação; entrou SÓ para esses dois usos. O comprovante
+de pagamento (1.38) continua guardando só o nome do arquivo.
+
+**Onde mora.** Vercel Blob, store `camarim-blob`, região GRU1. O store foi criado com o prefixo
+`BLOBCAMARIM_`, e o SDK só conhece os nomes sem prefixo — `lib/armazenamento.ts` passa a
+credencial de mão: token, se houver; senão OIDC (a função da Vercel tem o token dela) com o
+`storeId`. Sem segredo guardado em variável. Em desenvolvimento, sem Blob, a imagem vai para
+`.armazenamento-local/` (fora do git), servida por `/api/arquivos-locais`, que responde 404 em
+produção e não deixa o caminho sair da pasta.
+
+**O arquivo que chega nunca é o que se guarda.** `lib/imagem.ts` decodifica com o `sharp` e
+codifica de novo em WebP. Isso recusa o que não é imagem (extensão e `Content-Type` são o que
+o cliente diz), recusa SVG (imagem que roda script), joga fora EXIF e GPS da foto de celular
+(depois de usar a orientação), barra a bomba de descompressão (`limitInputPixels`) e reduz
+ao tamanho em que a imagem é mostrada: 1600×2000 no cartaz, 512×512 na logo. Uma foto de 8 MB
+vira ~150 KB; o plano grátis do Blob tem 1 GB.
+
+**Público, com nome impossível de adivinhar.** O Blob público serve a URL a quem a tiver, como
+qualquer site. Logo e cartaz são feitos para serem vistos; o caminho é
+`organizacoes/<org>/<logo|capa>/<uuid>.webp`. Nada financeiro passa por aqui — e não deve
+passar: comprovante de pagamento, se um dia subir, vai para store PRIVADO.
+
+**Nome novo a cada envio, nunca sobrescrever.** O cache é de um ano. Trocar o conteúdo debaixo
+de uma URL deixaria a foto velha no navegador e na CDN por horas.
+
+**A ordem não deixa lixo nem buraco.** Recomprime, guarda a imagem nova, grava a URL; se a
+gravação falhar (sem permissão, evento de outro), apaga a imagem recém-subida. A antiga só sai
+depois que a nova está no banco. Apagar é melhor esforço: imagem órfã custa centavos, um erro
+desfazendo a troca custaria a confiança. Excluir a ORGANIZAÇÃO apaga tudo dela no Blob
+(`afterDeleteOrganization`), porque a cascata do banco não alcança o armazenamento.
+
+**Duplicar evento não copia a foto.** Cada edição tem a sua arte, e duas linhas apontando para o
+mesmo arquivo apagariam uma a do outro ao trocar.
+
+**Quatro MB por envio, e a tela reduz antes.** O limite de corpo de uma função da Vercel é 4,5 MB.
+`enviarImagem` (lib/http.ts) reduz no navegador a foto acima de 1,5 MB; o servidor reduz de
+novo e é quem decide. O limite mora em `lib/tamanho-de-imagem.ts`, sem import: `lib/api.ts`
+é carregado por toda rota e não pode puxar o `sharp` junto.
+
+**Quem pode.** Logo: dono e gestor (`gerenciar_cadastros`). Foto do cartaz: quem edita o evento
+(`editar_evento`) — e o RLS do UPDATE confere evento a evento para o membro restrito (1.45). Na
+lista de eventos, o botão de foto segue o `podeEditar` da página (criar evento), então o membro
+restrito editor ainda não troca a foto pela lista.
+
+**Sem armazenamento neste ambiente** (produção sem Blob ligado), o botão abre o "Em breve" em vez
+de fingir, como as funções de e-mail.
+
+
+---
+
 
 ## Parte 2 — Pela frente
 
@@ -1136,8 +1194,9 @@ estar na lista "fora do escopo" da seção 2 da especificação. Três pontos de
 - **"Dá para trazer o que está na minha planilha?"** Também veio em branco. A resposta publicada
   é a que o 2.11 sustenta: não há importador; o caminho é lançar a festa mais antiga e duplicar.
 - **Promessas que o sistema cumpre só em parte.** A página fala em "comprovante" e em "foto" no
-  cartaz. As duas são pré-estrutura (1.38 e 1.39): o seletor existe, o arquivo não é guardado.
-  Ou se liga o armazenamento antes de divulgar a página, ou se ajusta o texto.
+  cartaz. A foto está ligada desde 2026-11-13 (1.46). O comprovante continua pré-estrutura
+  (1.38): o seletor existe, o arquivo não é guardado. Ou se liga o comprovante antes de divulgar
+  a página, ou se ajusta o texto.
 
 O preço (R$ 120/mês na beta) é texto: não há cobrança no sistema (2.10).
 

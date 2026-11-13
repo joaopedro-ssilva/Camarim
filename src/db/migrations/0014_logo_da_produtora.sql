@@ -1,0 +1,1 @@
+ALTER TABLE "perfil_organizacao" ADD COLUMN "logo_url" text;

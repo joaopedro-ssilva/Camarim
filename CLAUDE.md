@@ -338,8 +338,10 @@ Peças: `EmblemaDeEvento`, `PontoDeCategoria`, `ReguaDeCor` (`ui/identidade.tsx`
 se troca colada ao nome: o emblema ao lado do campo muda enquanto se digita, e as seis cores
 ficam logo abaixo.
 
-**Não há foto, e isso não é lacuna.** Upload está fora do escopo; iniciais em bloco de cor são
-o tratamento pretendido.
+**Imagem só em dois lugares: a logo da produtora e a foto do cartaz** (2026-11-13, a pedido do
+dono do produto). Sem elas, iniciais em bloco de cor e a arte gerada pela cor continuam sendo o
+tratamento pretendido, não um buraco. Emblema de evento, ponto de categoria e pessoa NÃO ganham
+foto. Toda imagem é recomprimida no servidor antes de ser guardada — DESAFIOS.md 1.46.
 
 ### Contraste em tabela
 
@@ -453,7 +455,7 @@ servidor e no cliente. **Toda camada de uma pilha em `grid-area: 1/1` é `relati
 opacidade criam contexto de empilhamento e, sem isso, a arte cobre o conteúdo (DESAFIOS.md 1.40).
 
 **Eventos tem dois modos, estado local:** Cartaz (padrão; Próximas e Passadas pelo dia civil,
-foto pré-estruturada — DESAFIOS.md 1.39) e Tabela (a leitura densa). **A entrada é sempre
+foto opcional que sobe para o Blob — DESAFIOS.md 1.46) e Tabela (a leitura densa). **A entrada é sempre
 escura**: o wrapper tem `data-tema="escuro"`, e o `:root` do globals.css também vale para esse
 atributo num elemento.
 
@@ -596,7 +598,7 @@ sozinha não vai encontrá-los:
 | Pagamento PARCIAL, forma de pagamento e comprovante (só a forma) | migration 0008, `custos/comprovante.ts`, `api/custos/[id]/pagamento` |
 | Canal de venda com taxa; receita com canal | migration 0008, DESAFIOS.md 1.37 |
 | Seletor de organização na barra lateral; dados e exclusão da organização | `layout/casca.tsx`, `components/organizacao/` |
-| Eventos em **cartaz** (modo padrão) com foto pré-estruturada | `eventos/cartaz-de-evento.tsx`, `ui/cartaz.tsx`, migration 0009 |
+| Eventos em **cartaz** (modo padrão), com foto opcional | `eventos/cartaz-de-evento.tsx`, `ui/cartaz.tsx`, migration 0009 |
 | Entrar com mural de cartazes, "manter conectado" e a mesma moldura em toda tela de auth | `app/(auth)/layout.tsx`, `layout/cartao-de-entrada.tsx` |
 | **Landing page** na rota `/` | `app/page.tsx`, `components/site/`, DESAFIOS.md 2.20 |
 | **Fila de pagamento da organização** (`/a-pagar`), atalho **P** | `components/contas/` |
@@ -609,6 +611,7 @@ sozinha não vai encontrá-los:
 | **Trocar a própria senha** em Configurações | `organizacao/alterar-senha.tsx` |
 | **Modal "Em breve"** nas funções que dependem de e-mail, enquanto não há Resend | `lib/email-disponivel.ts`, `ui/modal-em-breve.tsx` |
 | **Registro de atividade** (só o dono vê), escrito por gatilho do banco | `modules/auditoria`, `db/sql/auditoria.sql`, migration 0012, DESAFIOS.md 1.44 |
+| **Imagens**: logo da produtora e foto do cartaz, no Vercel Blob | `lib/armazenamento.ts`, `lib/imagem.ts`, migration 0014, DESAFIOS.md 1.46 |
 | **Acesso por evento**: o dono escolhe os eventos de cada membro, como editor ou leitor | `db/sql/acesso.sql`, `organizacao/acesso-por-evento.tsx`, migration 0013, DESAFIOS.md 1.45 |
 
 **Não há imposto no sistema**, por decisão do dono do produto (2026-11-12): um percentual sobre a
@@ -812,4 +815,5 @@ Antes de aplicar migration destrutiva em produção, teste num branch do Neon.
   antes.** Bilheteria, pagamento, upload de arquivo, integração com Meta/Instagram, ranking de
   engajamento, cursos, rateio de custo entre eventos, acesso de usuário externo, push, app
   nativo, offline, multi-idioma e multi-moeda estão todos fora. (A landing page também estava
-  na lista; entrou a pedido do dono do produto — ver DESAFIOS.md 2.20.)
+  na lista; entrou a pedido do dono do produto — ver DESAFIOS.md 2.20. Upload também, mas SÓ
+  para logo e foto do cartaz — DESAFIOS.md 1.46. Comprovante de pagamento continua só o nome.)

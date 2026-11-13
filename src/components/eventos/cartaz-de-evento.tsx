@@ -51,14 +51,19 @@ export function CartazDeEvento({
   foto,
   podeEditar,
   aoPedirFoto,
+  aoRemoverFoto,
+  enviandoFoto = false,
 }: {
   evento: EventoNaLista
   timezone: string
   hoje: DataISO
-  /** A foto a mostrar: a gravada ou a prévia local (pré-estrutura, ver capa.ts). */
+  /** A foto a mostrar: a gravada, ou a prévia local enquanto o envio não volta. */
   foto: string | null
   podeEditar: boolean
   aoPedirFoto: () => void
+  /** Só quando há foto GRAVADA: tirar a prévia de um envio em curso não faz sentido. */
+  aoRemoverFoto?: () => void
+  enviandoFoto?: boolean
 }) {
   const dia = dataISODeInstante(evento.dataInicio, timezone)
   const ehHoje = dia === hoje
@@ -92,8 +97,15 @@ export function CartazDeEvento({
       <div className="grid h-43 shrink-0">
         {foto ? (
           <>
-            {/* eslint-disable-next-line @next/next/no-img-element -- prévia local (blob:) e URL externa futura; next/image não otimiza nenhuma das duas. */}
-            <img src={foto} alt="" className="relative size-full object-cover [grid-area:1/1]" />
+            {/* eslint-disable-next-line @next/next/no-img-element -- prévia local (blob:) ou WebP já recomprimido no servidor (lib/imagem.ts): o otimizador do next/image só gastaria cota. */}
+            <img
+              src={foto}
+              alt=""
+              className={cn(
+                'relative size-full object-cover [grid-area:1/1] transition-opacity duration-[var(--dur-2)]',
+                enviandoFoto && 'opacity-60',
+              )}
+            />
             <span
               aria-hidden
               className="relative [grid-area:1/1]"
@@ -116,8 +128,18 @@ export function CartazDeEvento({
               className="pointer-events-none inline-flex h-9 items-center gap-2 rounded-[11px] group-hover/cartaz:pointer-events-auto border border-white/25 bg-[linear-gradient(180deg,rgba(255,255,255,0.18)_0%,rgba(255,255,255,0.06)_100%)] px-3.5 text-xs font-semibold text-[#f6f5fa] shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_8px_20px_-8px_rgba(0,0,0,0.6)] backdrop-blur-[14px]"
             >
               <IconeCamera className="size-4" />
-              {foto ? 'Trocar foto' : 'Adicionar foto'}
+              {enviandoFoto ? 'Enviando…' : foto ? 'Trocar foto' : 'Adicionar foto'}
             </button>
+            {aoRemoverFoto && !enviandoFoto ? (
+              <button
+                type="button"
+                onClick={aoRemoverFoto}
+                tabIndex={-1}
+                className="pointer-events-none ml-2 inline-flex h-9 items-center rounded-[11px] group-hover/cartaz:pointer-events-auto border border-white/25 bg-[rgba(11,10,17,0.55)] px-3 text-xs font-semibold text-[#f6f5fa] backdrop-blur-[14px]"
+              >
+                Remover
+              </button>
+            ) : null}
           </span>
         ) : null}
 

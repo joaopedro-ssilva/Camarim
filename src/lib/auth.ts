@@ -31,6 +31,7 @@ import {
 } from '@/db/schema'
 import { registrarNaEquipe } from './registro-de-equipe'
 import { esquecerAcessos } from './saida-da-equipe'
+import { apagarImagensDaOrganizacao } from './armazenamento'
 import {
   enviarConviteDeMembro,
   enviarRecuperacaoDeSenha,
@@ -187,6 +188,14 @@ export const auth = betterAuth({
        * ação. Quem agiu é o dono da sessão desta requisição.
        */
       organizationHooks: {
+        /*
+         * A cascata do banco apaga tudo da organização — menos as imagens, que
+         * moram no Blob, fora do banco. Sem isto, a logo e as fotos de uma
+         * produtora excluída ficariam públicas para sempre.
+         */
+        afterDeleteOrganization: async ({ organization: org }) => {
+          await apagarImagensDaOrganizacao(org.id)
+        },
         afterCreateInvitation: async ({ invitation: convite, inviter, organization: org }) => {
           await registrarNaEquipe({
             organizacaoId: org.id,

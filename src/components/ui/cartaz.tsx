@@ -4,8 +4,8 @@ import { cn } from '@/lib/ui'
 /**
  * A arte de cartaz: a cor de identidade do evento virando imagem.
  *
- * Não há foto (upload está fora do escopo), e o design resolve isso sem
- * placeholder cinza: dois focos de luz na cor da série, dois brilhos brancos,
+ * É o que o cartaz mostra quando o evento não tem foto (a foto é opcional,
+ * DESAFIOS.md 1.46), e o design resolve isso sem placeholder cinza: dois focos de luz na cor da série, dois brilhos brancos,
  * a retícula de impressão por cima e um degradê que funde a arte no card.
  * Cada evento tem um cartaz diferente, mas a SÉRIE se reconhece pela cor.
  *

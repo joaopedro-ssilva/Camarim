@@ -119,7 +119,16 @@ function visivel(destino: Destino, ajustes: AjustesDeTela, restrito: boolean): b
   return destino.ajuste === undefined || ajustes[destino.ajuste]
 }
 
-export function Casca({ contexto, children }: { contexto: ContextoOrg; children: ReactNode }) {
+export function Casca({
+  contexto,
+  imagensDisponiveis,
+  children,
+}: {
+  contexto: ContextoOrg
+  /** Há onde guardar imagem neste ambiente (lib/armazenamento.ts)? */
+  imagensDisponiveis: boolean
+  children: ReactNode
+}) {
   const caminho = usePathname()
   const router = useRouter()
   const { ajustes } = contexto
@@ -228,7 +237,10 @@ export function Casca({ contexto, children }: { contexto: ContextoOrg; children:
       </header>
 
       <main id="conteudo" tabIndex={-1} className="palco min-w-0 flex-1 pb-20 md:pb-0">
-        <ProvedorDePermissoes podeCadastrar={podeExecutar(contexto, 'gerenciar_cadastros')}>
+        <ProvedorDePermissoes
+          podeCadastrar={podeExecutar(contexto, 'gerenciar_cadastros')}
+          imagensDisponiveis={imagensDisponiveis}
+        >
           {children}
         </ProvedorDePermissoes>
       </main>
@@ -262,8 +274,30 @@ export function Casca({ contexto, children }: { contexto: ContextoOrg; children:
   )
 }
 
-/** Emblema da conta: as iniciais num quadrado lima suave. */
-function EmblemaDaConta({ texto, className }: { texto: string; className?: string }) {
+/** Emblema da conta: a logo da produtora, ou as iniciais num quadrado lima suave. */
+function EmblemaDaConta({
+  texto,
+  logo,
+  className,
+}: {
+  texto: string
+  logo?: string | null
+  className?: string
+}) {
+  if (logo) {
+    return (
+      <span
+        aria-hidden
+        className={cn(
+          'grid size-8 shrink-0 place-items-center overflow-hidden rounded-[9px] border border-linha-forte bg-white/[0.04]',
+          className,
+        )}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- WebP já recomprimido no servidor (lib/imagem.ts). */}
+        <img src={logo} alt="" className="size-full object-contain" />
+      </span>
+    )
+  }
   return (
     <span
       aria-hidden
@@ -311,7 +345,7 @@ function SeletorDeOrganizacao({ contexto, nome }: { contexto: ContextoOrg; nome:
           trocando && 'opacity-60',
         )}
       >
-        <EmblemaDaConta texto={nome} />
+        <EmblemaDaConta texto={nome} logo={contexto.logoUrl} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate text-sm font-semibold leading-tight text-tinta" title={nome}>
             {nome}

@@ -101,7 +101,8 @@ const CAMPO: Record<string, string> = {
   publico_cortesia: 'Cortesias',
   observacoes: 'Observações',
   observacao: 'Observação',
-  capa_url: 'Capa',
+  capa_url: 'Foto do cartaz',
+  logo_url: 'Logo',
   arquivado_em: 'Arquivado',
   cor: 'Cor',
   comprador: 'Comprador',
@@ -224,7 +225,7 @@ export function formatarValor(
     return valor.map((tipo) => deMapa(ROTULO_TIPO, tipo)).join(', ') || '—'
   }
   if (campo === 'cor') return ROTULO_DA_COR[corDeIdentidade(String(valor), '')]
-  if (campo === 'capa_url') return 'Definida'
+  if (campo === 'capa_url' || campo === 'logo_url') return 'Nova imagem'
   if (campo === 'papel') return deMapa(ROTULO_PAPEL_NO_EVENTO, valor)
 
   if (typeof valor === 'string') {

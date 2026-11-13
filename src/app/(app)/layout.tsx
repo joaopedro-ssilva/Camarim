@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { Casca } from '@/components/layout/casca'
+import { armazenamentoDisponivel } from '@/lib/armazenamento'
 import { ehErroApp } from '@/lib/erros'
 import { getContextoOrg } from '@/lib/tenant'
 
@@ -15,7 +16,11 @@ import { getContextoOrg } from '@/lib/tenant'
 export default async function LayoutDaAplicacao({ children }: { children: ReactNode }) {
   try {
     const contexto = await getContextoOrg()
-    return <Casca contexto={contexto}>{children}</Casca>
+    return (
+      <Casca contexto={contexto} imagensDisponiveis={armazenamentoDisponivel()}>
+        {children}
+      </Casca>
+    )
   } catch (erro) {
     if (ehErroApp(erro) && erro.codigo === 'sem_organizacao') {
       redirect('/criar-organizacao')

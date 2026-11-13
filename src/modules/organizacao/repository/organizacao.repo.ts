@@ -10,6 +10,7 @@ import type { ConviteVisivel, MembroVisivel } from '../types'
 
 export type LinhaDePerfil = AjustesDeTela & {
   nomeFantasia: string | null
+  logoUrl: string | null
   timezone: string
   criadoEm: Date
   onboardingEm: Date | null
@@ -22,6 +23,7 @@ export async function obterPerfil(
   const linhas = await executor
     .select({
       nomeFantasia: perfilOrganizacao.nomeFantasia,
+      logoUrl: perfilOrganizacao.logoUrl,
       timezone: perfilOrganizacao.timezone,
       criadoEm: perfilOrganizacao.criadoEm,
       usarOrcamento: perfilOrganizacao.usarOrcamento,
@@ -93,12 +95,13 @@ export async function marcarOnboarding(
 export async function atualizarPerfil(
   organizacaoId: string,
   executor: Executor,
-  dados: { nomeFantasia?: string | null; timezone?: string },
+  dados: { nomeFantasia?: string | null; timezone?: string; logoUrl?: string | null },
 ): Promise<void> {
   await executor
     .update(perfilOrganizacao)
     .set({
       ...(dados.nomeFantasia !== undefined && { nomeFantasia: dados.nomeFantasia }),
+      ...(dados.logoUrl !== undefined && { logoUrl: dados.logoUrl }),
       ...(dados.timezone !== undefined && { timezone: dados.timezone }),
     })
     .where(eq(perfilOrganizacao.organizacaoId, organizacaoId))

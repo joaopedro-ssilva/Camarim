@@ -6,6 +6,8 @@ import * as servicoDeCategorias from '@/modules/categorias/service/categoria.ser
 import { naoEncontrado, regraDeNegocio } from '@/lib/erros'
 import { dataISODeInstante } from '@/lib/dates'
 import { trocarPapelDoMembro } from '@/lib/papel-de-membro'
+import { apagarImagem, guardarImagem } from '@/lib/armazenamento'
+import { prepararImagem } from '@/lib/imagem'
 import * as servicoDeEventos from '@/modules/eventos/service/evento.service'
 import * as repoAcessos from '../repository/acesso.repo'
 import * as repositorio from '../repository/organizacao.repo'
@@ -55,6 +57,7 @@ export const CANAIS_PADRAO = ['Instagram', 'Stories', 'TikTok', 'WhatsApp'] as c
 
 export async function obterPerfil(): Promise<{
   nomeFantasia: string | null
+  logoUrl: string | null
   timezone: string
   criadoEm: Date | null
   ajustes: AjustesDeTela
@@ -66,6 +69,7 @@ export async function obterPerfil(): Promise<{
   )
   return {
     nomeFantasia: perfil?.nomeFantasia ?? null,
+    logoUrl: perfil?.logoUrl ?? null,
     timezone: perfil?.timezone ?? TIMEZONE_PADRAO,
     criadoEm: perfil?.criadoEm ?? null,
     ajustes: ajustesDaLinha(perfil),
@@ -322,4 +326,39 @@ export async function definirAcessoAoEvento(
       autorId: contexto.usuarioId,
     })
   })
+}
+
+/**
+ * Logo da produtora. Mesmo papel que mexe nos dados da organização
+ * (`gerenciar_cadastros`: dono e gestor). Mesma ordem da foto do cartaz
+ * (eventos/service `definirCapa`): a antiga só sai depois que a nova está no banco.
+ */
+export async function definirLogo(bytes: Buffer): Promise<{ logoUrl: string }> {
+  const contexto = await contextoComPermissao('gerenciar_cadastros')
+  const imagem = await prepararImagem(bytes, 'logo')
+  const anterior = await obterPerfil()
+
+  const url = await guardarImagem(contexto.organizacaoId, 'logo', imagem)
+  try {
+    await comOrg(contexto, async (tx) => {
+      await repositorio.garantirPerfil(contexto.organizacaoId, tx, TIMEZONE_PADRAO)
+      await repositorio.atualizarPerfil(contexto.organizacaoId, tx, { logoUrl: url })
+    })
+  } catch (erro) {
+    await apagarImagem(url)
+    throw erro
+  }
+  await apagarImagem(anterior.logoUrl)
+  return { logoUrl: url }
+}
+
+/** Volta ao quadrado com as iniciais. */
+export async function removerLogo(): Promise<{ logoUrl: null }> {
+  const contexto = await contextoComPermissao('gerenciar_cadastros')
+  const anterior = await obterPerfil()
+  await comOrg(contexto, (tx) =>
+    repositorio.atualizarPerfil(contexto.organizacaoId, tx, { logoUrl: null }),
+  )
+  await apagarImagem(anterior.logoUrl)
+  return { logoUrl: null }
 }

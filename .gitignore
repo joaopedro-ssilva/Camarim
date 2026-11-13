@@ -28,3 +28,6 @@ faculdade/
 # Dump de dados de cliente para a importação (Produtora Zeta). Dado real de
 # terceiro — valores de cachê, vendas, contatos — não entra em repositório.
 migracao/
+
+# Imagens enviadas em desenvolvimento, sem Vercel Blob (lib/armazenamento.ts).
+.armazenamento-local/
