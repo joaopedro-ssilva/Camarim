@@ -558,7 +558,7 @@ quebrado sobreviveram em todas as telas por duas rodadas. Leia o console junto: 
 
 | Fase | Situação | Onde o código mora | Divergiu do plano? |
 |---|---|---|---|
-| 0 | **parcial** | `db/`, `lib/`, `eslint.config.mjs`, `instrumentation*.ts`, `vercel.json` | **Em parte.** Neon (`sa-east-1`) e Vercel (`gru1`, fixado em `vercel.json`) **estão no ar** como demo, com os migrations e o seed aplicados e o RLS provado no banco de verdade. Falta o Sentry, que segue no-op sem DSN, e o domínio próprio. DESAFIOS.md 1.41 e 2.12. |
+| 0 | **parcial** | `db/`, `lib/`, `eslint.config.mjs`, `instrumentation*.ts`, `vercel.json` | **Em parte.** Neon (`sa-east-1`), Vercel (`gru1`, fixado em `vercel.json`), Resend e Vercel Blob **estão no ar** como demo — ver "Produção hoje" abaixo. Falta o Sentry, que segue no-op sem DSN, e o domínio próprio. DESAFIOS.md 1.41 e 2.12. |
 | 1 | pronto | `modules/{pessoas,categorias,canais,locais}`, `components/cadastros/` | Ganhou um cadastro a mais que o plano: **locais** (migrations 0006 e 0007). |
 | 2 | pronto | `modules/eventos`, `components/eventos/` | Ganhou editar evento (nome, cor, data, situação), que o plano não previa. |
 | 3 | pronto | `components/grades/grade-de-custos.tsx` | Não. Grade de desktop e cartão de celular, como pedido. |
@@ -577,6 +577,26 @@ tem pendência.
 
 Esta distinção existe porque "pronto" chapado nas onze linhas escondia justamente o que falta
 para o sistema rodar fora desta máquina.
+
+### Produção hoje (2026-11-13)
+
+| Peça | Estado |
+|---|---|
+| Site | `https://camarim-demo.vercel.app`, deploy a cada push em `main` |
+| Banco | Neon, **migrations até a 0014** aplicadas, com `rls.sql`, `acesso.sql`, `constraints.sql` e `auditoria.sql` |
+| E-mail | Resend com subdomínio verificado da empresa do dono do produto; `RESEND_API_KEY` e `EMAIL_REMETENTE` na Vercel. Entrega provada para `delivered@resend.dev` — os modais "Em breve" de e-mail sumiram |
+| Imagens | Vercel Blob `camarim-blob` (GRU1), OIDC com `BLOBCAMARIM_STORE_ID`. Envio, recompressão e exclusão provados no site publicado |
+| Sentry | não ligado (sem DSN) |
+| Domínio próprio | não há |
+
+**Subir mudança que tem migration: migration no Neon PRIMEIRO, push depois.** O código novo
+consulta tabela e coluna que só existem depois dela; na ordem inversa, toda tela quebra até a
+migration rodar. A ordem certa não quebra nada: o código antigo ignora o que é novo no banco.
+A credencial de DDL do Neon fica em `.env.neon.local` (fora do git):
+`set -a; . ./.env.neon.local; set +a; npm run db:migrate`.
+
+**Pendente de segurança:** a senha do `neondb_owner` apareceu numa conversa de desenvolvimento e
+precisa ser trocada no painel do Neon (e o `.env.neon.local`, atualizado).
 
 ### Depois das dez fases
 
@@ -609,7 +629,7 @@ sozinha não vai encontrá-los:
 | **Cadastro rápido sem sair da tela**: local no formulário do evento, categoria no "Adicionar" das grades, pessoa na célula | `cadastros/formulario-de-{local,categoria,pessoa}.tsx`, `grades/adicionar-por-categoria.tsx` |
 | **Perguntas do primeiro acesso em modal obrigatório** | `organizacao/primeiras-perguntas.tsx`, montado por `layout/casca.tsx` |
 | **Trocar a própria senha** em Configurações | `organizacao/alterar-senha.tsx` |
-| **Modal "Em breve"** nas funções que dependem de e-mail, enquanto não há Resend | `lib/email-disponivel.ts`, `ui/modal-em-breve.tsx` |
+| **Modal "Em breve"** nas funções que dependem de e-mail ou de armazenamento, quando o ambiente não os tem | `lib/email-disponivel.ts`, `lib/armazenamento.ts`, `ui/modal-em-breve.tsx` |
 | **Registro de atividade** (só o dono vê), escrito por gatilho do banco | `modules/auditoria`, `db/sql/auditoria.sql`, migration 0012, DESAFIOS.md 1.44 |
 | **Imagens**: logo da produtora e foto do cartaz, no Vercel Blob | `lib/armazenamento.ts`, `lib/imagem.ts`, migration 0014, DESAFIOS.md 1.46 |
 | **Acesso por evento**: o dono escolhe os eventos de cada membro, como editor ou leitor | `db/sql/acesso.sql`, `organizacao/acesso-por-evento.tsx`, migration 0013, DESAFIOS.md 1.45 |
