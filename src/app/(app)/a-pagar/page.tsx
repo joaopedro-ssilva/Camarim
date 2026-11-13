@@ -41,7 +41,7 @@ export default async function PaginaDeContasAPagar() {
     <FilaDePagamento
       inicial={contas}
       hoje={hojeISO(contexto.timezone)}
-      podeEditar={podeExecutar(contexto.papel, 'editar_dados')}
+      podeEditar={podeExecutar(contexto, 'editar_dados')}
     />
   )
 }

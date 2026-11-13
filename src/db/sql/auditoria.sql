@@ -69,6 +69,7 @@ declare
   v_usuario_nome text;
   v_evento uuid;
   v_evento_nome text;
+  v_rotulo text;
   chave text;
 begin
   if tg_op = 'DELETE' then
@@ -82,6 +83,15 @@ begin
   -- cada linha dessa cascata seria escrever o que vai ser apagado no mesmo
   -- instante — e a inserção falharia pela chave estrangeira.
   if not exists (select 1 from organization where id = v_org) then
+    return null;
+  end if;
+
+  -- Fora do contexto desta organização só chega cascata vinda de tabela sem
+  -- RLS — o caso real é EXCLUIR UM USUÁRIO, que leva junto as liberações de
+  -- acesso dele. A policy de inserção recusaria a anotação e, com ela, a
+  -- exclusão inteira. A aplicação não escreve dado de organização sem contexto
+  -- (o RLS não deixa), então o que se deixa de anotar aqui é só essa cascata.
+  if nullif(current_setting('app.organizacao_id', true), '')::uuid is distinct from v_org then
     return null;
   end if;
 
@@ -127,6 +137,13 @@ begin
     select nome into v_evento_nome from evento where id = v_evento;
   end if;
 
+  -- Liberação de acesso fala de uma PESSOA: o rótulo é o nome dela.
+  if tg_table_name in ('acesso_a_evento', 'membro_restrito') then
+    select name into v_rotulo from "user" where id = (completo->>'usuario_id')::uuid;
+  else
+    v_rotulo := coalesce(completo->>'nome', completo->>'descricao', completo->>'titulo');
+  end if;
+
   insert into registro_de_alteracao (
     organizacao_id, usuario_id, usuario_nome, tabela, registro_id, acao, rotulo,
     evento_id, evento_nome, antes, depois
@@ -137,7 +154,7 @@ begin
     tg_table_name,
     case when completo ? 'id' then (completo->>'id')::uuid end,
     v_acao,
-    coalesce(completo->>'nome', completo->>'descricao', completo->>'titulo'),
+    v_rotulo,
     v_evento,
     v_evento_nome,
     v_antes,

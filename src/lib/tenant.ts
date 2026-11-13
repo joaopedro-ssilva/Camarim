@@ -14,7 +14,7 @@ import { cache } from 'react'
 import { and, asc, eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { comOrg, semEscopo } from '@/db/escopo'
-import { member, organization, perfilOrganizacao } from '@/db/schema'
+import { member, membroRestrito, organization, perfilOrganizacao } from '@/db/schema'
 import { auth } from './auth'
 import { naoAutenticado, semOrganizacao, semPermissao } from './erros'
 import { ehPapelValido, fraseDaAcao, podeExecutar, type Acao, type Papel } from './papeis'
@@ -25,6 +25,12 @@ export interface ContextoOrg {
   organizacaoId: string
   usuarioId: string
   papel: Papel
+  /**
+   * O dono limitou esta pessoa a eventos escolhidos (src/db/sql/acesso.sql)? O
+   * banco já recorta o que ela vê; isto serve para a TELA não oferecer o que
+   * o banco vai recusar — criar evento, cadastros, Mensal.
+   */
+  restrito: boolean
   nomeOrganizacao: string
   /** Nome curto da barra lateral e do seletor. null = usa o nome da organização. */
   nomeFantasia: string | null
@@ -118,7 +124,8 @@ export const getContextoOrg = cache(async (): Promise<ContextoOrg> => {
    * que a seção 7 do CLAUDE.md documenta, e `cache()` a deduplica.
    */
   const organizacaoId = encontrado.organizacaoId
-  const perfil = await comOrg(organizacaoId, async (tx) => {
+  const ehDono = encontrado.papel === 'owner'
+  const { perfil, restrito } = await comOrg(organizacaoId, async (tx) => {
     const linhas = await tx
       .select({
         timezone: perfilOrganizacao.timezone,
@@ -136,13 +143,30 @@ export const getContextoOrg = cache(async (): Promise<ContextoOrg> => {
       .from(perfilOrganizacao)
       .where(eq(perfilOrganizacao.organizacaoId, organizacaoId))
       .limit(1)
-    return linhas[0] ?? null
+    // Mesma transação, mesma ida ao banco. O dono nunca é restrito — a função
+    // do banco ignora a linha dele também.
+    const restricao = ehDono
+      ? []
+      : await tx
+          .select({ id: membroRestrito.id })
+          .from(membroRestrito)
+          .where(
+            and(
+              eq(membroRestrito.organizacaoId, organizacaoId),
+              eq(membroRestrito.usuarioId, usuarioId),
+            ),
+          )
+          .limit(1)
+    return { perfil: linhas[0] ?? null, restrito: restricao.length > 0 }
   })
+
+  const ajustes = ajustesDaLinha(perfil)
 
   return {
     organizacaoId,
     usuarioId,
     papel: ehPapelValido(encontrado.papel) ? encontrado.papel : 'member',
+    restrito,
     nomeOrganizacao: encontrado.nomeOrganizacao,
     nomeFantasia: perfil?.nomeFantasia ?? null,
     timezone: perfil?.timezone ?? TIMEZONE_PADRAO,
@@ -150,7 +174,10 @@ export const getContextoOrg = cache(async (): Promise<ContextoOrg> => {
     emailUsuario: sessao.user.email,
     // Organização sem linha de perfil ainda — o instante entre criar e
     // `prepararOrganizacao` — cai no padrão, que é ver tudo.
-    ajustes: ajustesDaLinha(perfil),
+    // O Mensal é custo fixo da produtora inteira, que o membro restrito não vê
+    // (o banco devolve zero linha). Esconder a tela evita uma página vazia que
+    // pareceria "não há custos fixos".
+    ajustes: restrito ? { ...ajustes, mostrarMensal: false } : ajustes,
     onboardingEm: perfil?.onboardingEm ?? null,
   }
 })
@@ -172,7 +199,7 @@ export async function getContextoOpcional(): Promise<ContextoOrg | null> {
  * Só existe aqui: nenhum componente decide permissão.
  */
 export function exigirPapel(contexto: ContextoOrg, acao: Acao): void {
-  if (!podeExecutar(contexto.papel, acao)) {
+  if (!podeExecutar(contexto, acao)) {
     throw semPermissao(fraseDaAcao(acao))
   }
 }

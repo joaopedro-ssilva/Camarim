@@ -3,7 +3,11 @@ import { TIMEZONE_PADRAO } from '@/lib/dates'
 import { contextoComPermissao, getContextoOrg } from '@/lib/tenant'
 import * as servicoDeCanais from '@/modules/canais/service/canal.service'
 import * as servicoDeCategorias from '@/modules/categorias/service/categoria.service'
-import { naoEncontrado } from '@/lib/erros'
+import { naoEncontrado, regraDeNegocio } from '@/lib/erros'
+import { dataISODeInstante } from '@/lib/dates'
+import { trocarPapelDoMembro } from '@/lib/papel-de-membro'
+import * as servicoDeEventos from '@/modules/eventos/service/evento.service'
+import * as repoAcessos from '../repository/acesso.repo'
 import * as repositorio from '../repository/organizacao.repo'
 import {
   ajustesDaLinha,
@@ -12,8 +16,13 @@ import {
   type AjustesDeTela,
   type EntradaAtualizarAjustes,
   type EntradaAtualizarDadosDaOrganizacao,
+  definirAcessoAoEvento as definirAcessoAoEvento_,
+  definirModoDeAcesso as definirModoDeAcesso_,
+  idDaUrl,
+  type EntradaDefinirAcessoAoEvento,
+  type EntradaDefinirModoDeAcesso,
 } from '../schema'
-import type { EquipeVisivel } from '../types'
+import type { EquipeVisivel, EventoParaAcesso } from '../types'
 
 /**
  * Cadastros padrão da seção 9 da especificação.
@@ -174,10 +183,18 @@ export async function prepararOrganizacao(): Promise<{
  */
 export async function equipe(): Promise<EquipeVisivel> {
   const contexto = await getContextoOrg()
-  return comOrg(contexto, async (tx) => ({
-    membros: await repositorio.listarMembros(contexto.organizacaoId, tx),
-    convites: await repositorio.listarConvites(contexto.organizacaoId, tx),
-  }))
+  return comOrg(contexto, async (tx) => {
+    const membros = await repositorio.listarMembros(contexto.organizacaoId, tx)
+    const restricoes = await repoAcessos.resumoDeRestricoes(contexto.organizacaoId, tx)
+    return {
+      membros: membros.map((membro) => ({
+        ...membro,
+        restrito: restricoes.has(membro.usuarioId),
+        eventosLiberados: restricoes.get(membro.usuarioId) ?? 0,
+      })),
+      convites: await repositorio.listarConvites(contexto.organizacaoId, tx),
+    }
+  })
 }
 
 /**
@@ -199,4 +216,110 @@ export async function conviteAberto(
   const convite = await semEscopo((banco) => repositorio.convitePorId(banco, id))
   if (!convite) return null
   return { ...convite, expirado: convite.expiraEm.getTime() < Date.now() }
+}
+
+/**
+ * Muda o ACESSO de um membro: gestor, visualizador ou por evento.
+ *
+ * Só o dono (`gerenciar_membros`), e o banco confere de novo: as policies de
+ * acesso.sql só deixam o dono escrever em `membro_restrito`.
+ *
+ * Não é uma transação só — o papel mora no Better Auth, que tem a própria
+ * conexão. Então a ordem é a que deixa o meio do caminho SEGURO: para restringir,
+ * primeiro a restrição, depois o papel; para liberar, primeiro o papel, depois
+ * a restrição. Se a segunda parte falhar, a pessoa fica com MENOS acesso do que
+ * devia, nunca com mais.
+ */
+export async function definirModoDeAcesso(
+  membroIdBruto: string,
+  entradaBruta: EntradaDefinirModoDeAcesso,
+): Promise<void> {
+  const contexto = await contextoComPermissao('gerenciar_membros')
+  const membroId = idDaUrl.parse(membroIdBruto)
+  const { acesso } = definirModoDeAcesso_.parse(entradaBruta)
+
+  const membro = await comOrg(contexto, (tx) =>
+    repoAcessos.membroPorId(contexto.organizacaoId, tx, membroId),
+  )
+  if (!membro) throw naoEncontrado('membro')
+  if (membro.papel === 'owner') {
+    throw regraDeNegocio('o dono vê e edita tudo, e é quem libera o acesso dos outros')
+  }
+
+  if (acesso === 'por_evento') {
+    await comOrg(contexto, (tx) =>
+      repoAcessos.restringir(contexto.organizacaoId, tx, membro.usuarioId, contexto.usuarioId),
+    )
+    if (membro.papel !== 'member') await trocarPapelDoMembro(membroId, 'member')
+    return
+  }
+
+  if (membro.papel !== acesso) await trocarPapelDoMembro(membroId, acesso)
+  await comOrg(contexto, (tx) =>
+    repoAcessos.liberarTudo(contexto.organizacaoId, tx, membro.usuarioId),
+  )
+}
+
+/**
+ * Os eventos da produtora, cada um com o papel deste membro nele — a janela
+ * "quais eventos esta pessoa vê". Arquivados ficam de fora: liberar um evento
+ * que ninguém mais abre não tem efeito que se veja.
+ */
+export async function eventosDoMembro(membroIdBruto: string): Promise<EventoParaAcesso[]> {
+  const contexto = await contextoComPermissao('gerenciar_membros')
+  const membroId = idDaUrl.parse(membroIdBruto)
+  const membro = await comOrg(contexto, (tx) =>
+    repoAcessos.membroPorId(contexto.organizacaoId, tx, membroId),
+  )
+  if (!membro) throw naoEncontrado('membro')
+
+  const [eventos, acessos] = await Promise.all([
+    servicoDeEventos.listar({}),
+    comOrg(contexto, (tx) =>
+      repoAcessos.acessosDoUsuario(contexto.organizacaoId, tx, membro.usuarioId),
+    ),
+  ])
+  const papelPorEvento = new Map(acessos.map((acesso) => [acesso.eventoId, acesso.papel]))
+
+  return eventos
+    .map((evento) => ({
+      id: evento.id,
+      nome: evento.nome,
+      cor: evento.cor,
+      dia: dataISODeInstante(evento.dataInicio, contexto.timezone),
+      status: evento.status,
+      papel: papelPorEvento.get(evento.id) ?? null,
+    }))
+    .sort((a, b) => b.dia.localeCompare(a.dia))
+}
+
+/** Libera, troca ou tira (`papel: null`) o acesso de um membro a um evento. */
+export async function definirAcessoAoEvento(
+  membroIdBruto: string,
+  eventoIdBruto: string,
+  entradaBruta: EntradaDefinirAcessoAoEvento,
+): Promise<void> {
+  const contexto = await contextoComPermissao('gerenciar_membros')
+  const membroId = idDaUrl.parse(membroIdBruto)
+  const eventoId = idDaUrl.parse(eventoIdBruto)
+  const { papel } = definirAcessoAoEvento_.parse(entradaBruta)
+  // O evento tem de ser DESTA organização: `obter` lê dentro do escopo e diz
+  // "não encontrado" para o resto. O banco confere de novo pela chave composta
+  // acesso_a_evento_evento_da_organizacao (constraints.sql).
+  if (papel !== null) await servicoDeEventos.obter(eventoId)
+
+  await comOrg(contexto, async (tx) => {
+    const membro = await repoAcessos.membroPorId(contexto.organizacaoId, tx, membroId)
+    if (!membro) throw naoEncontrado('membro')
+    if (papel === null) {
+      await repoAcessos.removerAcesso(contexto.organizacaoId, tx, eventoId, membro.usuarioId)
+      return
+    }
+    await repoAcessos.definirAcesso(contexto.organizacaoId, tx, {
+      eventoId,
+      usuarioId: membro.usuarioId,
+      papel,
+      autorId: contexto.usuarioId,
+    })
+  })
 }

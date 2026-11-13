@@ -12,6 +12,10 @@ export interface MembroVisivel {
   email: string
   papel: string
   desde: Date
+  /** O dono limitou esta pessoa a eventos escolhidos. */
+  restrito: boolean
+  /** Quantos eventos foram liberados para ela (só faz sentido se restrito). */
+  eventosLiberados: number
 }
 
 export interface ConviteVisivel {
@@ -26,4 +30,16 @@ export interface ConviteVisivel {
 export interface EquipeVisivel {
   membros: MembroVisivel[]
   convites: ConviteVisivel[]
+}
+
+/** Um evento na janela de "quais eventos esta pessoa vê". */
+export interface EventoParaAcesso {
+  id: string
+  nome: string
+  cor: string | null
+  /** Dia civil do início, no fuso da organização: 'AAAA-MM-DD'. */
+  dia: string
+  status: string
+  /** O papel dela no evento; null = não vê. */
+  papel: 'editor' | 'leitor' | null
 }

@@ -1054,6 +1054,74 @@ vazia diz isso.
 
 ---
 
+### 1.45 Acesso por evento: o banco recorta, e as policies só podem fechar
+
+Pedido do dono do produto: escolher, para cada membro, quais eventos ele vê, e se edita ou só
+lê cada um. Caso típico: o promoter que cuida da "Sexta Baile" não deve ver o cachê de outra
+festa nem o aluguel da casa.
+
+**Por que no banco, e não no service.** A pergunta "quais eventos" está em toda leitura — Início,
+Comparativo, Contas a pagar, CSV, ponto de equilíbrio, a lista, a busca. Filtrar no service
+seria repetir um `where` em cada uma, e o primeiro esquecido mostraria o dinheiro de uma festa
+para quem não devia vê-la. No banco, toda tela recorta sozinha, inclusive as que ainda não
+existem.
+
+**As policies são RESTRICTIVE.** O Postgres junta permissivas com OU e restritivas com E.
+`rls.sql` continua dando a porta da organização (permissiva); `acesso.sql` só acrescenta
+restritivas. Consequência que vale ouro: **nenhum erro em acesso.sql abre dado de outra
+produtora** — no pior caso, esconde dado demais da própria.
+
+**Falha fechada para tabela nova.** A varredura classifica toda tabela com `organizacao_id`:
+as do evento (recorte por evento), os cadastros e o perfil (o restrito lê, não escreve), as de
+regra própria, e o RESTO — que recebe "membro restrito não toca". Tabela nova que ninguém
+classificou fica invisível para o restrito, em vez de aparecer inteira.
+
+**Funções `security definer`** (`usuario_restrito`, `papel_no_evento`, `papel_na_campanha`,
+`pode_gerir_acessos`) leem `membro_restrito`, `acesso_a_evento` e `member` sem passar pelas
+policies. Sem isso, a policy de `acesso_a_evento` consultaria a própria tabela e entraria em
+laço. Elas só devolvem booleano ou papel, e só sobre a própria transação. `(select …)` em volta
+de `usuario_restrito()` vira initPlan: o Postgres calcula uma vez por consulta, não por linha.
+
+**Cinco decisões que o desenho tomou:**
+
+1. **Sem autor, ninguém é restrito.** Seed, script e a leitura do perfil em `getContextoOrg`
+   rodam sem `app.usuario_id` e passam. É o mesmo "Sistema" do registro de atividade (1.44) e só
+   existe no servidor. Todo service de tela passa o contexto (1.44), então todo pedido de tela
+   tem autor.
+2. **O dono nunca é restrito**, nem com uma linha esquecida em `membro_restrito`: a função
+   confere `member.role`. Ele é quem destrava; trancá-lo deixaria a produtora sem saída.
+3. **Só o dono concede.** Escrever em `membro_restrito` e `acesso_a_evento` exige
+   `pode_gerir_acessos()`. O restrito não se libera, e o gestor também não.
+4. **Membro restrito não cria, não duplica, não arquiva e não exclui evento.** A ideia inicial
+   era "quem cria ganha acesso", mas o INSERT do evento é checado antes de existir liberação
+   para ele, e as saídas (gatilho que se auto-concede, chave adiada) abriam caminho para alguém
+   se dar acesso a evento alheio. Criar evento é ato da produtora; o dono cria e libera.
+5. **Papel `member` por baixo.** "Por evento" grava a restrição E rebaixa o papel para
+   `member`. Se a restrição sumir por qualquer motivo, a pessoa cai em "só vê", nunca em "edita
+   tudo". A ordem das duas escritas segue o mesmo princípio: restringe antes de trocar o papel,
+   e troca o papel antes de liberar.
+
+**A tela só não oferece o que o banco recusaria.** `podeExecutar` (lib/papeis.ts) ganhou o
+membro restrito; Cadastros e Mensal somem do menu e respondem 404; o "cadastrar novo" dentro
+das grades some (`usePodeCadastrar`); a página do evento pergunta o papel à MESMA função das
+policies (`papel_no_evento`), para tela e banco nunca discordarem. Recusa de policy (42501)
+vira 403 com mensagem em `lib/api.ts`, nunca 500.
+
+**Contas a pagar da organização** fica só leitura para o restrito: a fila mistura eventos, e
+pagar se faz na aba do próprio evento, onde o papel é um só.
+
+**Armadilha que apareceu no caminho:** excluir um USUÁRIO apaga em cascata as liberações dele,
+e o gatilho do registro (1.44) tentava anotar essa exclusão sem contexto de organização — a
+policy recusava a anotação e, com ela, a exclusão do usuário inteira. O gatilho agora não anota
+o que chega fora do contexto da própria organização (só cascata de tabela sem RLS chega assim).
+
+**A integridade da liberação** tem chave composta: `acesso_a_evento (evento_id, organizacao_id)`
+referencia `evento (id, organizacao_id)` (constraints.sql). A chave simples só garantia que o
+evento existe, não de quem ele é.
+
+
+---
+
 
 ## Parte 2 — Pela frente
 

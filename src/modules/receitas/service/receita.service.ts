@@ -23,7 +23,7 @@ export async function listarDoEvento(eventoId: string): Promise<ReceitaVisivel[]
 }
 
 export async function criar(entradaBruta: EntradaCriarReceita): Promise<ReceitaVisivel> {
-  const contexto = await contextoComPermissao('editar_dados')
+  const contexto = await contextoComPermissao('editar_evento')
   const entrada = criarReceita.parse(entradaBruta)
 
   await servicoDeCategorias.existeComNatureza(entrada.categoriaId, 'receita')
@@ -54,7 +54,7 @@ export async function atualizar(
   id: string,
   entradaBruta: EntradaAtualizarReceita,
 ): Promise<ReceitaVisivel> {
-  const contexto = await contextoComPermissao('editar_dados')
+  const contexto = await contextoComPermissao('editar_evento')
   const entrada = atualizarReceita.parse(entradaBruta)
 
   if (entrada.categoriaId) {
@@ -86,7 +86,7 @@ export async function atualizar(
 }
 
 export async function excluir(id: string): Promise<void> {
-  const contexto = await contextoComPermissao('editar_dados')
+  const contexto = await contextoComPermissao('editar_evento')
   await comOrg(contexto, async (tx) => {
     const removeu = await repositorio.excluir(contexto.organizacaoId, tx, id)
     if (!removeu) throw naoEncontrado('receita')
@@ -94,7 +94,7 @@ export async function excluir(id: string): Promise<void> {
 }
 
 export async function reordenar(entradaBruta: EntradaReordenarReceitas): Promise<void> {
-  const contexto = await contextoComPermissao('editar_dados')
+  const contexto = await contextoComPermissao('editar_evento')
   const entrada = reordenarReceitas.parse(entradaBruta)
 
   await comOrg(contexto, async (tx) => {

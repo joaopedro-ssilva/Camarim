@@ -26,8 +26,9 @@ import {
 import { useTema } from '@/components/providers/tema'
 import { authClient, signOut } from '@/lib/auth-client'
 import { PrimeirasPerguntas } from '@/components/organizacao/primeiras-perguntas'
-import { podeExecutar, ROTULO_PAPEL } from '@/lib/papeis'
+import { podeExecutar, rotuloDoAcesso } from '@/lib/papeis'
 import type { ContextoOrg } from '@/lib/tenant'
+import { ProvedorDePermissoes } from '@/components/providers/permissoes'
 import type { AjustesDeTela, NomeDeAjuste } from '@/lib/ajustes'
 import { cn, iniciais } from '@/lib/ui'
 
@@ -108,8 +109,13 @@ function estaAtivo(caminho: string, destino: Destino): boolean {
   return caminho === prefixo || caminho.startsWith(`${prefixo}/`)
 }
 
-/** Destino sem ajuste, ou destino cujo ajuste está ligado. */
-function visivel(destino: Destino, ajustes: AjustesDeTela): boolean {
+/**
+ * Destino sem ajuste, ou destino cujo ajuste está ligado. Cadastros some para o
+ * membro restrito a eventos escolhidos: a rota responde 404 para ele (o layout
+ * de /cadastros), e item de menu que leva a 404 é pior que item nenhum.
+ */
+function visivel(destino: Destino, ajustes: AjustesDeTela, restrito: boolean): boolean {
+  if (restrito && (destino.prefixo ?? destino.href).startsWith('/cadastros')) return false
   return destino.ajuste === undefined || ajustes[destino.ajuste]
 }
 
@@ -127,13 +133,13 @@ export function Casca({ contexto, children }: { contexto: ContextoOrg; children:
     () =>
       GRUPOS.map((grupo) => ({
         ...grupo,
-        destinos: grupo.destinos.filter((destino) => visivel(destino, ajustes)),
+        destinos: grupo.destinos.filter((destino) => visivel(destino, ajustes, contexto.restrito)),
       })).filter((grupo) => grupo.destinos.length > 0),
-    [ajustes],
+    [ajustes, contexto.restrito],
   )
   const noCelular = useMemo(
-    () => NO_CELULAR.filter((destino) => visivel(destino, ajustes)),
-    [ajustes],
+    () => NO_CELULAR.filter((destino) => visivel(destino, ajustes, contexto.restrito)),
+    [ajustes, contexto.restrito],
   )
 
   useAtalho('i', () => router.push('/dashboard'), {
@@ -175,7 +181,7 @@ export function Casca({ contexto, children }: { contexto: ContextoOrg; children:
    * a outra tela também monta a casca. Só para quem decide pela organização.
    */
   const deveResponder =
-    contexto.onboardingEm === null && podeExecutar(contexto.papel, 'gerenciar_cadastros')
+    contexto.onboardingEm === null && podeExecutar(contexto, 'gerenciar_cadastros')
 
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
@@ -222,7 +228,9 @@ export function Casca({ contexto, children }: { contexto: ContextoOrg; children:
       </header>
 
       <main id="conteudo" tabIndex={-1} className="palco min-w-0 flex-1 pb-20 md:pb-0">
-        {children}
+        <ProvedorDePermissoes podeCadastrar={podeExecutar(contexto, 'gerenciar_cadastros')}>
+          {children}
+        </ProvedorDePermissoes>
       </main>
 
       {deveResponder ? <PrimeirasPerguntas /> : null}
@@ -469,7 +477,7 @@ function RodapeDoUsuario({ contexto }: { contexto: ContextoOrg }) {
         <span className="block truncate text-sm font-semibold text-tinta" title={contexto.emailUsuario}>
           {contexto.nomeUsuario}
         </span>
-        <span className="mt-0.5 block text-2xs text-tinta3">{ROTULO_PAPEL[contexto.papel]}</span>
+        <span className="mt-0.5 block text-2xs text-tinta3">{rotuloDoAcesso(contexto)}</span>
       </span>
       <MenuDoUsuario contexto={contexto} />
     </div>

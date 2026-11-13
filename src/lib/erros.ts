@@ -85,3 +85,18 @@ export function ehViolacaoDeUnicidade(valor: unknown): boolean {
     (valor as { code?: string }).code === '23505'
   )
 }
+
+/**
+ * O banco recusou por policy (42501): a linha não passa no RLS. Com a aplicação
+ * certa, só acontece quando o membro restrito tenta escrever num evento em que
+ * é leitor, ou fora dos que lhe foram liberados (src/db/sql/acesso.sql). O
+ * Drizzle embrulha o erro do pg em `cause`.
+ */
+export function ehRecusaDeAcesso(valor: unknown): boolean {
+  const codigo = (erro: unknown) =>
+    typeof erro === 'object' && erro !== null && 'code' in erro
+      ? (erro as { code?: string }).code
+      : undefined
+  const causa = typeof valor === 'object' && valor !== null ? (valor as { cause?: unknown }).cause : undefined
+  return codigo(valor) === '42501' || codigo(causa) === '42501'
+}

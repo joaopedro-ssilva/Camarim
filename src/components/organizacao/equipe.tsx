@@ -11,10 +11,17 @@ import { ModalEmBreve } from '@/components/ui/modal-em-breve'
 import { useEmailDisponivel } from '@/components/providers/email'
 import { authClient, mensagemDeAuth } from '@/lib/auth-client'
 import { formatarDataCurta } from '@/lib/dates'
-import { buscar } from '@/lib/http'
+import { atualizar, buscar, mensagemDoErro } from '@/lib/http'
 import { DESCRICAO_PAPEL, ROTULO_PAPEL, type Papel } from '@/lib/papeis'
 import { chaves } from '@/lib/query'
+import {
+  DESCRICAO_MODO_DE_ACESSO,
+  MODOS_DE_ACESSO,
+  ROTULO_MODO_DE_ACESSO,
+  type ModoDeAcesso,
+} from '@/modules/organizacao/schema'
 import type { EquipeVisivel, MembroVisivel } from '@/modules/organizacao/types'
+import { AcessoPorEvento } from './acesso-por-evento'
 import { reidratarEquipe, type EquipeSerializada } from '@/modules/organizacao/wire'
 import { cn, iniciais } from '@/lib/ui'
 
@@ -104,6 +111,47 @@ export function Equipe({
     onError: (falha) => avisos.falhou('Não consegui remover', falha.message),
   })
 
+  /** De quem é a janela "quais eventos esta pessoa vê" aberta agora. */
+  const [escolhendoEventos, setEscolhendoEventos] = useState<MembroVisivel | null>(null)
+
+  const mudarAcesso = useMutation({
+    mutationFn: ({ membro, acesso }: { membro: MembroVisivel; acesso: ModoDeAcesso }) =>
+      atualizar(`/api/equipe/${membro.id}`, { acesso }),
+    onMutate: async ({ membro, acesso }) => {
+      await clienteDeQuery.cancelQueries({ queryKey: chaves.membros(), exact: true })
+      const antes = clienteDeQuery.getQueryData<EquipeVisivel>(chaves.membros())
+      clienteDeQuery.setQueryData<EquipeVisivel>(chaves.membros(), (atual) =>
+        atual
+          ? {
+              ...atual,
+              membros: atual.membros.map((item) =>
+                item.id === membro.id
+                  ? {
+                      ...item,
+                      restrito: acesso === 'por_evento',
+                      papel: acesso === 'por_evento' ? 'member' : acesso,
+                    }
+                  : item,
+              ),
+            }
+          : atual,
+      )
+      return { antes }
+    },
+    onSuccess: (_resposta, { membro, acesso }) => {
+      // Acabou de virar "por evento" sem nenhum evento: a pessoa não vê nada
+      // até alguém escolher. Abre a escolha já, em vez de deixar o dono achar.
+      if (acesso === 'por_evento' && membro.eventosLiberados === 0) {
+        setEscolhendoEventos({ ...membro, restrito: true })
+      }
+    },
+    onError: (falha, _variaveis, contexto) => {
+      if (contexto?.antes) clienteDeQuery.setQueryData(chaves.membros(), contexto.antes)
+      avisos.falhou('Não consegui mudar o acesso', mensagemDoErro(falha))
+    },
+    onSettled: () => clienteDeQuery.invalidateQueries({ queryKey: chaves.membros(), exact: true }),
+  })
+
   return (
     <section id="membros" className="solido scroll-mt-6 overflow-hidden rounded-[var(--raio-grande)]">
       <header className="px-6 pb-4 pt-5">
@@ -133,10 +181,45 @@ export function Equipe({
                 <span className="block truncate text-xs text-tinta3">
                   {membro.email} · desde {formatarDataCurta(membro.desde)}
                 </span>
+                {membro.restrito ? (
+                  podeGerenciar ? (
+                    <button
+                      type="button"
+                      onClick={() => setEscolhendoEventos(membro)}
+                      className="alvo-de-toque mt-0.5 text-xs font-semibold text-acento hover:underline"
+                    >
+                      {rotuloDeEventos(membro.eventosLiberados)} · Escolher eventos
+                    </button>
+                  ) : (
+                    <span className="mt-0.5 block text-xs text-tinta2">
+                      {rotuloDeEventos(membro.eventosLiberados)}
+                    </span>
+                  )
+                ) : null}
               </span>
-              <Etiqueta tom={membro.papel === 'owner' ? 'acento' : 'neutro'} comPonto>
-                {ROTULO_PAPEL[membro.papel as Papel] ?? membro.papel}
-              </Etiqueta>
+              {podeGerenciar && membro.papel !== 'owner' ? (
+                <select
+                  value={modoDoMembro(membro)}
+                  onChange={(evento) =>
+                    mudarAcesso.mutate({ membro, acesso: evento.target.value as ModoDeAcesso })
+                  }
+                  aria-label={`Acesso de ${membro.nome}`}
+                  title={DESCRICAO_MODO_DE_ACESSO[modoDoMembro(membro)]}
+                  className="h-9 rounded-[var(--raio-pequeno)] border border-linha-forte bg-afundado px-2.5 text-xs font-semibold text-tinta [&>option]:bg-realce"
+                >
+                  {MODOS_DE_ACESSO.map((modo) => (
+                    <option key={modo} value={modo}>
+                      {ROTULO_MODO_DE_ACESSO[modo]}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <Etiqueta tom={membro.papel === 'owner' ? 'acento' : 'neutro'} comPonto>
+                  {membro.restrito
+                    ? ROTULO_MODO_DE_ACESSO.por_evento
+                    : (ROTULO_PAPEL[membro.papel as Papel] ?? membro.papel)}
+                </Etiqueta>
+              )}
               {podeGerenciar && membro.papel !== 'owner' ? (
                 <Menu
                   titulo={membro.nome}
@@ -267,6 +350,9 @@ export function Equipe({
         </Etiqueta>
         <span className="text-xs text-tinta2">{DESCRICAO_PAPEL[papelDoUsuario]}.</span>
       </footer>
+      {escolhendoEventos ? (
+        <AcessoPorEvento membro={escolhendoEventos} aoFechar={() => setEscolhendoEventos(null)} />
+      ) : null}
       <ModalEmBreve
         aberto={emBreve}
         aoFechar={() => setEmBreve(false)}
@@ -275,4 +361,15 @@ export function Equipe({
       />
     </section>
   )
+}
+
+/** Gestor, visualizador ou por evento — o que o seletor mostra. */
+function modoDoMembro(membro: MembroVisivel): ModoDeAcesso {
+  if (membro.restrito) return 'por_evento'
+  return membro.papel === 'admin' ? 'admin' : 'member'
+}
+
+function rotuloDeEventos(quantos: number): string {
+  if (quantos === 0) return 'Nenhum evento liberado'
+  return quantos === 1 ? 'Vê 1 evento' : `Vê ${quantos} eventos`
 }

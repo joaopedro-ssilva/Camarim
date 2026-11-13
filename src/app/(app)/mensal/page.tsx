@@ -71,7 +71,7 @@ export default async function PaginaMensal() {
       meses={meses}
       mesCorrente={{ ano: agora.ano, mes: agora.mes }}
       timezone={contexto.timezone}
-      podeEditar={podeExecutar(contexto.papel, 'editar_dados')}
+      podeEditar={podeExecutar(contexto, 'editar_dados')}
     />
   )
 }

@@ -76,7 +76,7 @@ export default async function PaginaDeLocais() {
     <ListaDeLocais
       inicial={locais}
       historico={historico}
-      podeEditar={podeExecutar(contexto.papel, 'gerenciar_cadastros')}
+      podeEditar={podeExecutar(contexto, 'gerenciar_cadastros')}
     />
   )
 }

@@ -1,53 +1,16 @@
-'use client'
-
-import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { notFound } from 'next/navigation'
 import type { ReactNode } from 'react'
-import { cn } from '@/lib/ui'
+import { getContextoOrg } from '@/lib/tenant'
+import { NavegacaoDeCadastros } from './navegacao'
 
 /**
- * Cadastros globais: o que é digitado uma vez e reusado em todo evento.
- *
- * Aqui as seções SÃO rotas, e não abas de estado local, porque são quatro telas
- * independentes que a pessoa acessa direto por link — diferente das abas do
- * evento, que compartilham o mesmo dado carregado uma vez.
+ * Cadastros são da produtora inteira. Membro restrito a eventos escolhidos usa
+ * categoria, pessoa e local para lançar no evento dele — pela lista de escolha
+ * da grade —, mas não abre estas telas: o banco não o deixaria mudar nada nelas
+ * (src/db/sql/acesso.sql), e o menu também não as mostra (layout/casca.tsx).
  */
-const SECOES = [
-  { href: '/cadastros/pessoas', rotulo: 'Pessoas' },
-  { href: '/cadastros/categorias', rotulo: 'Categorias' },
-  { href: '/cadastros/locais', rotulo: 'Locais' },
-  { href: '/cadastros/canais', rotulo: 'Canais' },
-] as const
-
-export default function LayoutDeCadastros({ children }: { children: ReactNode }) {
-  const caminho = usePathname()
-
-  return (
-    <>
-      <div className="mx-auto w-full max-w-rota px-4 pt-4 sm:px-10 sm:pt-5">
-        <nav className="flex gap-7 overflow-x-auto border-b border-linha">
-          {SECOES.map((secao) => {
-            const ativa = caminho === secao.href
-            return (
-              <Link
-                key={secao.href}
-                href={secao.href}
-                aria-current={ativa ? 'page' : undefined}
-                className={cn(
-                  '-mb-px shrink-0 border-b-2 pb-3 pt-1.5 text-base transition-colors',
-                  'duration-[var(--dur-1)]',
-                  ativa
-                    ? 'border-acento font-semibold text-tinta-forte'
-                    : 'border-transparent font-medium text-tinta3 hover:text-tinta2',
-                )}
-              >
-                {secao.rotulo}
-              </Link>
-            )
-          })}
-        </nav>
-      </div>
-      {children}
-    </>
-  )
+export default async function LayoutDeCadastros({ children }: { children: ReactNode }) {
+  const contexto = await getContextoOrg()
+  if (contexto.restrito) notFound()
+  return <NavegacaoDeCadastros>{children}</NavegacaoDeCadastros>
 }

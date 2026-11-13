@@ -37,7 +37,7 @@ const usuarioApp = new URL(urlApp).username
 const usuarioAdmin = new URL(urlAdmin).username
 const senhaApp = decodeURIComponent(new URL(urlApp).password)
 
-const ARQUIVOS_SQL = ['rls.sql', 'constraints.sql', 'auditoria.sql']
+const ARQUIVOS_SQL = ['rls.sql', 'acesso.sql', 'constraints.sql', 'auditoria.sql']
 
 const pool = new Pool({ connectionString: urlAdmin, max: 1, application_name: 'camarim-migrate' })
 

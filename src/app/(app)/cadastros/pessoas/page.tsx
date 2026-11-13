@@ -13,7 +13,7 @@ export default async function PaginaDePessoas() {
   return (
     <ListaDePessoas
       inicial={pessoas}
-      podeEditar={podeExecutar(contexto.papel, 'gerenciar_cadastros')}
+      podeEditar={podeExecutar(contexto, 'gerenciar_cadastros')}
     />
   )
 }

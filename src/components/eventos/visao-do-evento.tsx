@@ -71,6 +71,7 @@ export function VisaoDoEvento({
   pessoas,
   timezone,
   podeEditar,
+  podeGerir,
   referenciaDeTicket,
   cronograma,
   canais,
@@ -84,6 +85,11 @@ export function VisaoDoEvento({
   pessoas: PessoaParaSelecao[]
   timezone: string
   podeEditar: boolean
+  /**
+   * Duplicar e arquivar: atos da produtora, não do evento. Membro restrito que
+   * o dono fez editor edita o evento e não faz nenhum dos dois.
+   */
+  podeGerir: boolean
   referenciaDeTicket: { centavos: number; eventoNome: string } | null
   cronograma: Cronograma
   canais: CanalVisivel[]
@@ -260,7 +266,7 @@ export function VisaoDoEvento({
                   rotulo: 'Duplicar edição',
                   icone: <IconeDuplicar />,
                   aoEscolher: () => setDuplicando(true),
-                  desabilitado: !podeEditar,
+                  desabilitado: !podeGerir,
                 },
                 {
                   rotulo: 'Exportar contas',
@@ -274,7 +280,7 @@ export function VisaoDoEvento({
                   icone: <IconeLixeira />,
                   aoEscolher: () => arquivar.mutate(),
                   perigo: true,
-                  desabilitado: !podeEditar,
+                  desabilitado: !podeGerir,
                 },
               ]}
             />
@@ -459,7 +465,7 @@ export function VisaoDoEvento({
              */
             router.refresh()
           }}
-          aoArquivar={() => arquivar.mutate()}
+          aoArquivar={podeGerir ? () => arquivar.mutate() : undefined}
         />
       ) : null}
 

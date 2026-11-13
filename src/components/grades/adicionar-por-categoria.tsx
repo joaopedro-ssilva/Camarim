@@ -6,6 +6,7 @@ import { IconeChevronBaixo, IconeMais } from '@/components/ui/icones'
 import { PontoDeCategoria } from '@/components/ui/identidade'
 import { Menu, type ItemDeMenu } from '@/components/ui/menu'
 import type { CategoriaVisivel } from '@/modules/categorias/types'
+import { usePodeCadastrar } from '@/components/providers/permissoes'
 
 /**
  * "Adicionar custo" / "Adicionar receita" que pergunta EM QUAL categoria.
@@ -38,18 +39,24 @@ export function AdicionarPorCategoria({
   className?: string
   icone?: ReactNode
 }) {
+  // Membro restrito a eventos escolhidos lança com as categorias que existem.
+  const podeCadastrar = usePodeCadastrar()
   const itens: ItemDeMenu[] = [
     ...categorias.map((categoria) => ({
       rotulo: categoria.nome,
       icone: <PontoDeCategoria nome={categoria.nome} cor={categoria.cor} />,
       aoEscolher: () => aoEscolher(categoria.id),
     })),
-    {
-      rotulo: 'Nova categoria…',
-      icone: <IconeMais />,
-      separado: true,
-      aoEscolher: aoCriarCategoria,
-    },
+    ...(podeCadastrar
+      ? [
+          {
+            rotulo: 'Nova categoria…',
+            icone: <IconeMais />,
+            separado: true,
+            aoEscolher: aoCriarCategoria,
+          },
+        ]
+      : []),
   ]
 
   return (

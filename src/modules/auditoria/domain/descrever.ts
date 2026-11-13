@@ -26,7 +26,7 @@ import {
 import { ROTULO_NATUREZA, ROTULO_USO } from '@/modules/categorias/schema'
 import { ROTULO_TIPO_CANAL } from '@/modules/canais/schema'
 import { ROTULO_TIPO } from '@/modules/pessoas/schema'
-import { ROTULO_AJUSTE, ROTULO_FUSO } from '@/modules/organizacao/schema'
+import { ROTULO_AJUSTE, ROTULO_FUSO, ROTULO_PAPEL_NO_EVENTO } from '@/modules/organizacao/schema'
 import type { AcaoRegistrada } from '../schema'
 
 /** O mínimo de uma linha do registro que a descrição precisa. */
@@ -126,6 +126,7 @@ const CAMPO: Record<string, string> = {
   timezone: 'Fuso horário',
   onboarding_em: 'Perguntas iniciais',
   role: 'Papel',
+  papel: 'Acesso',
 }
 
 /**
@@ -142,6 +143,7 @@ const ESCONDIDOS = new Set([
   'organization_id',
   'user_id',
   'created_at',
+  'usuario_id',
 ])
 
 /** Campos com ID de cadastro: o nome vem de `nomes`, resolvido no service. */
@@ -223,6 +225,7 @@ export function formatarValor(
   }
   if (campo === 'cor') return ROTULO_DA_COR[corDeIdentidade(String(valor), '')]
   if (campo === 'capa_url') return 'Definida'
+  if (campo === 'papel') return deMapa(ROTULO_PAPEL_NO_EVENTO, valor)
 
   if (typeof valor === 'string') {
     // `data_inicio` é instante no evento e dia civil na campanha: decide pelo formato.
@@ -248,6 +251,7 @@ function camposDeResumo(tabela: string, linha: Record<string, unknown>): string[
   if (tabela === 'evento' && linha.data_inicio) campos.unshift('data_inicio')
   if (tabela === 'member' && linha.role) campos.push('role')
   if (tabela === 'invitation' && linha.role) campos.push('role')
+  if (tabela === 'acesso_a_evento' && linha.papel) campos.push('papel')
   return campos
 }
 
@@ -261,12 +265,28 @@ function fraseDaEquipe(registro: RegistroParaDescrever): string {
   return 'mudou o papel de'
 }
 
+/**
+ * Acesso por evento (src/db/sql/acesso.sql). O alvo é a PESSOA — o gatilho grava
+ * o nome dela no rótulo —, e o evento vem ao lado, como em qualquer linha.
+ */
+function fraseDoAcesso(registro: RegistroParaDescrever): string {
+  if (registro.tabela === 'membro_restrito') {
+    return registro.acao === 'excluiu'
+      ? 'liberou todos os eventos para'
+      : 'limitou a eventos escolhidos o acesso de'
+  }
+  if (registro.acao === 'criou') return 'liberou o evento para'
+  if (registro.acao === 'excluiu') return 'tirou do evento'
+  return 'mudou o acesso ao evento de'
+}
+
 export function descrever(registro: RegistroParaDescrever, opcoes: OpcoesDeFormato): Descricao {
   const { tabela, acao } = registro
   const ehEquipe = tabela === 'member' || tabela === 'invitation'
 
   let frase: string
   if (ehEquipe) frase = fraseDaEquipe(registro)
+  else if (tabela === 'acesso_a_evento' || tabela === 'membro_restrito') frase = fraseDoAcesso(registro)
   else if (tabela === 'perfil_organizacao') frase = 'alterou os ajustes da organização'
   else frase = `${VERBO[acao]} ${COISA[tabela] ?? 'um registro'}`
 

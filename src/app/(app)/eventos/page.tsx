@@ -27,7 +27,7 @@ export default async function PaginaDeEventos({
     searchParams,
   ])
 
-  const podeEditar = podeExecutar(contexto.papel, 'editar_dados')
+  const podeEditar = podeExecutar(contexto, 'editar_dados')
 
   return (
     <ListaDeEventos

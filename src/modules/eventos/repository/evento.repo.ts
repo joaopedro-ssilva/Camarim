@@ -422,3 +422,22 @@ export async function copiarCampanha(
 
   return { campanhaCopiada: true, postsCopiados: posts.rowCount ?? 0 }
 }
+
+/**
+ * O papel de quem está na transação neste evento, pela MESMA função que as
+ * policies usam (src/db/sql/acesso.sql) — a tela e o banco não podem discordar
+ * sobre quem edita. 'editor' para quem não está restrito; null se não vê.
+ */
+export async function papelNoEvento(
+  organizacaoId: string,
+  executor: Executor,
+  id: string,
+): Promise<'editor' | 'leitor' | null> {
+  const linhas = await executor
+    .select({ papel: sql<string | null>`public.papel_no_evento(${evento.id})` })
+    .from(evento)
+    .where(and(eq(evento.organizacaoId, organizacaoId), eq(evento.id, id)))
+    .limit(1)
+  const papel = linhas[0]?.papel
+  return papel === 'editor' || papel === 'leitor' ? papel : null
+}

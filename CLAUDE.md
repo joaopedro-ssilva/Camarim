@@ -188,6 +188,12 @@ não é teórico — foi exatamente o que aconteceu na primeira tentativa aqui (
 `rolbypassrls = true`, e papel com `BYPASSRLS` **não é alcançado nem por `FORCE ROW LEVEL
 SECURITY`**. Separar `camarim_app` lá é obrigatório, não cautela. DESAFIOS.md 1.41.
 
+**Camada 3 — acesso por evento.** O dono pode limitar um membro a eventos escolhidos, como editor
+ou leitor (`db/sql/acesso.sql`). São policies **RESTRICTIVE** por cima do isolamento: só podem
+FECHAR, nunca abrir dado de outra produtora. Toda tela recorta sozinha — Início, Comparativo, CSV —,
+e tabela nova que ninguém classificou fica INVISÍVEL para o restrito, não aberta. A tela pergunta o
+papel à mesma função das policies (`papel_no_evento`). DESAFIOS.md 1.45 antes de mexer.
+
 `npm run test:integracao` prova as duas camadas com banco de verdade e **é bloqueante no CI**.
 Ele também falha se aparecer um repository novo sem cobertura.
 
@@ -603,6 +609,7 @@ sozinha não vai encontrá-los:
 | **Trocar a própria senha** em Configurações | `organizacao/alterar-senha.tsx` |
 | **Modal "Em breve"** nas funções que dependem de e-mail, enquanto não há Resend | `lib/email-disponivel.ts`, `ui/modal-em-breve.tsx` |
 | **Registro de atividade** (só o dono vê), escrito por gatilho do banco | `modules/auditoria`, `db/sql/auditoria.sql`, migration 0012, DESAFIOS.md 1.44 |
+| **Acesso por evento**: o dono escolhe os eventos de cada membro, como editor ou leitor | `db/sql/acesso.sql`, `organizacao/acesso-por-evento.tsx`, migration 0013, DESAFIOS.md 1.45 |
 
 **Não há imposto no sistema**, por decisão do dono do produto (2026-11-12): um percentual sobre a
 receita bruta inteira errava mais do que acertava — ingresso de plataforma já chega líquido, e o

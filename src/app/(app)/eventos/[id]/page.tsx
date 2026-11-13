@@ -36,8 +36,17 @@ export default async function PaginaDoEvento({ params }: Contexto) {
   const contexto = await getContextoOrg()
 
   try {
-    const [evento, custos, receitas, categorias, pessoas, referenciaDeTicket, cronograma, canais] =
-      await Promise.all([
+    const [
+      evento,
+      custos,
+      receitas,
+      categorias,
+      pessoas,
+      referenciaDeTicket,
+      cronograma,
+      canais,
+      papel,
+    ] = await Promise.all([
         servicoDeEventos.obter(id),
         servicoDeCustos.listarDoEvento(id),
         servicoDeReceitas.listarDoEvento(id),
@@ -48,6 +57,7 @@ export default async function PaginaDoEvento({ params }: Contexto) {
         // O cronograma vem junto: trocar de aba não pode buscar nada (seção 9).
         servicoDeCronograma.doEvento(id),
         servicoDeCanais.listar({}),
+        servicoDeEventos.meuPapelNoEvento(id),
       ])
 
     return (
@@ -63,7 +73,8 @@ export default async function PaginaDoEvento({ params }: Contexto) {
         canais={canais}
         timezone={contexto.timezone}
         ajustes={contexto.ajustes}
-      podeEditar={podeExecutar(contexto.papel, 'editar_dados')}
+        podeEditar={papel === 'editor'}
+        podeGerir={podeExecutar(contexto, 'editar_dados')}
       />
     )
   } catch (erro) {

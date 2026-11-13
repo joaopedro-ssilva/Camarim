@@ -7,7 +7,7 @@
  */
 import { NextResponse } from 'next/server'
 import { ZodError, type ZodType } from 'zod'
-import { ehErroApp, ehViolacaoDeUnicidade } from './erros'
+import { ehErroApp, ehRecusaDeAcesso, ehViolacaoDeUnicidade } from './erros'
 
 export interface CorpoDeErro {
   erro: string
@@ -60,6 +60,12 @@ export async function responder<T>(
       return NextResponse.json(
         { erro: 'já existe um registro com esses dados', codigo: 'conflito' },
         { status: 409 },
+      )
+    }
+    if (ehRecusaDeAcesso(erro)) {
+      return NextResponse.json(
+        { erro: 'seu acesso a este evento não permite essa mudança', codigo: 'sem_permissao' },
+        { status: 403 },
       )
     }
     // Nada de vazar detalhe de banco para a tela.

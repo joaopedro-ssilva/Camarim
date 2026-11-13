@@ -88,7 +88,7 @@ export async function atualizar(
  * a releitura devolve a que venceu.
  */
 export async function garantirCategoriaDeVendaExterna(): Promise<CategoriaVisivel> {
-  const contexto = await contextoComPermissao('editar_dados')
+  const contexto = await contextoComPermissao('editar_evento')
 
   return comOrg(contexto, async (tx) => {
     const existentes = await repositorio.listar(contexto.organizacaoId, tx, {

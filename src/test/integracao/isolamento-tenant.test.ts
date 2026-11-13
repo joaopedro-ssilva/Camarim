@@ -36,6 +36,7 @@ import * as repoOrganizacao from '@/modules/organizacao/repository/organizacao.r
 import * as repoRecorrentes from '@/modules/recorrentes/repository/recorrente.repo'
 import * as repoCronograma from '@/modules/cronograma/repository/cronograma.repo'
 import * as repoAuditoria from '@/modules/auditoria/repository/auditoria.repo'
+import * as repoAcessos from '@/modules/organizacao/repository/acesso.repo'
 
 interface Cenario {
   organizacaoId: string
@@ -668,6 +669,253 @@ describe('registro de atividade', () => {
 })
 
 /**
+ * Acesso por evento (src/db/sql/acesso.sql). O cenário: na organização A, a
+ * pessoa R é restrita e só foi chamada para a "Festa a"; existe uma segunda
+ * festa que ela não pode nem saber que existe. G é gestora da A, sem restrição.
+ *
+ * Tudo aqui roda com o AUTOR na transação, que é o que a aplicação faz: a
+ * restrição é de pessoa, não de organização.
+ */
+describe('acesso por evento', () => {
+  let restritoId: string
+  let gestorId: string
+  let outroEventoId: string
+  let outroCustoId: string
+  const comoR = <T>(executar: Parameters<typeof comOrg<T>>[1]) =>
+    comOrg<T>({ organizacaoId: a.organizacaoId, usuarioId: restritoId }, executar)
+  const comoDono = <T>(executar: Parameters<typeof comOrg<T>>[1]) =>
+    comOrg<T>({ organizacaoId: a.organizacaoId, usuarioId: a.usuarioId }, executar)
+
+  beforeAll(async () => {
+    restritoId = await criarUsuario('restrito')
+    gestorId = await criarUsuario('gestor')
+    await semEscopo((banco) =>
+      banco.insert(esquema.member).values([
+        { organizationId: a.organizacaoId, userId: restritoId, role: 'member' },
+        { organizationId: a.organizacaoId, userId: gestorId, role: 'admin' },
+      ]),
+    )
+    await comoDono(async (tx) => {
+      outroEventoId = await repoEventos.inserir(a.organizacaoId, tx, {
+        nome: 'Festa secreta',
+        localId: a.localId,
+        dataInicio: new Date('2026-10-11T22:00:00Z'),
+        dataFim: new Date('2026-10-12T05:00:00Z'),
+        capacidade: 100,
+        criadoPor: a.usuarioId,
+      })
+      outroCustoId = await repoCustos.inserir(a.organizacaoId, tx, {
+        eventoId: outroEventoId,
+        categoriaId: a.categoriaCustoId,
+        pessoaId: null,
+        descricao: 'cachê secreto',
+        tipoValor: 'fixo',
+        valorOrcadoCentavos: 900_000,
+        percentualBps: 0,
+        ordem: 0,
+        criadoPor: a.usuarioId,
+      })
+      await repoAcessos.restringir(a.organizacaoId, tx, restritoId, a.usuarioId)
+      await repoAcessos.definirAcesso(a.organizacaoId, tx, {
+        eventoId: a.eventoId,
+        usuarioId: restritoId,
+        papel: 'leitor',
+        autorId: a.usuarioId,
+      })
+    })
+  })
+
+  afterAll(async () => {
+    for (const id of [restritoId, gestorId]) {
+      if (id) await semEscopo((banco) => banco.execute(sql`delete from "user" where id = ${id}::uuid`))
+    }
+  })
+
+  it('a pessoa restrita enxerga só o evento liberado, e nada do que é da produtora inteira', async () => {
+    const eventos = await comoR((tx) => tx.select({ id: esquema.evento.id }).from(esquema.evento))
+    expect(eventos.map((e) => e.id)).toEqual([a.eventoId])
+
+    const custos = await comoR((tx) => tx.select({ id: esquema.custoEvento.id }).from(esquema.custoEvento))
+    expect(custos.map((c) => c.id)).toEqual([a.custoId])
+
+    // Divulgação do evento liberado aparece; custo fixo e registro de atividade, não.
+    const posts = await comoR((tx) => tx.select({ id: esquema.postPlanejado.id }).from(esquema.postPlanejado))
+    expect(posts.map((p) => p.id)).toEqual([a.postId])
+    const fixos = await comoR((tx) => tx.select().from(esquema.custoRecorrente))
+    expect(fixos).toHaveLength(0)
+    const registro = await comoR((tx) => tx.select().from(esquema.registroDeAlteracao))
+    expect(registro).toHaveLength(0)
+
+    // Cadastros ela lê: escolhe a categoria do custo pelo nome.
+    const categorias = await comoR((tx) => tx.select().from(esquema.categoria))
+    expect(categorias.length).toBeGreaterThan(0)
+  })
+
+  it('quem não está restrito continua vendo tudo', async () => {
+    const doDono = await comoDono((tx) => tx.select({ id: esquema.evento.id }).from(esquema.evento))
+    expect(doDono.map((e) => e.id).sort()).toEqual([a.eventoId, outroEventoId].sort())
+    const daGestora = await comOrg({ organizacaoId: a.organizacaoId, usuarioId: gestorId }, (tx) =>
+      tx.select({ id: esquema.evento.id }).from(esquema.evento),
+    )
+    expect(daGestora).toHaveLength(2)
+  })
+
+  it('como leitora, ela não altera nem lança nada no evento', async () => {
+    const alterou = await comoR((tx) =>
+      tx
+        .update(esquema.custoEvento)
+        .set({ valorOrcadoCentavos: 1 })
+        .where(eq(esquema.custoEvento.id, a.custoId))
+        .returning({ id: esquema.custoEvento.id }),
+    )
+    expect(alterou).toHaveLength(0)
+
+    const lancar = await comoR((tx) =>
+      repoCustos.inserir(a.organizacaoId, tx, {
+        eventoId: a.eventoId,
+        categoriaId: a.categoriaCustoId,
+        pessoaId: null,
+        descricao: 'intruso',
+        tipoValor: 'fixo',
+        valorOrcadoCentavos: 1,
+        percentualBps: 0,
+        ordem: 9,
+        criadoPor: restritoId,
+      }),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(lancar)).toBe('42501')
+  })
+
+  it('como editora, edita o evento liberado e continua sem tocar no outro', async () => {
+    await comoDono((tx) =>
+      repoAcessos.definirAcesso(a.organizacaoId, tx, {
+        eventoId: a.eventoId,
+        usuarioId: restritoId,
+        papel: 'editor',
+        autorId: a.usuarioId,
+      }),
+    )
+
+    const alterou = await comoR((tx) =>
+      tx
+        .update(esquema.custoEvento)
+        .set({ descricao: 'cachê conferido' })
+        .where(eq(esquema.custoEvento.id, a.custoId))
+        .returning({ id: esquema.custoEvento.id }),
+    )
+    expect(alterou).toHaveLength(1)
+
+    // Mover o custo para o evento que ela não vê: o WITH CHECK do update recusa.
+    const mover = await comoR((tx) =>
+      tx
+        .update(esquema.custoEvento)
+        .set({ eventoId: outroEventoId })
+        .where(eq(esquema.custoEvento.id, a.custoId)),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(mover)).toBe('42501')
+
+    const alheio = await comoR((tx) =>
+      tx
+        .update(esquema.custoEvento)
+        .set({ valorOrcadoCentavos: 1 })
+        .where(eq(esquema.custoEvento.id, outroCustoId))
+        .returning({ id: esquema.custoEvento.id }),
+    )
+    expect(alheio).toHaveLength(0)
+  })
+
+  it('não cria nem exclui evento, e não mexe em cadastro', async () => {
+    const criar = await comoR((tx) =>
+      repoEventos.inserir(a.organizacaoId, tx, {
+        nome: 'Festa da R',
+        localId: a.localId,
+        dataInicio: new Date('2026-11-11T22:00:00Z'),
+        dataFim: new Date('2026-11-12T05:00:00Z'),
+        capacidade: 10,
+        criadoPor: restritoId,
+      }),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(criar)).toBe('42501')
+
+    const excluir = await comoR((tx) =>
+      tx
+        .delete(esquema.evento)
+        .where(eq(esquema.evento.id, a.eventoId))
+        .returning({ id: esquema.evento.id }),
+    )
+    expect(excluir).toHaveLength(0)
+
+    const categoria = await comoR((tx) =>
+      repoCategorias.inserir(a.organizacaoId, tx, {
+        nome: 'categoria da R',
+        natureza: 'custo',
+        ordem: 99,
+        criadoPor: restritoId,
+      }),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(categoria)).toBe('42501')
+  })
+
+  it('ninguém além do dono libera acesso — nem ela para si, nem a gestora', async () => {
+    const seLiberar = await comoR((tx) =>
+      repoAcessos.definirAcesso(a.organizacaoId, tx, {
+        eventoId: outroEventoId,
+        usuarioId: restritoId,
+        papel: 'editor',
+        autorId: restritoId,
+      }),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(seLiberar)).toBe('42501')
+
+    // Apagar a própria restrição: a policy esconde a linha do DELETE.
+    await comoR((tx) => repoAcessos.liberarTudo(a.organizacaoId, tx, restritoId))
+    const continua = await comoDono((tx) => repoAcessos.estaRestrito(a.organizacaoId, tx, restritoId))
+    expect(continua).toBe(true)
+
+    const pelaGestora = await comOrg({ organizacaoId: a.organizacaoId, usuarioId: gestorId }, (tx) =>
+      repoAcessos.definirAcesso(a.organizacaoId, tx, {
+        eventoId: outroEventoId,
+        usuarioId: restritoId,
+        papel: 'leitor',
+        autorId: gestorId,
+      }),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(pelaGestora)).toBe('42501')
+  })
+
+  it('a organização B não lê nem escreve as liberações da A', async () => {
+    const lidas = await comOrg(b.organizacaoId, (tx) =>
+      repoAcessos.acessosDoUsuario(a.organizacaoId, tx, restritoId),
+    )
+    expect(lidas).toHaveLength(0)
+    const resumo = await comOrg(b.organizacaoId, (tx) => repoAcessos.resumoDeRestricoes(b.organizacaoId, tx))
+    expect(resumo.size).toBe(0)
+    const membro = await comOrg(b.organizacaoId, async (tx) => {
+      const [vinculo] = await tx
+        .select({ id: esquema.member.id })
+        .from(esquema.member)
+        .where(eq(esquema.member.userId, restritoId))
+      return vinculo ? repoAcessos.membroPorId(b.organizacaoId, tx, vinculo.id) : null
+    })
+    expect(membro).toBeNull()
+
+    await comOrg({ organizacaoId: b.organizacaoId, usuarioId: b.usuarioId }, (tx) =>
+      repoAcessos.removerAcesso(b.organizacaoId, tx, a.eventoId, restritoId),
+    )
+    const aindaLa = await comoDono((tx) => repoAcessos.acessosDoUsuario(a.organizacaoId, tx, restritoId))
+    expect(aindaLa).toHaveLength(1)
+  })
+
+  it('liberar tudo devolve a produtora inteira, e as escolhas ficam guardadas', async () => {
+    await comoDono((tx) => repoAcessos.liberarTudo(a.organizacaoId, tx, restritoId))
+    const eventos = await comoR((tx) => tx.select({ id: esquema.evento.id }).from(esquema.evento))
+    expect(eventos).toHaveLength(2)
+    const guardadas = await comoDono((tx) => repoAcessos.acessosDoUsuario(a.organizacaoId, tx, restritoId))
+    expect(guardadas).toEqual([{ eventoId: a.eventoId, papel: 'editor' }])
+  })
+})
+
+/**
  * Guarda-corpo do próprio teste.
  *
  * Sem isto, um módulo novo entra no projeto com repository descoberto e o CI
@@ -686,6 +934,7 @@ describe('cobertura', () => {
     'cronograma/repository/cronograma.repo.ts',
     'locais/repository/local.repo.ts',
     'auditoria/repository/auditoria.repo.ts',
+    'organizacao/repository/acesso.repo.ts',
   ]
 
   it('todo repository do projeto está coberto por este teste', () => {

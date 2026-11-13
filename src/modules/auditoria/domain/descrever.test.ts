@@ -119,6 +119,32 @@ describe('descrever', () => {
   })
 })
 
+describe('descrever o acesso por evento', () => {
+  it('a pessoa é o alvo e o papel sai em português', () => {
+    const liberou = descrever(
+      { tabela: 'acesso_a_evento', acao: 'criou', rotulo: 'Ana', antes: null, depois: { papel: 'editor', usuario_id: 'x' } },
+      opcoes,
+    )
+    expect(liberou.frase).toBe('liberou o evento para')
+    expect(liberou.alvo).toBe('Ana')
+    expect(liberou.mudancas).toEqual([{ campo: 'Acesso', antes: null, depois: 'Editor' }])
+
+    const trocou = descrever(
+      { tabela: 'acesso_a_evento', acao: 'alterou', rotulo: 'Ana', antes: { papel: 'editor' }, depois: { papel: 'leitor' } },
+      opcoes,
+    )
+    expect(trocou.frase).toBe('mudou o acesso ao evento de')
+    expect(trocou.mudancas).toEqual([{ campo: 'Acesso', antes: 'Editor', depois: 'Visualizador' }])
+
+    const restringiu = descrever(
+      { tabela: 'membro_restrito', acao: 'criou', rotulo: 'Ana', antes: null, depois: { usuario_id: 'x' } },
+      opcoes,
+    )
+    expect(restringiu.frase).toBe('limitou a eventos escolhidos o acesso de')
+    expect(restringiu.mudancas).toEqual([])
+  })
+})
+
 describe('formatarValor', () => {
   it('cadastro por id vira o nome atual, ou "item excluído"', () => {
     expect(formatarValor('custo_evento', 'categoria_id', 'id-som', opcoes)).toBe('Som e luz')

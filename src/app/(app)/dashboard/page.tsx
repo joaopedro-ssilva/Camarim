@@ -149,7 +149,7 @@ export default async function PaginaDeInicio() {
     .sort((a, b) => b.dataInicio.valueOf() - a.dataInicio.valueOf())
     .slice(0, 7)
 
-  const podeEditar = podeExecutar(contexto.papel, 'editar_dados')
+  const podeEditar = podeExecutar(contexto, 'editar_dados')
 
   const nomeDoDia = DIAS_DA_SEMANA[diaDaSemana(hoje)] ?? ''
 

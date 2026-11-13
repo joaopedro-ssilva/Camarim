@@ -28,6 +28,7 @@ import { CampoDoCartao, SetasDeOrdem } from './cartao'
 import { CelulaCalculada, CelulaData, CelulaSelecao, CelulaTexto, CelulaValor } from './celula'
 import { useEhCompacto } from './usar-largura'
 import { useCustosDoEvento } from './usar-custos'
+import { usePodeCadastrar } from '@/components/providers/permissoes'
 
 /**
  * Grade de custos do evento.
@@ -126,6 +127,7 @@ export function GradeDeCustos({
   const [categoriasNovas, setCategoriasNovas] = useState<CategoriaVisivel[]>([])
   const [pessoasNovas, setPessoasNovas] = useState<PessoaParaSelecao[]>([])
   const [criandoCategoria, setCriandoCategoria] = useState(false)
+  const podeCadastrar = usePodeCadastrar()
   /** Id do custo que pediu "Cadastrar pessoa…": a pessoa nova vai para ele. */
   const [cadastrandoPessoaPara, setCadastrandoPessoaPara] = useState<string | null>(null)
 
@@ -326,9 +328,9 @@ export function GradeDeCustos({
     () => [
       ...todasAsPessoas.map((pessoa) => ({ valor: pessoa.id, rotulo: pessoa.nome })),
       // Por último, como no seletor de local do evento: cadastrar sem sair da grade.
-      ...(podeEditar ? [{ valor: CADASTRAR_PESSOA, rotulo: '+ Cadastrar pessoa…' }] : []),
+      ...(podeEditar && podeCadastrar ? [{ valor: CADASTRAR_PESSOA, rotulo: '+ Cadastrar pessoa…' }] : []),
     ],
-    [todasAsPessoas, podeEditar],
+    [todasAsPessoas, podeEditar, podeCadastrar],
   )
 
   /**

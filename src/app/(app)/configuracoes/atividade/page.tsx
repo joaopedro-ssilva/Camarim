@@ -18,7 +18,7 @@ export const metadata = { title: 'Registro de atividade' }
  */
 export default async function PaginaDeAtividade() {
   const contexto = await getContextoOrg()
-  if (!podeExecutar(contexto.papel, 'ver_atividade')) notFound()
+  if (!podeExecutar(contexto, 'ver_atividade')) notFound()
 
   const [inicial, opcoes] = await Promise.all([servico.listar(), servico.opcoesDeFiltro()])
 

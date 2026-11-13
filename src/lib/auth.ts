@@ -30,6 +30,7 @@ import {
   verification,
 } from '@/db/schema'
 import { registrarNaEquipe } from './registro-de-equipe'
+import { esquecerAcessos } from './saida-da-equipe'
 import {
   enviarConviteDeMembro,
   enviarRecuperacaoDeSenha,
@@ -220,6 +221,7 @@ export const auth = betterAuth({
           })
         },
         afterRemoveMember: async ({ member: membro, user: usuario, organization: org }) => {
+          await esquecerAcessos(org.id, membro.userId)
           await registrarNaEquipe({
             organizacaoId: org.id,
             usuarioId: await quemAgiu(),

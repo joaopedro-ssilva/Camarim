@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Botao } from '@/components/ui/botao'
+import { usePodeCadastrar } from '@/components/providers/permissoes'
 import { FormularioDeLocal } from '@/components/cadastros/formulario-de-local'
 import { Campo, Entrada, EntradaValor, LinhaDeCampos } from '@/components/ui/campo'
 import { Modal } from '@/components/ui/modal'
@@ -116,6 +117,7 @@ export function FormularioDeEvento({
   const [rascunho, setRascunho] = useState<Rascunho>(() => rascunhoInicial())
   const [erros, setErros] = useState<Record<string, string[]>>({})
   const [cadastrandoLocal, setCadastrandoLocal] = useState(false)
+  const podeCadastrar = usePodeCadastrar()
 
   // Só na duplicação: o servidor devolve os campos da origem e a data sugerida.
   const { data: doServidor } = useQuery({
@@ -382,15 +384,17 @@ export function FormularioDeEvento({
                   className="pl-10"
                 />
               </span>
-              <Botao
-                variante="secundario"
-                className="!h-11.5 shrink-0"
-                onClick={() => setCadastrandoLocal(true)}
-              >
-                <IconeMais className="size-4" />
-                <span className="hidden sm:inline">Cadastrar local</span>
-                <span className="sm:hidden">Novo</span>
-              </Botao>
+              {podeCadastrar ? (
+                <Botao
+                  variante="secundario"
+                  className="!h-11.5 shrink-0"
+                  onClick={() => setCadastrandoLocal(true)}
+                >
+                  <IconeMais className="size-4" />
+                  <span className="hidden sm:inline">Cadastrar local</span>
+                  <span className="sm:hidden">Novo</span>
+                </Botao>
+              ) : null}
             </span>
           )}
         </Campo>

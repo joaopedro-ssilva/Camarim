@@ -41,7 +41,7 @@ export default async function PaginaDeCategorias() {
   return (
     <ListaDeCategorias
       inicial={categorias}
-      podeEditar={podeExecutar(contexto.papel, 'gerenciar_cadastros')}
+      podeEditar={podeExecutar(contexto, 'gerenciar_cadastros')}
       emAbertoPorCategoria={emAbertoPorCategoria}
       recebidoPorCategoria={recebidoPorCategoria}
       nomeDoMes={formatarMesAno(agora.ano, agora.mes).replace(/ de \d{4}$/, '')}

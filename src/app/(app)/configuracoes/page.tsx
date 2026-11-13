@@ -8,7 +8,7 @@ import { DadosDaOrganizacao } from '@/components/organizacao/dados-da-organizaca
 import { Equipe } from '@/components/organizacao/equipe'
 import { ZonaDePerigo } from '@/components/organizacao/zona-de-perigo'
 import { formatarMesCurto, partesNoTimezone } from '@/lib/dates'
-import { DESCRICAO_PAPEL, podeExecutar, ROTULO_PAPEL } from '@/lib/papeis'
+import { descricaoDoAcesso, podeExecutar, rotuloDoAcesso } from '@/lib/papeis'
 import { getContextoOrg } from '@/lib/tenant'
 import { VERSAO_DOS_TERMOS } from '@/lib/termos'
 import { iniciais, plural } from '@/lib/ui'
@@ -83,10 +83,10 @@ export default async function PaginaDeConfiguracoes() {
           </span>
           <span className="flex flex-wrap items-center gap-2.5">
             <Etiqueta tom={ehDono ? 'acento' : 'neutro'} comPonto>
-              {ROTULO_PAPEL[contexto.papel]}
+              {rotuloDoAcesso(contexto)}
             </Etiqueta>
             <span className="text-xs text-tinta2">
-              {ehDono ? 'acesso total' : DESCRICAO_PAPEL[contexto.papel]}
+              {ehDono ? 'acesso total' : descricaoDoAcesso(contexto)}
             </span>
           </span>
         </div>
@@ -100,12 +100,12 @@ export default async function PaginaDeConfiguracoes() {
               nomeFantasia: perfil.nomeFantasia,
               timezone: perfil.timezone,
             }}
-            podeEditar={podeExecutar(contexto.papel, 'gerenciar_cadastros')}
+            podeEditar={podeExecutar(contexto, 'gerenciar_cadastros')}
           />
 
           <AjustesDeTelaDaOrganizacao
             inicial={perfil.ajustes}
-            podeEditar={podeExecutar(contexto.papel, 'gerenciar_cadastros')}
+            podeEditar={podeExecutar(contexto, 'gerenciar_cadastros')}
           />
 
           <Painel titulo="Legal" apoio="Os termos que você aceitou ao entrar.">
@@ -134,7 +134,7 @@ export default async function PaginaDeConfiguracoes() {
           />
           {/* A senha é da pessoa, não da organização: qualquer papel troca a sua. */}
           <AlterarSenha />
-          {podeExecutar(contexto.papel, 'ver_atividade') ? (
+          {podeExecutar(contexto, 'ver_atividade') ? (
             <Painel titulo="Segurança" apoio="O que cada pessoa da equipe fez na conta.">
               <ul className="border-t border-linha">
                 <LinhaLegal

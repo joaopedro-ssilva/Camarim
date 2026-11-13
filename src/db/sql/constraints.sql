@@ -77,3 +77,15 @@ alter table public.custo_evento add constraint custo_evento_forma_valida
 alter table public.custo_evento drop constraint if exists custo_evento_pago_nao_negativo;
 alter table public.custo_evento add constraint custo_evento_pago_nao_negativo
   check (valor_pago_centavos is null or valor_pago_centavos >= 0);
+
+-- Liberação de acesso aponta para evento DA MESMA organização. A chave
+-- estrangeira gerada pelo Drizzle só garante que o evento existe; esta, composta
+-- com organizacao_id, garante de quem ele é. Sem ela, uma linha de acesso da
+-- organização A poderia citar um evento da B — o RLS ainda barraria a leitura,
+-- mas a linha não deveria nem existir.
+alter table public.acesso_a_evento drop constraint if exists acesso_a_evento_evento_da_organizacao;
+alter table public.evento drop constraint if exists evento_id_organizacao_unico;
+alter table public.evento add constraint evento_id_organizacao_unico unique (id, organizacao_id);
+alter table public.acesso_a_evento add constraint acesso_a_evento_evento_da_organizacao
+  foreign key (evento_id, organizacao_id) references public.evento (id, organizacao_id)
+  on delete cascade;

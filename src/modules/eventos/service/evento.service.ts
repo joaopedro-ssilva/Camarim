@@ -8,6 +8,7 @@ import {
   type DataISO,
 } from '@/lib/dates'
 import { naoEncontrado, regraDeNegocio } from '@/lib/erros'
+import { podeExecutar } from '@/lib/papeis'
 import { bpsDePercentual, somarLista } from '@/lib/money'
 import { contextoComPermissao, getContextoOrg, type ContextoOrg } from '@/lib/tenant'
 import {
@@ -191,6 +192,23 @@ export async function obter(id: string): Promise<EventoDetalhado> {
  * Devolve null quando ainda não há evento apurado: a primeira simulação da vida
  * da organização não tem referência, e inventar uma seria pior.
  */
+/**
+ * O que ESTA pessoa faz neste evento: 'editor', 'leitor' ou null (não vê).
+ *
+ * Duas camadas, como o resto: o papel na organização (o Visualizador só lê) e,
+ * para quem o dono limitou a eventos escolhidos, o papel naquele evento — lido
+ * do banco pela mesma função que as policies usam.
+ */
+export async function meuPapelNoEvento(id: string): Promise<'editor' | 'leitor' | null> {
+  const contexto = await getContextoOrg()
+  const noBanco = await comOrg(contexto, (tx) =>
+    repositorio.papelNoEvento(contexto.organizacaoId, tx, id),
+  )
+  if (noBanco === null) return null
+  if (!podeExecutar(contexto, 'editar_evento')) return 'leitor'
+  return noBanco
+}
+
 export async function ticketMedioDeReferencia(
   excluindoEventoId?: string,
 ): Promise<{ centavos: number; eventoNome: string } | null> {
@@ -256,7 +274,10 @@ export async function atualizar(
   id: string,
   entradaBruta: EntradaAtualizarEvento,
 ): Promise<EventoDetalhado> {
-  const contexto = await contextoComPermissao('editar_dados')
+  // Editar o evento é do evento: o membro restrito que o dono fez editor
+  // também pode, e o banco confere (src/db/sql/acesso.sql). Criar, duplicar e
+  // arquivar continuam pedindo `editar_dados` — são atos da produtora.
+  const contexto = await contextoComPermissao('editar_evento')
   const entrada = atualizarEvento.parse(entradaBruta)
 
   await comOrg(contexto, async (tx) => {

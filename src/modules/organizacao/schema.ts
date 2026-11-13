@@ -141,3 +141,42 @@ export const atualizarAjustes = z.object(
 )
 
 export type EntradaAtualizarAjustes = z.infer<typeof atualizarAjustes>
+
+/**
+ * ACESSO de um membro (src/db/sql/acesso.sql). Na tela é uma escolha só, com
+ * três respostas; por baixo, as duas primeiras são o papel da organização e a
+ * terceira é a restrição a eventos escolhidos (com papel `member` por baixo,
+ * o menor: se a restrição cair, a pessoa cai em "só vê", nunca em "edita tudo").
+ */
+export const MODOS_DE_ACESSO = ['admin', 'member', 'por_evento'] as const
+export type ModoDeAcesso = (typeof MODOS_DE_ACESSO)[number]
+
+export const ROTULO_MODO_DE_ACESSO: Record<ModoDeAcesso, string> = {
+  admin: 'Gestor',
+  member: 'Visualizador',
+  por_evento: 'Por evento',
+}
+
+export const DESCRICAO_MODO_DE_ACESSO: Record<ModoDeAcesso, string> = {
+  admin: 'Cria e edita eventos, custos, receitas e cadastros',
+  member: 'Vê todos os eventos, sem editar',
+  por_evento: 'Vê só os eventos que você escolher',
+}
+
+export const definirModoDeAcesso = z.object({ acesso: z.enum(MODOS_DE_ACESSO) })
+export type EntradaDefinirModoDeAcesso = z.input<typeof definirModoDeAcesso>
+
+export const PAPEIS_NO_EVENTO = ['editor', 'leitor'] as const
+export type PapelNoEvento = (typeof PAPEIS_NO_EVENTO)[number]
+
+export const ROTULO_PAPEL_NO_EVENTO: Record<PapelNoEvento, string> = {
+  editor: 'Editor',
+  leitor: 'Visualizador',
+}
+
+/** `null` tira o acesso ao evento. */
+export const definirAcessoAoEvento = z.object({ papel: z.enum(PAPEIS_NO_EVENTO).nullable() })
+export type EntradaDefinirAcessoAoEvento = z.input<typeof definirAcessoAoEvento>
+
+/** Id que chega pela URL. Sem isto, um id torto vira erro 500 do banco, e não 422. */
+export const idDaUrl = z.string().uuid('id inválido')

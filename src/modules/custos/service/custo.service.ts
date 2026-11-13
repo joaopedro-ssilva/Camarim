@@ -38,7 +38,7 @@ export async function listarPendencias(eventoId?: string): Promise<PendenciaVisi
 }
 
 export async function criar(entradaBruta: EntradaCriarCusto): Promise<CustoVisivel> {
-  const contexto = await contextoComPermissao('editar_dados')
+  const contexto = await contextoComPermissao('editar_evento')
   const entrada = criarCusto.parse(entradaBruta)
 
   // Valida a categoria ANTES de abrir a transação: o serviço de categorias abre
@@ -81,7 +81,7 @@ export async function atualizar(
   id: string,
   entradaBruta: EntradaAtualizarCusto,
 ): Promise<CustoVisivel> {
-  const contexto = await contextoComPermissao('editar_dados')
+  const contexto = await contextoComPermissao('editar_evento')
   const entrada = atualizarCusto.parse(entradaBruta)
 
   if (entrada.categoriaId) {
@@ -183,7 +183,7 @@ export async function registrarPagamento(
   id: string,
   entradaBruta: EntradaRegistrarPagamento,
 ): Promise<CustoVisivel> {
-  const contexto = await contextoComPermissao('editar_dados')
+  const contexto = await contextoComPermissao('editar_evento')
   const entrada = contratoRegistrarPagamento.parse(entradaBruta)
 
   return comOrg(contexto, async (tx) => {
@@ -217,7 +217,7 @@ export async function registrarPagamento(
 }
 
 export async function excluir(id: string): Promise<void> {
-  const contexto = await contextoComPermissao('editar_dados')
+  const contexto = await contextoComPermissao('editar_evento')
   await comOrg(contexto, async (tx) => {
     const removeu = await repositorio.excluir(contexto.organizacaoId, tx, id)
     if (!removeu) throw naoEncontrado('custo')
@@ -225,7 +225,7 @@ export async function excluir(id: string): Promise<void> {
 }
 
 export async function reordenar(entradaBruta: EntradaReordenarCustos): Promise<void> {
-  const contexto = await contextoComPermissao('editar_dados')
+  const contexto = await contextoComPermissao('editar_evento')
   const entrada = reordenarCustos.parse(entradaBruta)
 
   await comOrg(contexto, async (tx) => {

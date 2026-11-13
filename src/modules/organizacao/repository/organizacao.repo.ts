@@ -136,7 +136,7 @@ export async function renomear(
 export async function listarMembros(
   organizacaoId: string,
   executor: Executor,
-): Promise<MembroVisivel[]> {
+): Promise<Omit<MembroVisivel, 'restrito' | 'eventosLiberados'>[]> {
   return executor
     .select({
       id: member.id,

@@ -66,7 +66,7 @@ export default async function PaginaDeCanais() {
     <ListaDeCanais
       inicial={canais}
       resumo={resumo}
-      podeEditar={podeExecutar(contexto.papel, 'gerenciar_cadastros')}
+      podeEditar={podeExecutar(contexto, 'gerenciar_cadastros')}
     />
   )
 }

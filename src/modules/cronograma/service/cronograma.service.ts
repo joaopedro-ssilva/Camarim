@@ -47,7 +47,7 @@ export async function doEvento(eventoId: string): Promise<CronogramaDoEvento> {
 }
 
 export async function criar(entradaBruta: EntradaCriarCampanha): Promise<CampanhaVisivel> {
-  const contexto = await contextoComPermissao('editar_dados')
+  const contexto = await contextoComPermissao('editar_evento')
   const entrada = criarCampanha.parse(entradaBruta)
 
   if (entrada.dataFim < entrada.dataInicio) {
@@ -87,7 +87,7 @@ export async function atualizar(
   id: string,
   entradaBruta: EntradaAtualizarCampanha,
 ): Promise<CampanhaVisivel> {
-  const contexto = await contextoComPermissao('editar_dados')
+  const contexto = await contextoComPermissao('editar_evento')
   const entrada = atualizarCampanha.parse(entradaBruta)
 
   return comOrg(contexto, async (tx) => {
@@ -139,7 +139,7 @@ async function exigirDentroDaJanela(
 }
 
 export async function criarPostPlanejado(entradaBruta: EntradaCriarPost): Promise<PostVisivel> {
-  const contexto = await contextoComPermissao('editar_dados')
+  const contexto = await contextoComPermissao('editar_evento')
   const entrada = criarPost.parse(entradaBruta)
 
   await servicoDeCanais.exigirAtivo(entrada.canalId)
@@ -166,7 +166,7 @@ export async function atualizarPostPlanejado(
   id: string,
   entradaBruta: EntradaAtualizarPost,
 ): Promise<PostVisivel> {
-  const contexto = await contextoComPermissao('editar_dados')
+  const contexto = await contextoComPermissao('editar_evento')
   const entrada = atualizarPost.parse(entradaBruta)
 
   if (entrada.canalId !== undefined) await servicoDeCanais.exigirAtivo(entrada.canalId)
@@ -197,7 +197,7 @@ export async function atualizarPostPlanejado(
 }
 
 export async function excluirPostPlanejado(id: string): Promise<void> {
-  const contexto = await contextoComPermissao('editar_dados')
+  const contexto = await contextoComPermissao('editar_evento')
   await comOrg(contexto, async (tx) => {
     const excluiu = await repositorio.excluirPost(contexto.organizacaoId, tx, id)
     if (!excluiu) throw naoEncontrado('post')
