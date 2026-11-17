@@ -19,7 +19,7 @@ export default function CarregandoMensal() {
         <Esqueleto className="h-11 w-44 rounded-[var(--raio)]" />
       </div>
       <Esqueleto className="h-14 w-full max-w-[29rem] rounded-[18px]" />
-      <div className="vidro grid gap-8 rounded-[var(--raio-grande)] px-7 py-6 lg:grid-cols-2">
+      <div className="vidro grid gap-8 rounded-[var(--raio-grande)] px-7 py-6 @4xl:grid-cols-2">
         <div className="flex flex-col gap-4">
           <Esqueleto className="h-3 w-28" />
           <Esqueleto className="h-12 w-64" />

@@ -366,8 +366,12 @@ sobra vai para a **única** coluna sem largura — a de ações, no fim.
 Três regras ao mexer em coluna de grade:
 
 1. **Largura declarada é lei.** Conteúdo maior é CORTADO, não alarga a coluna.
-2. **Exatamente uma coluna sem largura.** Duas dividiriam a sobra entre si e o
-   vão vazio voltaria pelo meio da tabela.
+2. **Exatamente uma coluna sem largura — e o mínimo da tabela RESERVA a dela.** Duas
+   dividiriam a sobra entre si e o vão vazio voltaria pelo meio da tabela. E o `minWidth` é
+   a soma de TODAS, a de ações incluída: sem a reserva, num notebook a coluna de ações ficava
+   com quase nada e, alinhada à direita, transbordava para a ESQUERDA, por cima da Situação
+   (o print do Daniel, DESAFIOS.md 1.47). `colSpan` errado num rodapé cria uma coluna
+   fantasma sem largura, que rouba metade da sobra — conte as colunas de cada linha.
 3. **Rótulo de controle compete com dado.** Botão dentro da grade empurra o `min-width` da
    tabela, e texto longo demais tira a ação da área visível — foi o que aconteceu com
    "Marcar como pago", que virou "Pagar" (DESAFIOS.md 1.35). Antes de escolher a palavra,
@@ -392,13 +396,12 @@ agrupado, arrastar sai de cena e a reordenação vira seta que move a linha DENT
 Arrastar entre grupos sugeriria que a categoria muda junto, o que não acontece. Quem precisa da
 ordem manual livre tem o botão "Lista".
 
-**Dentro da pasta, a coluna de categoria mostra a AÇÃO, não o valor.** O cabeçalho do grupo já
-diz "Atração"; repetir "Atração" em cada linha abaixo dele é ruído puro — foi a primeira
-reclamação do dono do produto ao ver as pastas. A célula fica `text-transparent` em repouso e
-aparece no hover ou no foco, como o botão de excluir da linha, mostrando "Mover…". O cabeçalho
-da coluna vira `sr-only` no modo agrupado: o leitor de tela continua sabendo o que a coluna faz,
-o olho para de tropeçar nela. No modo "Lista" tudo volta ao normal, porque ali o valor é a única
-pista da categoria.
+**Dentro da pasta não há coluna de categoria.** O cabeçalho do grupo já diz "Atração";
+repetir "Atração" em cada linha abaixo dele é ruído puro — foi a primeira reclamação do dono do
+produto ao ver as pastas. Mover a linha para outra categoria é um botão de ícone (etiqueta) na
+coluna de ações, que aparece no hover ou no foco como o de excluir
+(`grades/mover-para-categoria.tsx`). No modo "Lista" a coluna Categoria volta, porque ali o
+valor é a única pista da categoria.
 
 ### A marca do produto
 
@@ -422,7 +425,33 @@ constantes físicas. Largura da rota: `max-w-rota` (`--container-rota`, 90rem).
 
 Toda tabela larga mora no seu próprio `overflow-x: auto` — dentro de `overflow-hidden` a
 última coluna é CORTADA, não rolada. Captura de tela não distingue cortado de rolável: meça
-`scrollWidth` contra `clientWidth`.
+`scrollWidth` contra `clientWidth`. Na grade, o rolador leva `.rolagem-lateral`: sombra na
+borda enquanto há coluna escondida daquele lado.
+
+### Largura: decida pelo CONTEÚDO, não pela janela
+
+A barra lateral come 264px e aparece a partir de **`lg` (1024px)**; abaixo disso é cabeçalho e
+barra de baixo (com "Mais", para o resto da navegação). Por isso **`md:`/`lg:` em layout de
+conteúdo mentem**: a janela de 1024 tem ~760px de conteúdo. O `<main>` é `@container`, e
+layout de dentro dele usa **container query**:
+
+- `@2xl` 42rem · `@3xl` 48rem · `@4xl` 56rem · `@5xl` 64rem — de CONTEÚDO.
+- Tabela de leitura: lista empilhada abaixo de `@4xl`; colunas de apoio (margem, público,
+  pagantes, ticket, horário) só de `@5xl`. **O nome é o que nunca encolhe**: tem a linha dele, e
+  a etiqueta de situação vai para a segunda linha. Lado a lado, o nome sumia atrás da etiqueta.
+- Duas colunas de painel: `@4xl` ou `@5xl`, conforme o que cabe medido.
+- `md:`/`lg:` de JANELA continuam certos para o que é da janela: a casca, e modal (que vai
+  por portal para fora do `<main>` e não enxerga o contêiner).
+
+`container-type` aplica *layout containment*: `position: fixed` dentro do `<main>` se posiciona
+pelo `<main>`, não pela janela. Elemento fixo novo dentro de página vai por portal.
+
+**Toque não tem hover.** Ação de linha que nasce `opacity-0` e acende no hover fica visível
+sempre em `@media (hover: none)` — regra única em globals.css, que já cobre as que vierem.
+
+**Para revisar layout, meça em várias larguras** (DESAFIOS.md 1.47): 390, 820, 1024, 1280,
+1366, 1536 e 1920, com o mouse sobre as linhas de grade. 1280 e 1366 são os notebooks — foi ali
+que o bug do print morava, e nenhuma captura a 1440 o mostraria.
 
 ### Tipografia
 
@@ -458,6 +487,12 @@ opacidade criam contexto de empilhamento e, sem isso, a arte cobre o conteúdo (
 foto opcional que sobe para o Blob — DESAFIOS.md 1.46) e Tabela (a leitura densa). **A entrada é sempre
 escura**: o wrapper tem `data-tema="escuro"`, e o `:root` do globals.css também vale para esse
 atributo num elemento.
+
+**Na landing, animação contínua só em `transform` e `opacity` de peça SEM filtro.** Ela piscava
+em notebook (DESAFIOS.md 1.47): `backdrop-filter` em peça que se mexe (use `.vidro-parado`),
+`filter: blur` em elemento animado, filtro SVG ao vivo (`feTurbulence` — vira imagem de fundo)
+e laço que some e volta (barra que encolhe a zero, aviso que sai e entra) estão fora. Cresce
+ou entra UMA vez e fica.
 
 **A landing (`/`, `components/site/`) pode o que o app não pode**: animação contínua, títulos
 de até 108px com `clamp()`, cor em quase tudo. É Server Component sem JavaScript de cliente
@@ -526,7 +561,7 @@ carregamento, páginas legais), feitas com as mesmas peças:
 - Liga/desliga: `Interruptor`. Chip: `Etiqueta` e `Selo`. Cifra: `Valor` (`lucro`,
   `previsto`) e `Percentual`.
 - Ícone: `ui/icones.tsx`, na grade de 24 do design. Não instale biblioteca de ícones.
-- Tabela de leitura: `.tabela-leitura`, com lista empilhada abaixo de `md` — rolagem lateral
+- Tabela de leitura: `.tabela-leitura`, com lista empilhada abaixo de `@4xl` de conteúdo — rolagem lateral
   esconde justamente a coluna de valor. Grade editável: `.grade-densa`. **Não embrulhe a grade
   em `overflow-hidden`**: isso mata o `sticky` do cabeçalho numa lista longa.
 - Rótulo de domínio mora no módulo, em caixa de frase (`ROTULO_STATUS`, `ROTULO_TIPO_CANAL`,

@@ -1180,6 +1180,67 @@ de fingir, como as funções de e-mail.
 
 ---
 
+### 1.47 Revisão de front em sete larguras: o layout decidia pela JANELA, e quem manda é o CONTEÚDO
+
+Disparada por um print do Daniel (2026-11-16): na grade de custos, num notebook, "Pagar",
+"valor" e "Mover…" desenhados uns sobre os outros na coluna Situação. E, na landing, "coisas
+piscando". A revisão rodou um script CDP contra o build em 390, 820, 1024, 1280, 1366, 1536 e
+1920px, em todas as telas, nas abas do evento nos dois modos e com o mouse sobre cada linha de
+grade. Primeira rodada: 278 achados. Última: um, falso positivo (o "+" girado do FAQ).
+
+**A causa de fundo: breakpoint de janela num app com barra lateral.** Com a barra de 264px, a
+janela de 1024 deixa ~760px de conteúdo — e os `lg:` já abriam duas colunas ali, as tabelas já
+mostravam oito colunas. O que se via: o nome do evento virava uma letra ("B", "S") na Agenda,
+no Comparativo e na lista de Eventos; o nome da pessoa idem; o painel de Membros espremido.
+Duas mudanças de sistema:
+
+1. **A barra lateral aparece a partir de `lg` (1024px)**, não de `md`. Abaixo, cabeçalho e barra
+   de baixo, com o conteúdo na largura inteira. A barra de baixo ganhou **"Mais"**, com o resto
+   da navegação — no celular não havia caminho até Comparativo, Mensal e três cadastros.
+2. **Layout de conteúdo usa container query.** O `<main>` é `@container`; duas colunas, troca
+   de tabela por lista e colunas de apoio decidem por `@2xl`/`@3xl`/`@4xl`/`@5xl` (42/48/56/
+   64rem de CONTEÚDO). Tabela de leitura: lista empilhada abaixo de `@4xl`; margem, público,
+   pagantes, ticket e horário só a partir de `@5xl`. O nome tem a linha dele; a etiqueta de
+   situação desce para junto do local — lado a lado, quem encolhia era o nome.
+
+Cuidado ao mexer: `container-type` aplica *layout containment*, e `position: fixed` dentro do
+`<main>` passa a se posicionar pelo `<main>`. Hoje nada fixo mora ali (os avisos ficam no
+provedor; os modais vão por portal). Elemento fixo novo dentro de página: use portal.
+
+**O bug do print.** A coluna de ações é a ÚNICA sem largura (seção 8) e o conteúdo dela é
+alinhado à direita. O mínimo da tabela (66rem) somava as colunas declaradas e esquecia as
+ações — e a coluna Categoria do modo Lista. Num notebook sobrava quase zero, e as ações
+transbordavam PARA A ESQUERDA, por cima da Situação. Agora o mínimo é a soma de tudo, ações
+incluídas, calculada pelos mesmos ajustes que ligam as colunas; e o "Mover…" (um `<select>` de
+6rem) virou botão de ícone com o menu do sistema (`grades/mover-para-categoria.tsx`).
+
+**O bug que nenhuma captura mostraria.** No modo Lista das receitas, o rodapé "Total" tinha
+`colSpan={3}` onde eram 2. A tabela ganhava uma oitava coluna fantasma e, com `table-layout:
+fixed`, as duas colunas sem largura dividiam a sobra: a de ações ficava com metade. A auditoria
+agora confere, em toda tabela, se cada linha soma as colunas do cabeçalho.
+
+**Toque não tem hover.** As ações de linha nascem `opacity-0` e acendem com o mouse; num tablet
+ficavam invisíveis para sempre. Uma regra global em globals.css (`@media (hover: none)`) as
+mostra dentro do conteúdo. Vale para as que alguém criar depois.
+
+**A landing piscava por três motivos somados**, todos de custo POR QUADRO:
+- um `<svg>` com `feTurbulence` AO VIVO cobrindo o herói (o grão) — recalculado a cada vez que
+  algo por cima se mexia. Virou imagem de fundo, gerada uma vez;
+- dois fachos de 1500px com `blur(42px)` girando — o desfoque refeito a cada quadro. Parados;
+- peças de `.vidro` (com `backdrop-filter`) flutuando — o desfoque do fundo refeito a cada
+  quadro. Viraram `.vidro-parado`, quase opaco e sem backdrop.
+E um motivo de percepção: vinte barras que encolhiam a quase zero e cresciam de novo a cada
+6s, e avisos que sumiam e voltavam a cada 8s, liam como piscar. Agora crescem e entram UMA vez.
+As flutuações continuam: só mexem em `transform`, e o compositor move a camada pronta. Medido
+com CPU a 4×: ~37% mais quadros e ~30% menos recálculo de estilo, sem contar a GPU.
+
+**Ficou para o roadmap** (ROADMAP.md, seção 2): a auditoria no repositório e no CI, o
+seletor de organização abaixo de 1024px, a descrição grudada quando a grade completa rola de
+lado num 1366, e o resto das melhorias de qualidade de vida.
+
+
+---
+
 
 ## Parte 2 — Pela frente
 

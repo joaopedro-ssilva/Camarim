@@ -275,7 +275,7 @@ function NovaVenda({
         ) : null}
       </header>
 
-      <div className="grid gap-x-4 gap-y-5 px-6 pb-5 pt-3 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.65fr)]">
+      <div className="grid gap-x-4 gap-y-5 px-6 pb-5 pt-3 @3xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.65fr)]">
         <Campo rotulo="O que foi vendido" erro={erro.descricao}>
           {(props) => (
             <Entrada
@@ -322,7 +322,7 @@ function NovaVenda({
         <Campo
           rotulo="Observação"
           detalhe="lista de nomes, combinado, o que precisar lembrar"
-          className="md:col-span-4"
+          className="@3xl:col-span-4"
         >
           {(props) => (
             <AreaDeTexto
@@ -384,7 +384,7 @@ function CartaoDeVenda({
 
   return (
     <li className="solido group flex gap-3 rounded-[var(--raio-medio)] px-4 py-3.5">
-      <div className="grid min-w-0 flex-1 gap-x-3 gap-y-1 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.8fr)_8rem]">
+      <div className="grid min-w-0 flex-1 gap-x-3 gap-y-1 @3xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.8fr)_8rem]">
         <input
           key={`d-${venda.id}-${venda.descricao}`}
           defaultValue={venda.descricao}
@@ -448,7 +448,7 @@ function CartaoDeVenda({
             const novo = evento.target.value.trim()
             if (novo !== (venda.observacoes ?? '')) aoEditar({ observacoes: novo || null })
           }}
-          className={cn(classeCampo, 'resize-y text-xs text-tinta3 placeholder:text-tinta4 md:col-span-4')}
+          className={cn(classeCampo, 'resize-y text-xs text-tinta3 placeholder:text-tinta4 @3xl:col-span-4')}
         />
       </div>
       {podeEditar ? (

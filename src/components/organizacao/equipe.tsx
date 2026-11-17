@@ -183,13 +183,21 @@ export function Equipe({
                 </span>
                 {membro.restrito ? (
                   podeGerenciar ? (
-                    <button
-                      type="button"
-                      onClick={() => setEscolhendoEventos(membro)}
-                      className="alvo-de-toque mt-0.5 text-xs font-semibold text-acento hover:underline"
-                    >
-                      {rotuloDeEventos(membro.eventosLiberados)} · Escolher eventos
-                    </button>
+                    // Duas peças que quebram de linha inteiras e alinhadas à
+                    // esquerda. Num botão só, o texto quebrava no meio e
+                    // centralizado, encavalado sob o nome, na coluna estreita.
+                    <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-xs">
+                      <span className="whitespace-nowrap text-tinta2">
+                        {rotuloDeEventos(membro.eventosLiberados)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setEscolhendoEventos(membro)}
+                        className="alvo-de-toque whitespace-nowrap font-semibold text-acento hover:underline"
+                      >
+                        Escolher eventos
+                      </button>
+                    </span>
                   ) : (
                     <span className="mt-0.5 block text-xs text-tinta2">
                       {rotuloDeEventos(membro.eventosLiberados)}

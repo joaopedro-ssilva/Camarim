@@ -574,6 +574,19 @@
     -webkit-backdrop-filter: blur(28px) saturate(170%);
   }
 
+  /*
+   * Vidro SEM backdrop-filter, para peça que se MEXE (as flutuantes da landing).
+   * O desfoque do fundo é recalculado a cada quadro em que a peça sobe ou desce,
+   * e com uns dez desses ao mesmo tempo a GPU integrada de notebook não dava
+   * conta: a landing piscava (o relato do Daniel). Sobre o palco escuro, o fundo
+   * quase opaco é indistinguível do vidro.
+   */
+  .vidro-parado {
+    background: rgba(24, 22, 34, 0.9);
+    border: 1px solid var(--vidro-borda);
+    box-shadow: var(--vidro-sombra);
+  }
+
   /* Gel lima: a ação principal. Uma por tela, sempre. */
   .gel-lima {
     background: linear-gradient(180deg, #ddff7a 0%, #bcf23f 55%, #a8df2c 100%);
@@ -1036,24 +1049,6 @@
     transform: translateY(-16px) rotate(1deg);
   }
 }
-@keyframes site-facho-esquerdo {
-  0%,
-  100% {
-    transform: rotate(-26deg);
-  }
-  50% {
-    transform: rotate(-12deg);
-  }
-}
-@keyframes site-facho-direito {
-  0%,
-  100% {
-    transform: rotate(28deg);
-  }
-  50% {
-    transform: rotate(13deg);
-  }
-}
 @keyframes site-pulso-lima {
   0% {
     box-shadow: 0 0 0 0 rgba(188, 242, 63, 0.65);
@@ -1072,63 +1067,37 @@
     box-shadow: 0 0 0 10px rgba(255, 194, 75, 0);
   }
 }
-@keyframes site-crescer {
-  0% {
+/* Crescem UMA vez e ficam. Os laços antigos (site-crescer, site-crescer-x)
+   voltavam a quase zero a cada ciclo: vinte barras encolhendo e crescendo juntas
+   liam como piscar. */
+@keyframes site-brotar-y {
+  from {
     transform: scaleY(0.06);
   }
-  30%,
-  86% {
+  to {
     transform: scaleY(1);
   }
-  100% {
-    transform: scaleY(0.06);
-  }
 }
-@keyframes site-crescer-x {
-  0% {
+@keyframes site-brotar-x {
+  from {
     transform: scaleX(0);
   }
-  35%,
-  86% {
+  to {
     transform: scaleX(1);
   }
-  100% {
-    transform: scaleX(0);
-  }
 }
-@keyframes site-aviso {
-  0%,
-  6% {
+/* Entra pela direita e fica — o "Pagamento registrado" sumia e voltava a cada 8s. */
+@keyframes site-chegar {
+  from {
     opacity: 0;
     transform: translateX(28px);
   }
-  14%,
-  82% {
+  to {
     opacity: 1;
     transform: none;
   }
-  92%,
-  100% {
-    opacity: 0;
-    transform: translateX(28px);
-  }
 }
-@keyframes site-marcar {
-  0%,
-  35% {
-    opacity: 0;
-    transform: scale(0.3);
-  }
-  45%,
-  88% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1);
-  }
-}
+
 @keyframes site-fluxo {
   from {
     background-position: 0 0;
@@ -1225,4 +1194,38 @@
   @page {
     margin: 12mm;
   }
+}
+
+/* ---------------------------------------------------------------------------
+   Toque: o que aparece "no hover" aparece SEMPRE.
+   ---------------------------------------------------------------------------
+   As ações de linha (Pagar, excluir, mover, menu) nascem invisíveis e acendem
+   com o mouse em cima — `opacity-0 group-hover:opacity-100`. Num tablet não
+   existe hover: as ações ficavam invisíveis para sempre, e a tabela é a
+   interface de lá desde que a barra lateral só aparece a partir de 1024px.
+   Regra única, fora de camada (vence a utilidade), e só dentro do conteúdo —
+   a dica de atalho de teclado da barra lateral não faz sentido no toque.
+   --------------------------------------------------------------------------- */
+@media (hover: none) {
+  #conteudo .group-hover\:opacity-100,
+  #conteudo .hover\:opacity-100 {
+    opacity: 1;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Sombra de rolagem lateral: "tem mais para o lado".
+   ---------------------------------------------------------------------------
+   A grade com todas as colunas ligadas (orçamento e Pessoa) passa de 76rem e
+   rola de lado num notebook de 1366px — e a coluna cortada na borda parecia
+   defeito, não rolagem. CSS puro, sem JavaScript: duas camadas `local` (que
+   andam com o conteúdo) tampam duas `scroll` (paradas na borda). A sombra de um
+   lado só aparece enquanto há conteúdo escondido daquele lado.
+   --------------------------------------------------------------------------- */
+.rolagem-lateral {
+  background:
+    linear-gradient(to right, var(--fundo-elevado) 30%, transparent) left center / 3rem 100% no-repeat local,
+    linear-gradient(to left, var(--fundo-elevado) 30%, transparent) right center / 3rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.55), transparent) left center / 1rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.55), transparent) right center / 1rem 100% no-repeat scroll;
 }

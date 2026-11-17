@@ -98,7 +98,7 @@ export function ComoFunciona() {
                 <span className="vidro-fino grid place-items-center rounded-[8px] text-2xs font-semibold text-tinta [grid-area:1/1]">
                   Pagar
                 </span>
-                <span className="inline-flex animate-[site-marcar_4s_ease-in-out_infinite_both] items-center justify-center gap-1 rounded-[8px] bg-acento text-2xs font-bold text-sobre-acento [grid-area:1/1]">
+                <span className="inline-flex animate-[site-subir_0.6s_cubic-bezier(.2,.8,.2,1)_1.6s_both] items-center justify-center gap-1 rounded-[8px] bg-acento text-2xs font-bold text-sobre-acento [grid-area:1/1]">
                   <IconeConfere className="size-3" />
                   Pago
                 </span>
@@ -208,7 +208,7 @@ function BarraComparada({
             'block h-3 origin-left rounded-full',
             largura,
             apurado
-              ? 'animate-[site-crescer-x_5s_cubic-bezier(.2,.8,.2,1)_infinite_both] bg-[linear-gradient(90deg,#9fd424,#ddff7a)] shadow-[0_0_16px_rgba(188,242,63,0.5)]'
+              ? 'animate-[site-brotar-x_1.4s_cubic-bezier(.2,.8,.2,1)_both] bg-[linear-gradient(90deg,#9fd424,#ddff7a)] shadow-[0_0_16px_rgba(188,242,63,0.5)]'
               : 'bg-[linear-gradient(90deg,#6e3ae8,#8b5cff)]',
           )}
         />
@@ -264,7 +264,7 @@ export function Recursos() {
             </span>
             <div className="grid h-3.5">
               <span className="rounded-full bg-white/8 [grid-area:1/1]" />
-              <span className="w-[80.3%] origin-left animate-[site-crescer-x_6s_cubic-bezier(.2,.8,.2,1)_infinite_both] rounded-full bg-[linear-gradient(90deg,rgba(110,58,232,0.45),#8b5cff)] [grid-area:1/1]" />
+              <span className="w-[80.3%] origin-left animate-[site-brotar-x_1.4s_cubic-bezier(.2,.8,.2,1)_both] rounded-full bg-[linear-gradient(90deg,rgba(110,58,232,0.45),#8b5cff)] [grid-area:1/1]" />
               <span className="relative ml-[75%] h-6.5 w-0.5 self-center rounded-full bg-acento shadow-[0_0_12px_rgba(188,242,63,0.9)] [grid-area:1/1]" />
             </div>
             <span className="num flex justify-between text-xs text-tinta3">
@@ -397,7 +397,7 @@ function GraficoDoComparativo() {
           <span
             key={indice}
             className={cn(
-              'flex-1 origin-bottom animate-[site-crescer_6s_cubic-bezier(.2,.8,.2,1)_infinite_both] rounded-[5px_5px_2px_2px]',
+              'flex-1 origin-bottom animate-[site-brotar-y_1.2s_cubic-bezier(.2,.8,.2,1)_both] rounded-[5px_5px_2px_2px]',
               serie === 'apurado'
                 ? 'bg-[linear-gradient(180deg,#bcf23f_0%,#7ba617_100%)]'
                 : 'bg-[linear-gradient(180deg,#a98bff_0%,#6e3ae8_100%)]',
@@ -412,7 +412,7 @@ function GraficoDoComparativo() {
         {barras.map((_, indice) => (
           <span key={indice} className="flex-1" />
         ))}
-        <span className="h-2.5 flex-1 origin-top animate-[site-crescer_6s_cubic-bezier(.2,.8,.2,1)_0.8s_infinite_both] rounded-[2px_2px_5px_5px] bg-[linear-gradient(180deg,#c8183d_0%,#ff7a92_100%)]" />
+        <span className="h-2.5 flex-1 origin-top animate-[site-brotar-y_1.2s_cubic-bezier(.2,.8,.2,1)_0.8s_both] rounded-[2px_2px_5px_5px] bg-[linear-gradient(180deg,#c8183d_0%,#ff7a92_100%)]" />
       </div>
     </div>
   )

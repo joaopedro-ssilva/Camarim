@@ -123,7 +123,7 @@ export function ListaDeLocais({
           />
         </section>
       ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 @4xl:grid-cols-2">
           {locais.map((local) => (
             <CartaoDeLocal
               key={local.id}

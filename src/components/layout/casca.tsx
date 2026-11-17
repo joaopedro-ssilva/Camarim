@@ -193,7 +193,7 @@ export function Casca({
     contexto.onboardingEm === null && podeExecutar(contexto, 'gerenciar_cadastros')
 
   return (
-    <div className="flex min-h-dvh flex-col md:flex-row">
+    <div className="flex min-h-dvh flex-col lg:flex-row">
       {/*
         Salto para o conteúdo. Invisível até receber foco — a barra lateral tem
         onze destinos, e sem isto quem navega por teclado atravessa os onze em
@@ -216,8 +216,8 @@ export function Casca({
       */}
       <aside
         className={cn(
-          'hidden w-66 shrink-0 flex-col border-r border-linha bg-afundado md:flex',
-          'md:sticky md:top-0 md:h-dvh',
+          'hidden w-66 shrink-0 flex-col border-r border-linha bg-afundado lg:flex',
+          'lg:sticky lg:top-0 lg:h-dvh',
         )}
       >
         <Marca className="px-5 pb-4 pt-5.5" />
@@ -228,7 +228,7 @@ export function Casca({
         <RodapeDoUsuario contexto={contexto} />
       </aside>
 
-      <header className="flex items-center justify-between gap-3 border-b border-linha bg-afundado px-4 py-3 md:hidden">
+      <header className="flex items-center justify-between gap-3 border-b border-linha bg-afundado px-4 py-3 lg:hidden">
         <span className="flex min-w-0 items-center gap-2.5">
           <SinalDaMarca className="size-7 shrink-0" />
           <span className="truncate text-sm font-semibold text-tinta-forte">{nomeDaConta}</span>
@@ -236,7 +236,7 @@ export function Casca({
         <MenuDoUsuario contexto={contexto} />
       </header>
 
-      <main id="conteudo" tabIndex={-1} className="palco min-w-0 flex-1 pb-20 md:pb-0">
+      <main id="conteudo" tabIndex={-1} className="palco @container min-w-0 flex-1 pb-20 lg:pb-0">
         <ProvedorDePermissoes
           podeCadastrar={podeExecutar(contexto, 'gerenciar_cadastros')}
           imagensDisponiveis={imagensDisponiveis}
@@ -248,7 +248,7 @@ export function Casca({
       {deveResponder ? <PrimeirasPerguntas /> : null}
 
       {/* Barra inferior no celular: onde o polegar alcança. */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-linha bg-afundado/95 backdrop-blur-lg md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-linha bg-afundado/95 backdrop-blur-lg lg:hidden">
         {noCelular.map((destino) => {
           const ativo = estaAtivo(caminho, destino)
           return (
@@ -269,6 +269,32 @@ export function Casca({
             </Link>
           )
         })}
+        {/*
+          O resto da navegação. Sem isto, abaixo de 1024px não havia caminho
+          até Comparativo, Mensal e três dos quatro cadastros: a barra tem
+          espaço para quatro destinos e o menu do usuário só leva a Configurações.
+        */}
+        <Menu
+          titulo="Ir para"
+          alinhamento="end"
+          itens={grupos
+            .flatMap((grupo) => grupo.destinos)
+            .filter((destino) => !noCelular.some((noBar) => noBar.href === destino.href))
+            .map((destino) => ({
+              rotulo: destino.rotulo,
+              icone: <destino.Icone />,
+              aoEscolher: () => router.push(destino.href),
+            }))}
+          gatilho={
+            <button
+              type="button"
+              className="flex-1 py-2.5 text-center text-2xs font-medium text-tinta3 transition-colors duration-[var(--dur-1)]"
+            >
+              <span className="mx-auto mb-1 grid size-5.5 place-items-center"><IconeReticencias /></span>
+              Mais
+            </button>
+          }
+        />
       </nav>
     </div>
   )

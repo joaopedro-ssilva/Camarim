@@ -28,6 +28,7 @@ import { CampoDoCartao, SetasDeOrdem } from './cartao'
 import { CelulaCalculada, CelulaData, CelulaSelecao, CelulaTexto, CelulaValor } from './celula'
 import { useEhCompacto } from './usar-largura'
 import { useCustosDoEvento } from './usar-custos'
+import { MoverParaCategoria } from './mover-para-categoria'
 import { usePodeCadastrar } from '@/components/providers/permissoes'
 
 /**
@@ -111,11 +112,23 @@ export function GradeDeCustos({
   const mostrarPessoa = ajustes.mostrarPessoaNoCusto
 
   /*
-   * O mínimo da tabela é a soma das larguras declaradas, e ela MUDA com os
-   * ajustes: Pessoa vale 12rem e a segunda coluna de dinheiro 7rem. Número
-   * fixo faria a grade rolar de lado sem ter coluna para mostrar.
+   * O mínimo da tabela é a soma das larguras declaradas MAIS o que a coluna de
+   * ações precisa — e muda com os ajustes e com o modo. A conta antiga (66rem)
+   * esquecia as ações: a coluna sem largura ficava com o que sobrava, e num
+   * notebook de 1280–1366 px sobrava quase nada. Com o conteúdo alinhado à
+   * direita, "Pagar" e "Mover" transbordavam PARA A ESQUERDA, por cima da
+   * Situação — o print do Daniel. Esquecia também a coluna Categoria do modo Lista.
+   *
+   * Ações: Pagar ou Desfazer (~4,2rem) + mover (1,75) + lixeira (1,75) + vãos e
+   * respiro. Sem o mover, no modo Lista. Medido, não estimado (seção 8).
    */
-  const minimoDaTabela = 66 - (mostrarPessoa ? 0 : 12) - (comOrcamento ? 0 : 7)
+  const ACOES = agrupado ? 9.5 : 7.5
+  const minimoDaTabela =
+    2.25 + 15.5 + 8 + 8 + 6 + 8 +
+    (agrupado ? 0 : 9) +
+    (mostrarPessoa ? 12 : 0) +
+    (comOrcamento ? 7 : 0) +
+    ACOES
   const [recolhidas, setRecolhidas] = useState<Set<string>>(() => new Set())
 
   /*
@@ -585,7 +598,7 @@ export function GradeDeCustos({
         <>
           {barraDeFerramentas}
 
-          <div className="overflow-x-auto">
+          <div className="rolagem-lateral overflow-x-auto">
             {/*
               O mínimo é a soma das colunas: a grade rola de lado quando a
               janela não comporta, e nenhuma coluna corta um número.
@@ -1111,15 +1124,10 @@ function LinhaDeCusto({
               </button>
             )}
             {ordemNoGrupo ? (
-              <CelulaSelecao
-                linha={indice}
-                coluna="categoria"
+              <MoverParaCategoria
                 rotulo={`Mover ${daLinha} para outra categoria`}
-                valor={null}
-                placeholder="Mover…"
                 opcoes={opcoesDeCategoria}
-                aoGravar={(valor) => valor && aoEditar({ categoriaId: valor })}
-                className="!w-24 text-xs text-tinta3"
+                aoMover={(categoriaId) => aoEditar({ categoriaId })}
               />
             ) : null}
             <button

@@ -52,7 +52,7 @@ export function PreviaDoApp() {
           </span>
         </PecaFlutuante>
 
-        <PecaFlutuante className="mt-21 w-75 animate-[site-aviso_8s_ease-in-out_infinite_both] flex-row items-center gap-3 self-start justify-self-end">
+        <PecaFlutuante className="mt-21 w-75 animate-[site-chegar_0.8s_cubic-bezier(.2,.8,.2,1)_1.8s_both] flex-row items-center gap-3 self-start justify-self-end">
           <span className="grid size-8 shrink-0 place-items-center rounded-full border border-acento-borda bg-acento-suave text-acento">
             <IconeConfere className="size-4" />
           </span>
@@ -69,7 +69,7 @@ export function PreviaDoApp() {
             <span className="text-xs text-tinta2">pagantes para zerar</span>
           </span>
           <span className="block h-2 rounded-full bg-white/8">
-            <span className="block h-2 w-4/5 origin-left animate-[site-crescer-x_7s_cubic-bezier(.2,.8,.2,1)_infinite_both] rounded-full bg-[linear-gradient(90deg,rgba(110,58,232,0.5),#8b5cff)]" />
+            <span className="block h-2 w-4/5 origin-left animate-[site-brotar-x_1.4s_cubic-bezier(.2,.8,.2,1)_1.4s_both] rounded-full bg-[linear-gradient(90deg,rgba(110,58,232,0.5),#8b5cff)]" />
           </span>
           <span className="text-xs text-tinta3">80% da capacidade de 1.200</span>
         </PecaFlutuante>
@@ -91,7 +91,7 @@ export function PreviaDoApp() {
 
 function PecaFlutuante({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn('vidro relative flex flex-col gap-2 rounded-[18px] px-4.5 py-4 [grid-area:1/1]', className)}>
+    <div className={cn('vidro-parado relative flex flex-col gap-2 rounded-[18px] px-4.5 py-4 [grid-area:1/1]', className)}>
       {children}
     </div>
   )
@@ -167,14 +167,14 @@ function Inicio() {
               <span
                 key={indice}
                 className={cn(
-                  'flex-1 origin-bottom animate-[site-crescer_6s_cubic-bezier(.2,.8,.2,1)_infinite_both] rounded-[4px_4px_2px_2px]',
+                  'flex-1 origin-bottom animate-[site-brotar-y_1.2s_cubic-bezier(.2,.8,.2,1)_both] rounded-[4px_4px_2px_2px]',
                   altura === 96 ? 'bg-white/17' : 'bg-white/9',
                 )}
                 style={{ height: `${altura}%`, animationDelay: `${indice * 0.08}s` }}
               />
             ))}
             <span
-              className="barra-gel-lima flex-1 origin-bottom animate-[site-crescer_6s_cubic-bezier(.2,.8,.2,1)_infinite_both] rounded-[4px_4px_2px_2px]"
+              className="barra-gel-lima flex-1 origin-bottom animate-[site-brotar-y_1.2s_cubic-bezier(.2,.8,.2,1)_both] rounded-[4px_4px_2px_2px]"
               style={{ height: '72%', animationDelay: '0.88s' }}
             />
           </div>
@@ -239,7 +239,7 @@ function BarraDaPrevia({ rotulo, largura, cor, atraso }: { rotulo: string; largu
       <span className="block h-2 flex-1 rounded-full bg-white/8">
         <span
           className={cn(
-            'block h-2 origin-left animate-[site-crescer-x_6s_cubic-bezier(.2,.8,.2,1)_infinite_both] rounded-full',
+            'block h-2 origin-left animate-[site-brotar-x_1.4s_cubic-bezier(.2,.8,.2,1)_both] rounded-full',
             largura,
             cor,
             atraso,

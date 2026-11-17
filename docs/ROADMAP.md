@@ -70,3 +70,54 @@ regra no lugar mais sensível — o dinheiro —, e a forma errada de fazer é "
 - Não fazer a parceira virar `member` da organização dona. Isso é a opção B, e dá a ela todos
   os eventos e cadastros, não um.
 - Não usar `semEscopo` para ler o evento compartilhado. O RLS tem de ser a regra, não a exceção.
+
+---
+
+## 2. Interface: melhorias e qualidade de vida
+
+**Levantadas na revisão de front de 2026-11-17** (DESAFIOS.md 1.47). O que era bug foi corrigido
+na hora; aqui fica o que é melhoria — nada disto está quebrado hoje. Em ordem de retorno sobre
+esforço.
+
+### Primeiro
+
+1. **A auditoria de layout no repositório e no CI.** A revisão usou um script (CDP) que, em
+   sete larguras de 390 a 1920px, mede texto sobreposto, texto cortado sem reticências,
+   rolagem lateral, conteúdo fora da janela e linha de tabela com número de colunas diferente
+   do cabeçalho — e repete com o mouse sobre cada linha de grade, que é onde o bug do print
+   morava. Vira `npm run auditar:layout` contra o build, e o CI roda. Foi ele que achou o
+   rodapé de receitas criando uma coluna fantasma, que nenhuma captura de tela mostraria.
+2. **Seletor de organização abaixo de 1024px.** Hoje ele mora só na barra lateral; no celular
+   e no tablet não há como trocar de produtora. Entra no menu "Mais" da barra de baixo.
+3. **Lembrar a visualização de cada pessoa**: Cartaz ou Tabela, Pastas ou Lista, filtro de
+   Contas a pagar. Conveniência por navegador, em `localStorage` — não é dado de ninguém além
+   de quem olha.
+4. **Desfazer ao excluir uma linha.** Hoje a exclusão é imediata. Um aviso com "Desfazer" por
+   seis segundos, com a exclusão só no fim, tira o medo do clique e dispensa diálogo de
+   confirmação.
+
+### Depois
+
+5. **Abas do evento em tela estreita.** A fila de seis abas rola de lado e, com a última ativa,
+   a primeira some sem pista. Degradê nas bordas indicando que há mais, e rolar a aba ativa
+   para a vista ao trocar.
+6. **Descrição grudada na grade que rola de lado.** Com todas as colunas ligadas (orçamento e
+   Pessoa), a grade de custos passa de 80rem e rola num notebook de 1366px; a coluna da
+   descrição fixa à esquerda mantém a linha legível.
+7. **Busca rápida**: `/` foca a busca da tela; `Ctrl+K` abre uma paleta para ir a qualquer
+   evento ou cadastro pelo nome. Cabe no `useAtalho` (CLAUDE.md seção 8).
+8. **"Salvando…" e "Salvo" visíveis na grade.** A edição é otimista e não mostra nada; um
+   indicador discreto no cabeçalho da grade responde "isso foi?" sem spinner.
+9. **Listas longas.** Uma produtora com 300 eventos terá a lista de Eventos e o Comparativo
+   pesados. Virtualizar a partir de ~150 linhas.
+
+### Quando der
+
+10. **Landing: animar ao entrar na tela.** As barras e o aviso animam uma vez no carregamento;
+    com `animation-timeline: view()` (CSS puro, sem JavaScript) elas animam quando a pessoa
+    chega na dobra. E `content-visibility: auto` nas dobras de baixo, para o navegador não
+    desenhar o que ninguém vê ainda.
+11. **Comparativo com colunas escolhidas.** Abaixo de 64rem de conteúdo, margem, pagantes e
+    ticket saem para o nome caber; quem precisa delas num notebook menor poderia escolher.
+12. **Densidade compacta opcional na grade** (linhas de 36px em vez de 44px), para quem lança
+    festa de 60 custos.

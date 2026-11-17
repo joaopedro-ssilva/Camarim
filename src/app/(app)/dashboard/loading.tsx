@@ -23,7 +23,7 @@ export default function CarregandoInicio() {
         <Esqueleto className="h-11 w-40 rounded-[var(--raio)]" />
       </div>
 
-      <div className="vidro grid gap-8 rounded-[var(--raio-grande)] px-7 py-6 lg:grid-cols-2">
+      <div className="vidro grid gap-8 rounded-[var(--raio-grande)] px-7 py-6 @4xl:grid-cols-2">
         <div className="flex flex-col gap-4">
           <Esqueleto className="h-3 w-32" />
           <Esqueleto className="h-12 w-72" />
@@ -34,7 +34,7 @@ export default function CarregandoInicio() {
         <Esqueleto className="h-36 w-full" />
       </div>
 
-      <div className="grid gap-5 md:grid-cols-3">
+      <div className="grid gap-5 @2xl:grid-cols-3">
         {[0, 1, 2].map((indice) => (
           <div key={indice} className="vidro flex flex-col gap-4 rounded-[20px] px-5.5 py-5">
             <Esqueleto className="h-9 w-40" />

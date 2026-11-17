@@ -22,7 +22,7 @@ export function AvisosDoInicio({
   if (vencidas.quantidade === 0 && semApuracao.quantidade === 0) return null
 
   return (
-    <div className="grid gap-3.5 lg:grid-cols-2">
+    <div className="grid gap-3.5 @4xl:grid-cols-2">
       {vencidas.quantidade > 0 ? (
         <FaixaDeAviso
           tom="critico"

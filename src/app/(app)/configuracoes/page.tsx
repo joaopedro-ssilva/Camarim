@@ -37,7 +37,7 @@ export default async function PaginaDeConfiguracoes() {
     <Rota>
       <CabecalhoDePagina titulo="Configurações" apoio="O que vale para a organização inteira" />
 
-      <Vidro className="grid overflow-hidden lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <Vidro className="grid overflow-hidden @5xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex flex-col gap-5 px-7 py-7 sm:flex-row sm:items-center">
           {contexto.logoUrl ? (
             <span
@@ -75,7 +75,7 @@ export default async function PaginaDeConfiguracoes() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-3.5 border-t border-dashed border-white/[0.12] bg-white/[0.02] px-7 py-7 lg:border-l lg:border-t-0">
+        <div className="flex flex-col gap-3.5 border-t border-dashed border-white/[0.12] bg-white/[0.02] px-7 py-7 @5xl:border-l @5xl:border-t-0">
           <span className="rotulo">Seu acesso</span>
           <span className="flex items-center gap-3">
             <span
@@ -102,7 +102,7 @@ export default async function PaginaDeConfiguracoes() {
         </div>
       </Vidro>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 @5xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
           <DadosDaOrganizacao
             inicial={{

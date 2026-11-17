@@ -143,9 +143,9 @@ export function ListaDePessoas({
               <thead>
                 <tr>
                   <th className="!pl-6">Pessoa</th>
-                  <th className="w-40">Tipo</th>
-                  <th className="hidden w-80 md:table-cell">Contato</th>
-                  <th className="w-40 text-right">Valor padrão</th>
+                  <th className="hidden w-32 @xl:table-cell">Tipo</th>
+                  <th className="hidden w-80 @5xl:table-cell">Contato</th>
+                  <th className="w-36 text-right">Valor padrão</th>
                   <th className="w-14 !pr-4" />
                 </tr>
               </thead>
@@ -164,6 +164,10 @@ export function ListaDePessoas({
                           <span className="block truncate text-md font-semibold text-tinta-forte">
                             {pessoa.nome}
                           </span>
+                          {/* Tela estreita: o tipo desce para baixo do nome, e a coluna sai. */}
+                          <span className="mt-1 block @xl:hidden">
+                            <EtiquetasDeTipo tipos={pessoa.tipos} />
+                          </span>
                           {!pessoa.ativo ? (
                             <span className="text-2xs text-tinta3">Inativa</span>
                           ) : pessoa.emUso > 0 ? (
@@ -174,27 +178,10 @@ export function ListaDePessoas({
                         </span>
                       </span>
                     </td>
-                    <td>
-                      <span className="flex flex-wrap gap-1.5">
-                        {pessoa.tipos.map((tipoDaPessoa) => {
-                          const cor = CLASSES_DA_COR[COR_DO_TIPO[tipoDaPessoa]]
-                          return (
-                            <Etiqueta
-                              key={tipoDaPessoa}
-                              tom="livre"
-                              className={cn(
-                                'border-[color-mix(in_oklab,currentColor_30%,transparent)]',
-                                cor.faixa,
-                                cor.texto,
-                              )}
-                            >
-                              {ROTULO_TIPO[tipoDaPessoa]}
-                            </Etiqueta>
-                          )
-                        })}
-                      </span>
+                    <td className="hidden @xl:table-cell">
+                      <EtiquetasDeTipo tipos={pessoa.tipos} />
                     </td>
-                    <td className="hidden md:table-cell">
+                    <td className="hidden @5xl:table-cell">
                       <span className="num flex flex-wrap items-center gap-x-3 text-sm text-tinta">
                         {pessoa.telefone ? <span>{formatarTelefone(pessoa.telefone)}</span> : null}
                         {pessoa.instagram ? (
@@ -287,5 +274,25 @@ export function ListaDePessoas({
         />
       ) : null}
     </Rota>
+  )
+}
+
+/** As fichas de tipo de uma pessoa, com a cor FIXA de cada tipo (COR_DO_TIPO). */
+function EtiquetasDeTipo({ tipos }: { tipos: ReadonlyArray<keyof typeof COR_DO_TIPO> }) {
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      {tipos.map((tipoDaPessoa) => {
+        const cor = CLASSES_DA_COR[COR_DO_TIPO[tipoDaPessoa]]
+        return (
+          <Etiqueta
+            key={tipoDaPessoa}
+            tom="livre"
+            className={cn('border-[color-mix(in_oklab,currentColor_30%,transparent)]', cor.faixa, cor.texto)}
+          >
+            {ROTULO_TIPO[tipoDaPessoa]}
+          </Etiqueta>
+        )
+      })}
+    </span>
   )
 }

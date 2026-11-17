@@ -226,7 +226,7 @@ export function ApuracaoMensal({
         </span>
       </BarraDeVidro>
 
-      <Vidro className="grid gap-8 px-6 py-6 sm:px-7.5 lg:grid-cols-2 lg:gap-13">
+      <Vidro className="grid gap-8 px-6 py-6 sm:px-7.5 @4xl:grid-cols-2 @4xl:gap-13">
         <Sobra apuracao={atual.apuracao} />
         <GraficoDeBarras barras={barras} legenda="Sobra mensal · doze meses" altura={150} />
       </Vidro>

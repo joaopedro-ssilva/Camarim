@@ -61,7 +61,7 @@ export function Agenda({
         />
       ) : (
         <>
-          <ul className="border-t border-linha md:hidden">
+          <ul className="border-t border-linha @4xl:hidden">
             {eventos.map((evento) => {
               const ehHoje = dataISODeInstante(evento.dataInicio, timezone) === hoje
               return (
@@ -101,12 +101,12 @@ export function Agenda({
             })}
           </ul>
 
-          <div className="hidden overflow-x-auto md:block">
+          <div className="hidden overflow-x-auto @4xl:block">
             <table className="tabela-leitura w-full">
               <thead>
                 <tr>
                   <th className="w-29 !pl-6">Data</th>
-                  <th className="w-37">Horário</th>
+                  <th className="hidden @5xl:table-cell w-37">Horário</th>
                   <th>Evento</th>
                   <th className="w-33">Status</th>
                   <th className="w-26 text-right">Contas</th>
@@ -126,7 +126,7 @@ export function Agenda({
                           {ehHoje ? <Selo tom="hoje">Hoje</Selo> : null}
                         </span>
                       </td>
-                      <td className="num whitespace-nowrap text-xs text-tinta3">
+                      <td className="hidden @5xl:table-cell num whitespace-nowrap text-xs text-tinta3">
                         {formatarHora(evento.dataInicio, timezone)} —{' '}
                         {formatarHora(evento.dataFim, timezone)}
                       </td>
@@ -137,7 +137,10 @@ export function Agenda({
                         >
                           <EmblemaDeEvento nome={evento.nome} cor={evento.cor} />
                           <span className="min-w-0">
-                            <span className="block truncate text-base font-medium text-tinta-forte hover:underline">
+                            <span
+                              title={evento.nome}
+                              className="block truncate text-base font-medium text-tinta-forte hover:underline"
+                            >
                               {evento.nome}
                             </span>
                             {evento.localNome ? (

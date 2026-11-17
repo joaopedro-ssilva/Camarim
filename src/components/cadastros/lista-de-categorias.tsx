@@ -99,7 +99,7 @@ export function ListaDeCategorias({
         }
       />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <div className="grid items-start gap-6 @5xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <PainelDeCategorias
           natureza="custo"
           titulo="Custos"

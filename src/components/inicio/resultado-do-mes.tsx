@@ -42,7 +42,7 @@ export function ResultadoDoMes({
   const escala = Math.max(Math.abs(orcado), Math.abs(realizado), 1)
 
   return (
-    <Vidro className="grid gap-8 px-6 py-6 sm:px-7.5 lg:grid-cols-2 lg:gap-13">
+    <Vidro className="grid gap-8 px-6 py-6 sm:px-7.5 @4xl:grid-cols-2 @4xl:gap-13">
       <div className="flex min-w-0 flex-col gap-4.5">
         <span className="rotulo">Resultado do mês</span>
 

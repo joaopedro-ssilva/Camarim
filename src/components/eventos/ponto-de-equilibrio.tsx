@@ -129,7 +129,7 @@ export function PontoDeEquilibrio({
     resultado.viavel && capacidade !== null && resultado.pagantesNecessarios > capacidade
 
   return (
-    <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,25rem)_1fr]">
+    <div className="mt-5 grid items-start gap-6 @5xl:grid-cols-[minmax(0,25rem)_1fr]">
       <section className="solido flex flex-col rounded-[var(--raio-grande)]">
         <header className="px-5.5 pb-2 pt-5">
           <h3 className="text-lg font-semibold text-tinta-forte">Simulação</h3>
@@ -312,12 +312,20 @@ function BarraDeEquilibrio({
   capacidade: number | null
   escala: number
 }) {
-  const pos = (valor: number) => `${Math.min(100, (valor / escala) * 100)}%`
+  const fracao = (valor: number) => Math.min(100, (valor / escala) * 100)
+  const pos = (valor: number) => `${fracao(valor)}%`
+  /*
+   * O rótulo centraliza no marcador, menos perto das pontas: ali ele se ancora
+   * pelo lado de dentro. Centralizado a 100%, metade do texto saía da régua —
+   * e, no celular, da tela, que ganhava rolagem lateral de 15px.
+   */
+  const ancora = (valor: number) =>
+    fracao(valor) > 82 ? '-translate-x-full' : fracao(valor) < 18 ? 'translate-x-0' : '-translate-x-1/2'
   return (
     <div className="flex flex-col gap-1.5">
       <div className="relative h-5">
         <span
-          className="num absolute -translate-x-1/2 whitespace-nowrap text-2xs font-semibold text-violeta"
+          className={cn('num absolute whitespace-nowrap text-2xs font-semibold text-violeta', ancora(necessarios))}
           style={{ left: pos(necessarios) }}
         >
           equilíbrio · {necessarios.toLocaleString('pt-BR')}
@@ -344,7 +352,7 @@ function BarraDeEquilibrio({
       <div className="relative h-5">
         {esperados !== null ? (
           <span
-            className="num absolute -translate-x-1/2 whitespace-nowrap text-2xs font-semibold text-acento"
+            className={cn('num absolute whitespace-nowrap text-2xs font-semibold text-acento', ancora(esperados))}
             style={{ left: pos(esperados) }}
           >
             bilheteria prevista · {esperados.toLocaleString('pt-BR')}

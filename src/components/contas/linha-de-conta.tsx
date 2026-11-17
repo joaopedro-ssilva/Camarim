@@ -88,7 +88,12 @@ export function LinhaEmAberto({
           aria-label={`Selecionar ${custo.descricao}`}
           className="size-[18px] shrink-0 accent-[var(--acento)]"
         />
-        <div className="min-w-0 flex-1">
+        {/*
+          Base de 14rem: numa tela estreita é o RESTO da linha que desce, e não a
+          descrição que encolhe. Com flex-1 puro ela ia a quase zero e o celular
+          mostrava "som / de / open / air", uma palavra por linha.
+        */}
+        <div className="min-w-0 flex-1 basis-56">
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-base font-semibold text-tinta-forte">{custo.descricao}</span>
             {custo.tipoValor === 'percentual' ? (
@@ -100,7 +105,7 @@ export function LinhaEmAberto({
               </Etiqueta>
             ) : null}
           </span>
-          <span className="mt-0.5 flex items-center gap-2 text-xs text-tinta3">
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-tinta3">
             <PontoDeCategoria nome={custo.categoriaNome} cor={custo.categoriaCor} />
             {custo.categoriaNome}
             {custo.pessoaNome ? ` · ${custo.pessoaNome}` : null}
@@ -108,6 +113,8 @@ export function LinhaEmAberto({
           </span>
         </div>
 
+        {/* Data, valor e botão descem JUNTOS, alinhados à direita. */}
+        <span className="ml-auto flex shrink-0 items-center gap-4">
         <span className="w-28 shrink-0 text-right sm:text-left">
           <span
             className={cn('num block text-xs font-medium', vencida ? 'text-critico' : 'text-tinta')}
@@ -123,7 +130,7 @@ export function LinhaEmAberto({
 
         <Valor
           centavos={valor}
-          className="w-32 shrink-0 text-right text-md font-semibold text-tinta-forte"
+          className="w-28 shrink-0 text-right text-md font-semibold text-tinta-forte"
         />
 
         {podeEditar ? (
@@ -137,6 +144,7 @@ export function LinhaEmAberto({
             </Botao>
           )
         ) : null}
+        </span>
       </div>
 
       {aberta ? (
@@ -215,7 +223,7 @@ function RegistrarPagamento({
         <span className="text-xs text-tinta3">sai do caixa com a data que você escolher</span>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 @3xl:grid-cols-3">
         <Campo rotulo="Valor pago" erro={erro}>
           {(props) => (
             <EntradaValor

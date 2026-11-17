@@ -334,14 +334,18 @@ export function ListaDeEventos({
         </>
       ) : (
         <section className="solido overflow-hidden rounded-[var(--raio-grande)]">
-          {/* Celular: cartão por evento. Mesmo dado, outra interface. */}
-          <ul className="md:hidden">
+          {/*
+            Abaixo de 56rem de CONTEÚDO (container query, não janela): cartão por
+            evento. Num notebook a barra lateral come 264px, e a janela de 1024
+            deixava a tabela com ~760px — o nome do evento sumia atrás da etiqueta.
+          */}
+          <ul className="@4xl:hidden">
             {visiveis.map((evento) => (
               <CartaoDeEvento key={evento.id} evento={evento} timezone={timezone} />
             ))}
           </ul>
 
-          <div className="hidden overflow-x-auto md:block">
+          <div className="hidden overflow-x-auto @4xl:block">
             <table className="tabela-leitura w-full [&_thead_th]:!border-t-0">
               <thead>
                 <tr>
@@ -353,8 +357,9 @@ export function ListaDeEventos({
                     <span aria-hidden>↓ </span>
                     Resultado
                   </th>
-                  <th className="w-21 text-right">Margem</th>
-                  <th className="w-21 text-right">Público</th>
+                  {/* Colunas de apoio só com folga: o nome vem primeiro. */}
+                  <th className="hidden @5xl:table-cell w-21 text-right">Margem</th>
+                  <th className="hidden @5xl:table-cell w-21 text-right">Público</th>
                   <th className="w-11 !pr-2" />
                 </tr>
               </thead>
@@ -609,23 +614,28 @@ function LinhaDeEvento({
           className="flex min-w-0 items-center gap-3 rounded-[var(--raio)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
         >
           <EmblemaDeEvento nome={evento.nome} cor={evento.cor} />
+          {/*
+            O nome tem a linha dele inteira; a etiqueta desce para junto do local.
+            Lado a lado, quem encolhia era o nome — até sumir atrás da etiqueta.
+          */}
           <span className="min-w-0">
-            <span className="flex min-w-0 items-center gap-2.5">
-              <span
-                className={cn(
-                  'truncate text-base font-medium group-hover:underline',
-                  cancelado ? 'text-tinta3 line-through' : 'text-tinta-forte',
-                )}
-              >
-                {evento.nome}
-              </span>
+            <span
+              title={evento.nome}
+              className={cn(
+                'block truncate text-base font-medium group-hover:underline',
+                cancelado ? 'text-tinta3 line-through' : 'text-tinta-forte',
+              )}
+            >
+              {evento.nome}
+            </span>
+            <span className="mt-1 flex min-w-0 items-center gap-2">
               <Etiqueta tom={TOM_STATUS[evento.status]} comPonto>
                 {ROTULO_STATUS[evento.status]}
               </Etiqueta>
+              {evento.localNome ? (
+                <span className="truncate text-xs text-tinta3">{evento.localNome}</span>
+              ) : null}
             </span>
-            {evento.localNome ? (
-              <span className="block truncate text-xs text-tinta3">{evento.localNome}</span>
-            ) : null}
           </span>
         </Link>
       </td>
@@ -650,7 +660,7 @@ function LinhaDeEvento({
         />
         {!evento.temRealizado ? <span className="block text-2xs text-tinta3">previsto</span> : null}
       </td>
-      <td className="whitespace-nowrap text-right text-sm font-medium">
+      <td className="hidden @5xl:table-cell whitespace-nowrap text-right text-sm font-medium">
         {cenario.receitaBruta === 0 ? (
           <span className="text-tinta3">—</span>
         ) : (
@@ -662,7 +672,7 @@ function LinhaDeEvento({
           />
         )}
       </td>
-      <td className="num whitespace-nowrap text-right text-sm font-medium text-tinta">
+      <td className="hidden @5xl:table-cell num whitespace-nowrap text-right text-sm font-medium text-tinta">
         {evento.publicoTotal > 0 ? (
           evento.publicoTotal.toLocaleString('pt-BR')
         ) : (

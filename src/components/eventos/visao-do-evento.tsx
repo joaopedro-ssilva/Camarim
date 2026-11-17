@@ -528,7 +528,7 @@ function ResumoDoEvento({
   const vale = temRealizado ? realizado : orcado
 
   return (
-    <Vidro className="grid items-stretch gap-5 px-6.5 py-5 lg:grid-cols-[1fr_auto_1fr_auto_minmax(15rem,1.15fr)] lg:gap-4">
+    <Vidro className="grid items-stretch gap-5 px-6.5 py-5 @5xl:grid-cols-[1fr_auto_1fr_auto_minmax(15rem,1.15fr)] @5xl:gap-4">
       <Parcela rotulo="Receita prevista" valor={orcado.receitaBruta}>
         <Barra fracao={fracaoRecebida} altura="sm" className="mb-2.5 mt-3" />
         <Valor centavos={recebido} className="text-tinta2" /> recebido ·{' '}
@@ -604,7 +604,7 @@ function Parcela({
 
 function Operador({ children }: { children: string }) {
   return (
-    <span aria-hidden className="hidden self-center text-xl font-light text-tinta3 lg:block">
+    <span aria-hidden className="hidden self-center text-xl font-light text-tinta3 @5xl:block">
       {children}
     </span>
   )

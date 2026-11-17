@@ -324,7 +324,7 @@ export function ComparativoDeEventos({
             <div className="solido overflow-hidden rounded-[var(--raio-grande)]">
               {/* Celular: lista empilhada. Rolagem lateral esconderia justamente
                   a coluna de resultado, que é o motivo da tela existir. */}
-              <ul className="md:hidden">
+              <ul className="@4xl:hidden">
                 {visiveis.map((evento) => (
                   <CartaoComparado key={evento.id} evento={evento} timezone={timezone} />
                 ))}
@@ -344,7 +344,7 @@ export function ComparativoDeEventos({
                 rolagem novo não custa nada (o alerta da seção 8 vale para a
                 `.grade-densa`).
               */}
-              <div className="hidden overflow-x-auto md:block">
+              <div className="hidden overflow-x-auto @4xl:block">
                 <table className="tabela-leitura w-full [&_thead_th]:!border-t-0 [&_thead_th]:!p-0">
                   <thead>
                     <tr>
@@ -398,6 +398,7 @@ export function ComparativoDeEventos({
                         direcao={direcao}
                         aoOrdenar={ordenarPor}
                         alinhamento="direita"
+                        className="w-px hidden @5xl:table-cell"
                       >
                         Margem
                       </Cabecalho>
@@ -407,6 +408,7 @@ export function ComparativoDeEventos({
                         direcao={direcao}
                         aoOrdenar={ordenarPor}
                         alinhamento="direita"
+                        className="w-px hidden @5xl:table-cell"
                       >
                         Pagantes
                       </Cabecalho>
@@ -416,6 +418,7 @@ export function ComparativoDeEventos({
                         direcao={direcao}
                         aoOrdenar={ordenarPor}
                         alinhamento="direita"
+                        className="w-px hidden @5xl:table-cell"
                       >
                         Ticket médio
                       </Cabecalho>
@@ -449,13 +452,13 @@ export function ComparativoDeEventos({
                           className="text-md"
                         />
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-right text-sm font-medium">
+                      <td className="hidden @5xl:table-cell whitespace-nowrap px-4 py-3.5 text-right text-sm font-medium">
                         {total.receita === 0 ? '—' : <Percentual bps={total.margemBps} lucro />}
                       </td>
-                      <td className="num whitespace-nowrap px-4 py-3.5 text-right text-sm font-medium">
+                      <td className="hidden @5xl:table-cell num whitespace-nowrap px-4 py-3.5 text-right text-sm font-medium">
                         {total.pagantes > 0 ? total.pagantes.toLocaleString('pt-BR') : '—'}
                       </td>
-                      <td className="whitespace-nowrap px-6 py-3.5 text-right">
+                      <td className="hidden @5xl:table-cell whitespace-nowrap px-6 py-3.5 text-right">
                         {total.ticketCentavos > 0 ? (
                           <Valor
                             centavos={total.ticketCentavos}
@@ -574,7 +577,10 @@ function LinhaComparada({ evento, timezone }: { evento: EventoNaLista; timezone:
         >
           <EmblemaDeEvento nome={evento.nome} cor={evento.cor} />
           <span className="min-w-0">
-            <span className="block truncate text-base font-medium text-tinta-forte group-hover:underline">
+            <span
+              title={evento.nome}
+              className="block truncate text-base font-medium text-tinta-forte group-hover:underline"
+            >
               {evento.nome}
             </span>
             <span className="mt-1 flex min-w-0 items-center gap-2">
@@ -612,21 +618,21 @@ function LinhaComparada({ evento, timezone }: { evento: EventoNaLista; timezone:
         />
         {!apurado ? <span className="block text-2xs text-tinta3">previsto</span> : null}
       </td>
-      <td className="whitespace-nowrap text-right text-sm font-semibold">
+      <td className="hidden @5xl:table-cell whitespace-nowrap text-right text-sm font-semibold">
         {cenario.receitaBruta === 0 ? (
           <span className="text-tinta3">—</span>
         ) : (
           <Percentual bps={cenario.margemBps} lucro={apurado} previsto={!apurado} />
         )}
       </td>
-      <td className="num whitespace-nowrap text-right text-sm font-medium">
+      <td className="hidden @5xl:table-cell num whitespace-nowrap text-right text-sm font-medium">
         {evento.publicoPagante ? (
           evento.publicoPagante.toLocaleString('pt-BR')
         ) : (
           <span className="text-tinta3">—</span>
         )}
       </td>
-      <td className="whitespace-nowrap !pr-6 text-right">
+      <td className="hidden @5xl:table-cell whitespace-nowrap !pr-6 text-right">
         {evento.ticketMedioCentavos > 0 ? (
           <Valor centavos={evento.ticketMedioCentavos} semSimbolo className="text-sm font-medium" />
         ) : (

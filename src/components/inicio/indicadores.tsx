@@ -52,7 +52,7 @@ export function Indicadores({
    * da linha — moldura sem destino, que a seção 8 do CLAUDE.md chama de
    * decoração.
    */
-  const colunas = ajustes.mostrarContasAPagar ? 'md:grid-cols-3' : 'md:grid-cols-2'
+  const colunas = ajustes.mostrarContasAPagar ? '@2xl:grid-cols-3' : '@2xl:grid-cols-2'
 
   return (
     <div className={cn('grid gap-5', colunas)}>
@@ -121,8 +121,16 @@ export function Indicadores({
           </>
         ) : equilibrio.viavel ? (
           <>
+            {/*
+              O número é a informação; a unidade fica menor ao lado. No mesmo
+              tamanho, "109 pagantes" não cabia no cartão de um notebook e virava
+              "109 pagan…" — cortando justo a palavra que diz o que é o número.
+            */}
             <Numero className={acimaDaCapacidade ? 'text-critico' : 'text-apurado'}>
-              {plural(equilibrio.pagantesNecessarios, 'pagante', 'pagantes')}
+              {equilibrio.pagantesNecessarios.toLocaleString('pt-BR')}
+              <span className="ml-1.5 font-sans text-sm font-medium text-tinta2">
+                {equilibrio.pagantesNecessarios === 1 ? 'pagante' : 'pagantes'}
+              </span>
             </Numero>
             <Apoio>
               {proximo?.capacidade

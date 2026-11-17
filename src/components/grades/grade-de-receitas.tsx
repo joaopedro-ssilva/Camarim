@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/icones'
 import { ControleSegmentado } from '@/components/ui/segmentado'
 import { NOME_CATEGORIA_VENDA_EXTERNA } from '@/modules/categorias/schema'
+import { MoverParaCategoria } from './mover-para-categoria'
 import { PontoDeCategoria } from '@/components/ui/identidade'
 
 /**
@@ -412,7 +413,7 @@ export function GradeDeReceitas({
           ) : null}
         </>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="rolagem-lateral overflow-x-auto">
           {/*
             58rem = soma das larguras declaradas (50,25rem agrupado, 48,25rem
             em Lista) mais a coluna de acoes. Eram 68rem, dimensionadas para
@@ -420,7 +421,15 @@ export function GradeDeReceitas({
             8rem; manter o numero antigo faria a grade rolar de lado sem ter
             coluna para mostrar.
           */}
-          <table className="grade-densa w-full min-w-[58rem]">
+          {/*
+            Soma das larguras declaradas + a coluna de ações (Receber ~5,25rem,
+            mover e lixeira 1,75 cada, vãos). O 58rem fixo esquecia as ações, e em
+            1280 px "Receber" encostava em "A receber" (CLAUDE.md seção 8).
+          */}
+          <table
+            className="grade-densa w-full"
+            style={{ minWidth: `${2.25 + 16 + (agrupado ? 11 : 9) + 6 + 7 + 8 + (agrupado ? 10 : 8)}rem` }}
+          >
             <thead>
               <tr>
                 <th className="w-9" />
@@ -646,17 +655,12 @@ export function GradeDeReceitas({
                         ) : null}
                         {podeEditar && agrupado ? (
                           <span className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-                            <CelulaSelecao
-                              linha={indice}
-                              coluna="categoria-receita"
+                            <MoverParaCategoria
                               rotulo={`Mover ${daLinha} para outra categoria`}
-                              valor={null}
-                              placeholder="Mover…"
                               opcoes={opcoesDeCategoria}
-                              aoGravar={(valor) =>
-                                valor && editar.mutate({ id: receita.id, mudanca: { categoriaId: valor } })
+                              aoMover={(categoriaId) =>
+                                editar.mutate({ id: receita.id, mudanca: { categoriaId } })
                               }
-                              className="!w-24 text-xs text-tinta3"
                             />
                           </span>
                         ) : null}
@@ -713,7 +717,7 @@ export function GradeDeReceitas({
             <tfoot>
               <tr className="bg-afundado">
                 <td />
-                <td colSpan={agrupado ? 2 : 3} className="px-2.5 py-3 text-sm font-semibold text-tinta2">
+                <td colSpan={2} className="px-2.5 py-3 text-sm font-semibold text-tinta2">
                   Total · {plural(receitas.length, 'linha', 'linhas')}
                   {totais.bilheteria > 0 ? (
                     <span className="ml-2 font-normal text-tinta3">
