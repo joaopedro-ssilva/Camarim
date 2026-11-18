@@ -49,7 +49,12 @@ npm run db:generate      # gera migration a partir do schema Drizzle
 
 npm run test             # testes unitários (funções puras)
 npm run test:integracao  # isolamento de tenant, exige banco de verdade
+npm run auditar:layout   # layout em 7 larguras contra o build no ar (start + seed); sai 1 se achar algo
 ```
+
+**CI:** `.github/workflows/verificar.yml` roda em todo push e PR: migrations, `verificar`, build,
+seed e `auditar:layout`. Até 2026-11-18 ele NÃO existia, apesar de este arquivo dizer que o
+isolamento era "bloqueante no CI" (DESAFIOS.md 1.48).
 
 **Nunca rode `build` com o `dev` vivo.** Os dois escrevem na mesma `.next`. No Windows o
 sintoma é falha do build por arquivo travado (`EPERM` em `.next\trace`) — e, pior, o dev
@@ -239,7 +244,11 @@ Como isso está implementado:
   o `useQuery` do cliente.
 - Aba, filtro, ordenação e modal são **estado local**. Não viram URL, não viram navegação.
 - `staleTime` de 60s (`lib/query.ts`). Voltar a uma tela já visitada é instantâneo.
-- Toda mutação é otimista, com reversão e aviso claro em caso de falha.
+- Toda mutação é otimista, com reversão e aviso claro em caso de falha. A grade diz "Salvando…" e
+  "Salvo" em texto pequeno (`grades/indicador-de-salvamento.tsx`) — nunca spinner.
+- **Excluir linha não pergunta: oferece "Desfazer".** A linha some na hora e o DELETE só sai
+  6,5s depois (`grades/exclusao-adiada.ts`). Não troque por "excluir e recriar no desfazer" —
+  DESAFIOS.md 1.48.
 - Mutação é granular: editar uma linha atualiza uma linha em cache.
 - Telas que mexem no mesmo dado compartilham o hook de mutação (`components/grades/usar-custos.ts`),
   para marcar como pago em contas a pagar mover a linha na grade no mesmo quadro.
@@ -538,7 +547,8 @@ mão que envelhece. Atalho nunca dispara com o foco num campo de texto. A legend
 do botão, pela prop `tecla` do `Botao`.
 
 Hoje: **N** criar evento, **I** início, **E** eventos, **P** contas a pagar, **C** comparativo,
-**M** mensal, **?** lista de atalhos. Atalho de tela que o ajuste desligou recebe `ativo: false` e
+**M** mensal, **/** busca da tela, **Ctrl+K** (⌘K) ir para qualquer tela ou evento, **?** lista de
+atalhos. Atalho `mod+tecla` vale DIGITANDO e com diálogo aberto; letra solta não. Atalho de tela que o ajuste desligou recebe `ativo: false` e
 não se registra.
 
 O provedor usa **dois contextos** — a função de registrar e a lista dos registrados. Num só, a
@@ -667,6 +677,7 @@ sozinha não vai encontrá-los:
 | **Modal "Em breve"** nas funções que dependem de e-mail ou de armazenamento, quando o ambiente não os tem | `lib/email-disponivel.ts`, `lib/armazenamento.ts`, `ui/modal-em-breve.tsx` |
 | **Registro de atividade** (só o dono vê), escrito por gatilho do banco | `modules/auditoria`, `db/sql/auditoria.sql`, migration 0012, DESAFIOS.md 1.44 |
 | **Imagens**: logo da produtora e foto do cartaz, no Vercel Blob | `lib/armazenamento.ts`, `lib/imagem.ts`, migration 0014, DESAFIOS.md 1.46 |
+| **Interface da revisão de front** (2026-11-18): preferências lembradas, Ctrl+K, desfazer, densidade, descrição grudada, listas em lotes, CI com auditoria | `lib/preferencias.ts`, `layout/paleta-de-comandos.tsx`, `grades/exclusao-adiada.ts`, `scripts/auditar-layout.mjs`, DESAFIOS.md 1.48 |
 | **Acesso por evento**: o dono escolhe os eventos de cada membro, como editor ou leitor | `db/sql/acesso.sql`, `organizacao/acesso-por-evento.tsx`, migration 0013, DESAFIOS.md 1.45 |
 
 **Não há imposto no sistema**, por decisão do dono do produto (2026-11-12): um percentual sobre a
@@ -717,7 +728,13 @@ filtráveis no topo, que responde "quanto devo para Atração?" sem reordenar na
 
 ### Atalhos e navegação
 **I** início · **E** eventos · **P** contas a pagar · **C** comparativo · **M** mensal ·
-**N** criar evento · **?** lista.
+**N** criar evento · **/** buscar · **Ctrl+K** ir para · **?** lista.
+
+**Preferência de VISUALIZAÇÃO é da pessoa, num cookie** (`lib/preferencias.ts`,
+`usePreferencia`): Cartaz ou Tabela, Pastas ou Lista, densidade da grade, filtro de Contas a
+pagar, período e ordem do Comparativo. O servidor lê o cookie e já desenha certo; não vai para o
+banco. Ajuste de TELA (o que a organização vê) continua em `perfil_organizacao` — são coisas
+diferentes, e a diferença é de quem é a escolha.
 
 ### Módulos, e o que cada um resolve
 `categorias`, `canais`, `pessoas`, `locais` (cadastros globais) · `eventos` · `custos` · `receitas` ·

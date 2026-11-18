@@ -1241,6 +1241,84 @@ lado num 1366, e o resto das melhorias de qualidade de vida.
 
 ---
 
+### 1.48 As melhorias de interface do roadmap: o que foi difícil e o que se decidiu
+
+Pedido do dono do produto (2026-11-18): fazer todo o roadmap de interface que a revisão de front
+(1.47) levantou. Os doze itens entraram. O que merece registro é o porquê de cada escolha — quase
+todas tinham um caminho óbvio que estava errado.
+
+**1. Preferência de tela num COOKIE, não no localStorage.** Cartaz ou Tabela, Pastas ou Lista,
+filtro de Contas a pagar, ordem do Comparativo, densidade da grade. Com localStorage a tela nasce
+no padrão e troca um quadro depois — a lista "pulava" de Cartaz para Tabela a cada visita. O
+cookie é lido no layout do servidor, e a página já sai no modo certo (`lib/preferencias.ts`).
+O cookie é texto que qualquer um forja: a leitura limita tamanho, formato e chaves, e o gancho
+(`usePreferencia`) ainda confere o valor contra a lista do que é válido. Não vai para o banco.
+
+**2. Quem lê a mesma preferência muda junto.** Custos e Receitas ficam montadas ao mesmo tempo
+(abas, 1.17). Com `useState` por componente, compactar uma deixava a outra no modo antigo. O
+provedor virou um armazém com assinatura (`useSyncExternalStore`).
+
+**3. Coluna grudada precisa de fundo OPACO.** A descrição da grade gruda à esquerda quando ela
+rola de lado. Fundo transparente mostraria o que rola passando por baixo; fundo opaco apagaria
+a cor da linha (hover, cabeçalho de grupo). Saída: a cor da linha virou a variável
+`--tinta-da-linha`, pintada como camada por cima do fundo do painel. E as linhas de grupo e de
+total, que tinham a descrição numa célula de duas ou três colunas, foram divididas — a parte
+grudada tem de ter a mesma largura em toda linha. A soma de colunas por linha continua igual, e
+a auditoria confere (1.47).
+
+**4. "Desfazer" adia a exclusão; não recria a linha.** A alternativa — excluir na hora e, no
+desfazer, criar de novo — trocaria o id, sujaria o registro de atividade com "excluiu" e
+"criou" e perderia o que pendurava na linha. Então a linha some da tela e o DELETE só sai depois
+de 6,5s (`grades/exclusao-adiada.ts`). Três cuidados que o desenho exigiu: o relógio mora fora
+do componente (trocar de aba não cancela a exclusão); a linha pendente fica escondida de toda
+leitura, porque uma busca do servidor nesses segundos a devolveria; e fechar a aba dispara as
+pendentes no `pagehide` com `keepalive`. O que sobra de risco: fechar a aba SEM rede no meio da
+espera perde a exclusão, e a linha volta na próxima visita. É o lado seguro do erro.
+
+**5. Atalho com modificador vale digitando.** O `useAtalho` ignorava qualquer tecla com Ctrl e
+não disparava em campo de texto — certo para letra solta, errado para Ctrl+K, que tem de abrir de
+qualquer lugar. `mod+k` é Ctrl+K no Windows e ⌘K no Mac. A paleta lista só o que a pessoa
+enxerga: destinos pela navegação já filtrada da casca, eventos pela API, que o RLS já recorta
+para o membro restrito (1.45). Usa a MESMA chave de cache da tela de Eventos.
+
+**6. Virtualização foi recusada.** Pede biblioteca, quebra o `sticky` do cabeçalho e o Ctrl+F do
+navegador (ele não acha o que não está no DOM), e o volume real não pede — uma produtora grande
+tem ~300 festas. O que pesa é o desenho, então: `content-visibility: auto` nos cartazes e nas
+listas empilhadas (o navegador pula o que está fora da tela) e as tabelas desenham em lotes de
+120 com "Mostrar mais" (`ui/mais-linhas.tsx`). Somas e contagens continuam sobre a lista inteira.
+Provado com 137 eventos.
+
+**7. Densidade é da pessoa, não da organização.** Gosto de olho: na mesma produtora há quem
+queira respiro e quem queira 60 custos na tela. Só o respiro das células editáveis diminui
+(~44px → ~34px); texto, alvo de foco e colunas ficam.
+
+**8. Comparativo: um interruptor, não um seletor de colunas.** Escolher coluna a coluna dá
+combinações demais para testar. "Todas as colunas" devolve margem, pagantes e ticket e deixa a
+tabela rolar de lado. A primeira versão errou: o interruptor aparecia também abaixo de 56rem,
+onde a tela é a LISTA empilhada e ele não fazia nada. Agora só aparece entre 56 e 64rem.
+
+**9. Landing animando na rolagem, com uma briga de especificidade.** `animation-timeline:
+view()` faz as barras crescerem quando a pessoa chega na dobra — CSS puro, e a landing não tem
+JavaScript de cliente. O atalho `animation` da utilidade do Tailwind zera `animation-timeline`,
+então a regra mora fora de camada e com a classe dobrada. Onde o navegador não suporta, fica o
+de antes: anima uma vez no carregamento.
+
+**10. Não havia CI.** Este arquivo e o CLAUDE.md diziam que o teste de isolamento era
+"bloqueante no CI", e não existia `.github/workflows`. Agora existe (`verificar.yml`):
+migrations, `verificar`, build, seed e a auditoria de layout em sete larguras.
+
+**11. A auditoria esbarrou no limite de login.** O script entrava de novo a cada largura, e na
+sexta o Better Auth recusou por excesso de tentativas. Agora faz as telas públicas em todas as
+larguras, entra uma vez e percorre o app. O CI faria o mesmo erro.
+
+**12. Testar "toque" pede emulação de toque.** `Emulation.setEmulatedMedia` com `hover: none`
+não muda o que a página vê; o teste dizia que as ações de linha estavam invisíveis no tablet. Com
+`setTouchEmulationEnabled` e metrics `mobile: true`, `matchMedia('(hover: none)')` é verdadeiro e
+a regra de globals.css acende as ações. Era o teste, não o código.
+
+
+---
+
 
 ## Parte 2 — Pela frente
 
