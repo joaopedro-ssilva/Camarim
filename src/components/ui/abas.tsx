@@ -1,7 +1,7 @@
 'use client'
 
 import * as Tabs from '@radix-ui/react-tabs'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/ui'
 import { Contador } from './basicos'
 
@@ -79,6 +79,50 @@ export function Abas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chaveDasAbas])
 
+  /*
+   * Tela estreita: a fila de abas rola de lado e, com a última ativa, a primeira
+   * sumia sem pista. Duas ajudas: a borda esmaece SÓ do lado em que há aba
+   * escondida, e a aba ativa rola para a vista quando muda.
+   */
+  const lista = useRef<HTMLDivElement>(null)
+  const [escondidas, setEscondidas] = useState({ esquerda: false, direita: false })
+
+  useEffect(() => {
+    const elemento = lista.current
+    if (!elemento) return
+    const medir = () => {
+      const esquerda = elemento.scrollLeft > 2
+      const direita = elemento.scrollLeft + elemento.clientWidth < elemento.scrollWidth - 2
+      setEscondidas((atual) =>
+        atual.esquerda === esquerda && atual.direita === direita ? atual : { esquerda, direita },
+      )
+    }
+    medir()
+    elemento.addEventListener('scroll', medir, { passive: true })
+    const observador = new ResizeObserver(medir)
+    observador.observe(elemento)
+    return () => {
+      elemento.removeEventListener('scroll', medir)
+      observador.disconnect()
+    }
+  }, [])
+
+  useEffect(() => {
+    const ativo = lista.current?.querySelector<HTMLElement>('[data-state="active"]')
+    const suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    // 'nearest' nos dois eixos: rola a FILA, nunca a página.
+    ativo?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: suave ? 'smooth' : 'auto' })
+  }, [ativa])
+
+  const mascara =
+    escondidas.esquerda && escondidas.direita
+      ? 'linear-gradient(90deg, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent)'
+      : escondidas.esquerda
+        ? 'linear-gradient(90deg, transparent, #000 2.5rem)'
+        : escondidas.direita
+          ? 'linear-gradient(90deg, #000 calc(100% - 2.5rem), transparent)'
+          : undefined
+
   function trocar(valor: string) {
     aoMudar(valor)
     // Rede de segurança: se por algum motivo esta aba ainda não montou (efeito
@@ -92,7 +136,12 @@ export function Abas({
   return (
     <Tabs.Root value={ativa} onValueChange={trocar} className={cn('flex flex-col', className)}>
       <div className="flex items-center justify-between gap-3 border-b border-linha">
-        <Tabs.List className="-mb-px flex gap-7 overflow-x-auto" aria-label="Seções do evento">
+        <Tabs.List
+          ref={lista}
+          className="-mb-px flex gap-7 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          style={mascara ? { maskImage: mascara, WebkitMaskImage: mascara } : undefined}
+          aria-label="Seções do evento"
+        >
           {abas.map((aba) => (
             <Tabs.Trigger
               key={aba.valor}
