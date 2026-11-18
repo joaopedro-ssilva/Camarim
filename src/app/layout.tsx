@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Archivo, Instrument_Serif, Syne } from 'next/font/google'
+import localFont from 'next/font/local'
 import { Provedores } from '@/components/providers/provedores'
 import { emailDisponivel } from '@/lib/email-disponivel'
 import { NOME_DO_PRODUTO, TITULO_COMPLETO } from '@/lib/marca'
@@ -17,26 +17,35 @@ import './globals.css'
  * - **Instrument Serif** é a PORTA: só a frase de abertura das telas de
  *   entrada. Um peso, com itálico.
  */
-const archivo = Archivo({
-  subsets: ['latin'],
+/*
+ * Fontes HOSPEDADAS no projeto (src/app/fontes), não baixadas do Google no build.
+ * O next/font/google quebrava em todo build limpo — Docker, VPS, CI: para fonte
+ * com eixo de largura (o wdth do cartaz) o Google devolve arquivo sem extensão,
+ * e o carregador do Next procura .woff2. Só passava nesta máquina por causa do
+ * cache. Bônus: o build não depende de rede, e nenhum navegador pede nada ao
+ * Google. Arquivos: só o subconjunto latin, que já cobre os acentos do português.
+ */
+const archivo = localFont({
+  src: [{ path: './fontes/archivo-variavel.woff2', weight: '100 900', style: 'normal' }],
   variable: '--fonte-ui',
   display: 'swap',
-  axes: ['wdth'],
+  // Variável em peso E largura (62–125%): o cartaz usa wdth 66.
+  declarations: [{ prop: 'font-stretch', value: '62% 125%' }],
 })
 
-const syne = Syne({
-  subsets: ['latin'],
+const syne = localFont({
+  src: [{ path: './fontes/syne-variavel.woff2', weight: '600 800', style: 'normal' }],
   variable: '--fonte-display',
   display: 'swap',
-  weight: ['600', '700', '800'],
 })
 
-const instrumentSerif = Instrument_Serif({
-  subsets: ['latin'],
+const instrumentSerif = localFont({
+  src: [
+    { path: './fontes/instrument-serif.woff2', weight: '400', style: 'normal' },
+    { path: './fontes/instrument-serif-italico.woff2', weight: '400', style: 'italic' },
+  ],
   variable: '--fonte-serifada',
   display: 'swap',
-  weight: '400',
-  style: ['normal', 'italic'],
 })
 
 /**
