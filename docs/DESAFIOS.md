@@ -1234,7 +1234,7 @@ E um motivo de percepção: vinte barras que encolhiam a quase zero e cresciam d
 As flutuações continuam: só mexem em `transform`, e o compositor move a camada pronta. Medido
 com CPU a 4×: ~37% mais quadros e ~30% menos recálculo de estilo, sem contar a GPU.
 
-**Ficou para o roadmap** (ROADMAP.md, seção 2): a auditoria no repositório e no CI, o
+**Ficou para o roadmap** (ROADMAP.md, seção 1): a auditoria no repositório e no CI, o
 seletor de organização abaixo de 1024px, a descrição grudada quando a grade completa rola de
 lado num 1366, e o resto das melhorias de qualidade de vida.
 
