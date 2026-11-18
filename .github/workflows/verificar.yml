@@ -1,0 +1,85 @@
+# Roda em todo push e pull request. Bloqueante: o que falhar aqui não deveria
+# chegar à `main`, que publica o site (CLAUDE.md seção 9, "Produção hoje").
+#
+# Três camadas, em ordem de custo:
+#  1. `verificar`: tipos, lint (com as fronteiras de arquitetura), testes das
+#     funções puras e o teste de isolamento entre organizações, contra um
+#     Postgres de verdade, com RLS e o papel de aplicação sem BYPASSRLS.
+#  2. build de produção.
+#  3. auditoria de layout em sete larguras, contra o build, com o seed
+#     (scripts/auditar-layout.mjs, DESAFIOS.md 1.47).
+name: Verificar
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: camarim
+          POSTGRES_PASSWORD: camarim
+          POSTGRES_DB: camarim
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U camarim"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Banco descartável do próprio job: as credenciais não guardam nada.
+      DATABASE_URL: postgresql://camarim_app:camarim_app@localhost:5433/camarim
+      DATABASE_URL_ADMIN: postgresql://camarim:camarim@localhost:5433/camarim
+      BETTER_AUTH_SECRET: segredo-do-ci-so-para-este-job-com-32-bytes-ou-mais
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      NEXT_TELEMETRY_DISABLED: '1'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Migrations, RLS, acesso e auditoria
+        run: npm run db:migrate
+
+      - name: Tipos, lint, testes e isolamento entre organizações
+        run: npm run verificar
+
+      - name: Build de produção
+        run: npm run build
+
+      - name: Seed da organização de exemplo
+        run: npm run db:seed
+
+      - name: Auditoria de layout
+        run: |
+          npm run start > servidor.log 2>&1 &
+          for tentativa in $(seq 1 60); do
+            curl -sf -o /dev/null http://localhost:3000/entrar && break
+            sleep 1
+          done
+          AUDITAR_SAIDA=auditoria.json npm run auditar:layout
+
+      - name: Guardar o relatório e o log do servidor
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: auditoria
+          path: |
+            auditoria.json
+            servidor.log
+          if-no-files-found: ignore

@@ -23,7 +23,8 @@
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
     "verificar": "npm run typecheck && npm run lint && npm run test && npm run test:integracao",
-    "test:integracao": "vitest run --config vitest.integracao.config.ts"
+    "test:integracao": "vitest run --config vitest.integracao.config.ts",
+    "auditar:layout": "node scripts/auditar-layout.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",
