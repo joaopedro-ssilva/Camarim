@@ -1,0 +1,36 @@
+# Porta de entrada da VPS (docs/DEPLOY-VPS.md): HTTPS automático com Let's
+# Encrypt para o $DOMINIO, renovação sozinha, e o tráfego vai para o app.
+# Com DOMINIO=localhost (teste na máquina) o Caddy usa certificado próprio.
+{
+	# Sem e-mail: o Let's Encrypt emite e renova sem ele (e desde 2025 não manda
+	# aviso de vencimento). Sem painel de administração exposto.
+	admin off
+}
+
+{$DOMINIO} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# Envio de imagem: o app aceita até 4 MB; o resto é recusado aqui mesmo.
+	request_body {
+		max_size 6MB
+	}
+
+	reverse_proxy app:3000 {
+		health_uri /api/saude
+		health_interval 15s
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

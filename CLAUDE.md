@@ -11,7 +11,8 @@ o código ou este arquivo citam "DESAFIOS.md 1.42", é a seção 1.42 dele.
 
 Onde fica cada coisa fora do código: `docs/` guarda a especificação, os desafios, a auditoria de
 produto (`AUDITORIA-DE-PRODUTO.md`), o registro do plano que a executou (`PLANO.md`), o que foi
-decidido e ainda não começou (`ROADMAP.md`) e a fonte do favicon (`docs/marca/`). `faculdade/` e
+decidido e ainda não começou (`ROADMAP.md`), o plano e o manual da VPS (`DEPLOY-VPS.md`) e a
+fonte do favicon (`docs/marca/`). `faculdade/` e
 `migracao/` existem só na máquina e estão no `.gitignore`: a primeira é material de
 apresentação, a segunda é dado real de cliente.
 
@@ -50,6 +51,8 @@ npm run db:generate      # gera migration a partir do schema Drizzle
 npm run test             # testes unitários (funções puras)
 npm run test:integracao  # isolamento de tenant, exige banco de verdade
 npm run auditar:layout   # layout em 7 larguras contra o build no ar (start + seed); sai 1 se achar algo
+
+./scripts/vps/deploy.sh  # NA VPS: puxa, constrói, migra, sobe (docs/DEPLOY-VPS.md seção 4)
 ```
 
 **CI:** `.github/workflows/verificar.yml` roda em todo push e PR: migrations, `verificar`, build,
@@ -464,7 +467,9 @@ que o bug do print morava, e nenhuma captura a 1440 o mostraria.
 
 ### Tipografia
 
-Três famílias, pelo design, via `next/font/google`: **Syne** para display (título de página,
+Três famílias, pelo design, **auto-hospedadas** em `src/app/fontes/` via `next/font/local`
+(o `next/font/google` quebrava em build limpo — fonte variável vem em URL sem extensão; ver
+`docs/DEPLOY-VPS.md`). Fonte nova: baixe o woff2 latino para lá. **Syne** para display (título de página,
 título de modal, logotipo; classe `.display`, pesos 600/700/800), **Archivo** para todo o
 resto, e **Instrument Serif** só na PORTA (telas de entrada e landing, ver abaixo). Cifra
 dominante: `.cifra`. Número em tabela: `.num` (figuras tabulares).
@@ -624,6 +629,10 @@ Esta distinção existe porque "pronto" chapado nas onze linhas escondia justame
 para o sistema rodar fora desta máquina.
 
 ### Produção hoje (2026-11-13)
+
+> **Em transição para uma VPS própria** (Oracle ARM, tudo em Docker, banco incluído; imagens e
+> backup no Cloudflare R2). O código está pronto e testado; falta a VPS ser preparada. Plano,
+> passo a passo e manual de operação: `docs/DEPLOY-VPS.md`. Até a virada, a tabela abaixo vale.
 
 | Peça | Estado |
 |---|---|

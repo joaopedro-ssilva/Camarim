@@ -1,0 +1,20 @@
+# O que NÃO entra no contexto do build da imagem (Dockerfile).
+# Segredo, dado de cliente e lixo de build ficam de fora.
+.git
+.github
+node_modules
+.next
+out
+coverage
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.armazenamento-local
+migracao
+faculdade
+backups
+*.log
+Dockerfile
+compose*.yml
+docker-compose*.yml

@@ -1,0 +1,129 @@
+# O sistema inteiro na VPS (docs/DEPLOY-VPS.md). Uso, sempre pelo script:
+#
+#   ./scripts/vps/deploy.sh
+#
+# que equivale a:
+#   docker compose -f compose.vps.yml --env-file .env.vps up -d --build
+#
+# Os segredos vêm do .env.vps (fora do git; modelo em .env.vps.example).
+# Nome DIFERENTE do compose de desenvolvimento ("camarim", pela pasta): com o
+# mesmo nome, o --remove-orphans do deploy apagaria o banco de desenvolvimento.
+name: camarim-producao
+
+# Variáveis que o app E o migrar recebem. A URL de ADMIN não está aqui de
+# propósito: só o migrar a recebe (CLAUDE.md seção 5 — o app nunca conecta como
+# dono das tabelas, senão o RLS vira decoração).
+x-ambiente-do-app: &ambiente-do-app
+  DATABASE_URL: postgresql://camarim_app:${SENHA_BANCO_APP:?defina SENHA_BANCO_APP no .env.vps}@postgres:5432/camarim
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?defina BETTER_AUTH_SECRET no .env.vps}
+  BETTER_AUTH_URL: https://${DOMINIO:?defina DOMINIO no .env.vps}
+  NEXT_PUBLIC_APP_URL: https://${DOMINIO}
+  RESEND_API_KEY: ${RESEND_API_KEY:-}
+  EMAIL_REMETENTE: ${EMAIL_REMETENTE:-}
+  R2_ENDPOINT: ${R2_ENDPOINT:-}
+  R2_BUCKET_IMAGENS: ${R2_BUCKET_IMAGENS:-}
+  R2_CHAVE_ID: ${R2_CHAVE_ID:-}
+  R2_CHAVE_SECRETA: ${R2_CHAVE_SECRETA:-}
+  R2_URL_PUBLICA: ${R2_URL_PUBLICA:-}
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  TZ: America/Sao_Paulo
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: camarim
+      POSTGRES_PASSWORD: ${SENHA_BANCO_ADMIN:?defina SENHA_BANCO_ADMIN no .env.vps}
+      POSTGRES_DB: camarim
+      TZ: UTC
+    volumes:
+      - postgres-dados:/var/lib/postgresql/data
+    # Sem "ports": o banco só existe na rede interna do compose.
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U camarim -d camarim']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    shm_size: 256mb
+    networks: [interna]
+
+  # Roda e SAI. O app só sobe depois que ele termina com sucesso.
+  migrar:
+    build:
+      context: .
+      target: migrar
+    image: camarim-migrar
+    environment:
+      <<: *ambiente-do-app
+      DATABASE_URL_ADMIN: postgresql://camarim:${SENHA_BANCO_ADMIN}@postgres:5432/camarim
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+    networks: [interna]
+
+  app:
+    build:
+      context: .
+      target: app
+      args:
+        NEXT_PUBLIC_APP_URL: https://${DOMINIO}
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
+    image: camarim-app
+    environment: *ambiente-do-app
+    depends_on:
+      migrar:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    networks: [interna]
+
+  caddy:
+    image: caddy:2.8.4-alpine
+    restart: unless-stopped
+    ports:
+      - '${PORTA_HTTP:-80}:80'
+      - '${PORTA_HTTPS:-443}:443'
+      - '${PORTA_HTTPS:-443}:443/udp'
+    environment:
+      DOMINIO: ${DOMINIO}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-dados:/data
+      - caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    networks: [interna]
+
+  backup:
+    build: ./deploy/backup
+    image: camarim-backup
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGUSER: camarim
+      PGPASSWORD: ${SENHA_BANCO_ADMIN}
+      PGDATABASE: camarim
+      BACKUP_CHAVE_PUBLICA: ${BACKUP_CHAVE_PUBLICA:-}
+      BACKUP_DESTINO: ${BACKUP_DESTINO:-}
+      BACKUP_RETENCAO_DIAS: ${BACKUP_RETENCAO_DIAS:-30}
+      RCLONE_S3_PROVIDER: Cloudflare
+      RCLONE_S3_ENDPOINT: ${R2_ENDPOINT:-}
+      RCLONE_S3_ACCESS_KEY_ID: ${R2_BACKUP_CHAVE_ID:-}
+      RCLONE_S3_SECRET_ACCESS_KEY: ${R2_BACKUP_CHAVE_SECRETA:-}
+      TZ: America/Sao_Paulo
+    volumes:
+      - ./backups-locais:/backups-locais
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [interna]
+
+volumes:
+  postgres-dados:
+  caddy-dados:
+  caddy-config:
+
+networks:
+  interna:

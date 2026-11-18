@@ -3,6 +3,9 @@ import { withSentryConfig } from '@sentry/nextjs'
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // Imagem Docker enxuta: o build leva só o servidor e os pacotes que ele usa
+  // (docs/DEPLOY-VPS.md). Na Vercel isto não muda nada.
+  output: 'standalone',
   typescript: { ignoreBuildErrors: false },
   eslint: { ignoreDuringBuilds: false },
   serverExternalPackages: ['pg'],

@@ -31,3 +31,7 @@ migracao/
 
 # Imagens enviadas em desenvolvimento, sem Vercel Blob (lib/armazenamento.ts).
 .armazenamento-local/
+
+# VPS: segredos e backups de teste ficam fora do git.
+.env.vps
+backups-locais/
