@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { CabecalhoDePagina, Rota } from '@/components/layout/cabecalho'
 import { useAtalho } from '@/components/ui/atalho'
+import { usePreferencia } from '@/components/providers/preferencias'
 import { Etiqueta, Percentual, Valor, Vazio } from '@/components/ui/basicos'
 import { EmblemaDeEvento } from '@/components/ui/identidade'
 import { Botao } from '@/components/ui/botao'
@@ -83,8 +84,9 @@ export function ListaDeEventos({
 
   const [busca, setBusca] = useState('')
   const [status, setStatus] = useState<StatusEvento | 'todos'>('todos')
-  const [ordenacao, setOrdenacao] = useState<Ordenacao>('data')
-  const [modo, setModo] = useState<Modo>('cartaz')
+  // Lembrados entre visitas (lib/preferencias.ts); busca e status, não — são da hora.
+  const [ordenacao, setOrdenacao] = usePreferencia<Ordenacao>('eventos.ordem', 'data', ['data', 'resultado', 'margem'])
+  const [modo, setModo] = usePreferencia<Modo>('eventos.modo', 'cartaz', ['cartaz', 'tabela'])
   const [formularioAberto, setFormularioAberto] = useState(abrirFormulario)
   const [duplicando, setDuplicando] = useState<EventoNaLista | null>(null)
 

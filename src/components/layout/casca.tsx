@@ -29,6 +29,8 @@ import { PrimeirasPerguntas } from '@/components/organizacao/primeiras-perguntas
 import { podeExecutar, rotuloDoAcesso } from '@/lib/papeis'
 import type { ContextoOrg } from '@/lib/tenant'
 import { ProvedorDePermissoes } from '@/components/providers/permissoes'
+import { ProvedorDePreferencias } from '@/components/providers/preferencias'
+import type { Preferencias } from '@/lib/preferencias'
 import type { AjustesDeTela, NomeDeAjuste } from '@/lib/ajustes'
 import { cn, iniciais } from '@/lib/ui'
 
@@ -122,11 +124,14 @@ function visivel(destino: Destino, ajustes: AjustesDeTela, restrito: boolean): b
 export function Casca({
   contexto,
   imagensDisponiveis,
+  preferencias,
   children,
 }: {
   contexto: ContextoOrg
   /** Há onde guardar imagem neste ambiente (lib/armazenamento.ts)? */
   imagensDisponiveis: boolean
+  /** O que a pessoa escolheu ver da última vez (lib/preferencias.ts). */
+  preferencias: Preferencias
   children: ReactNode
 }) {
   const caminho = usePathname()
@@ -231,7 +236,7 @@ export function Casca({
       <header className="flex items-center justify-between gap-3 border-b border-linha bg-afundado px-4 py-3 lg:hidden">
         <span className="flex min-w-0 items-center gap-2.5">
           <SinalDaMarca className="size-7 shrink-0" />
-          <span className="truncate text-sm font-semibold text-tinta-forte">{nomeDaConta}</span>
+          <SeletorDeOrganizacao contexto={contexto} nome={nomeDaConta} compacto />
         </span>
         <MenuDoUsuario contexto={contexto} />
       </header>
@@ -241,7 +246,7 @@ export function Casca({
           podeCadastrar={podeExecutar(contexto, 'gerenciar_cadastros')}
           imagensDisponiveis={imagensDisponiveis}
         >
-          {children}
+          <ProvedorDePreferencias inicial={preferencias}>{children}</ProvedorDePreferencias>
         </ProvedorDePermissoes>
       </main>
 
@@ -346,7 +351,20 @@ function EmblemaDaConta({
  * organização ativa NA SESSÃO — o `organizacaoId` continua vindo só do servidor
  * (regra 4); o cliente nunca o envia para uma rota de dados.
  */
-function SeletorDeOrganizacao({ contexto, nome }: { contexto: ContextoOrg; nome: string }) {
+function SeletorDeOrganizacao({
+  contexto,
+  nome,
+  compacto = false,
+}: {
+  contexto: ContextoOrg
+  nome: string
+  /**
+   * No cabeçalho do celular e do tablet: só o emblema, o nome e a seta. Antes
+   * dele, abaixo de 1024px não havia como trocar de produtora — o seletor
+   * morava só na barra lateral.
+   */
+  compacto?: boolean
+}) {
   const router = useRouter()
   const { data: organizacoes } = authClient.useListOrganizations()
   const [trocando, setTrocando] = useState(false)
@@ -362,30 +380,46 @@ function SeletorDeOrganizacao({ contexto, nome }: { contexto: ContextoOrg; nome:
 
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger
-        className={cn(
-          'vidro-fino flex h-13.5 w-full items-center gap-3 rounded-[14px] px-3 text-left',
-          'transition-[background] duration-[var(--dur-1)]',
-          'hover:[background:var(--vidro-fino-fundo-hover)]',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco',
-          trocando && 'opacity-60',
-        )}
-      >
-        <EmblemaDaConta texto={nome} logo={contexto.logoUrl} />
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-sm font-semibold leading-tight text-tinta" title={nome}>
-            {nome}
+      {compacto ? (
+        <DropdownMenu.Trigger
+          aria-label={`Organização: ${nome}. Trocar de organização`}
+          className={cn(
+            'flex min-w-0 items-center gap-2 rounded-[10px] py-1 pl-1 pr-2 text-left',
+            'hover:bg-white/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco',
+            trocando && 'opacity-60',
+          )}
+        >
+          <EmblemaDaConta texto={nome} logo={contexto.logoUrl} className="size-7" />
+          <span className="truncate text-sm font-semibold text-tinta-forte">{nome}</span>
+          <IconeTrocar className="size-3.5 shrink-0 text-tinta3" />
+        </DropdownMenu.Trigger>
+      ) : (
+        <DropdownMenu.Trigger
+          className={cn(
+            'vidro-fino flex h-13.5 w-full items-center gap-3 rounded-[14px] px-3 text-left',
+            'transition-[background] duration-[var(--dur-1)]',
+            'hover:[background:var(--vidro-fino-fundo-hover)]',
+            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco',
+            trocando && 'opacity-60',
+          )}
+        >
+          <EmblemaDaConta texto={nome} logo={contexto.logoUrl} />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="truncate text-sm font-semibold leading-tight text-tinta" title={nome}>
+              {nome}
+            </span>
+            <span className="text-2xs text-tinta3">Organização</span>
           </span>
-          <span className="text-2xs text-tinta3">Organização</span>
-        </span>
-        <IconeTrocar className="size-4 shrink-0 text-tinta3" />
-      </DropdownMenu.Trigger>
+          <IconeTrocar className="size-4 shrink-0 text-tinta3" />
+        </DropdownMenu.Trigger>
+      )}
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           align="start"
           sideOffset={6}
           className={cn(
-            'camada-entra z-50 w-(--radix-dropdown-menu-trigger-width) rounded-[var(--raio-medio)] p-1.5',
+            'camada-entra z-50 rounded-[var(--raio-medio)] p-1.5',
+            compacto ? 'w-64 max-w-[calc(100vw-2rem)]' : 'w-(--radix-dropdown-menu-trigger-width)',
             'border border-[var(--vidro-borda)] bg-realce/95 shadow-elev2 backdrop-blur-xl',
           )}
         >

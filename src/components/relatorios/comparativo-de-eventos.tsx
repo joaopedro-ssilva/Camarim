@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { CabecalhoDePagina, Rota } from '@/components/layout/cabecalho'
 import { Etiqueta, Percentual, Valor, Vazio, Vidro } from '@/components/ui/basicos'
 import { EmblemaDeEvento } from '@/components/ui/identidade'
@@ -26,6 +26,7 @@ import { ROTULO_STATUS } from '@/modules/eventos/schema'
 import { margem, ticketMedio } from '@/modules/relatorios/domain/calculos'
 import { APURADO, PREVISTO } from '@/modules/relatorios/domain/cenario'
 import type { EventoNaLista } from '@/modules/eventos/types'
+import { usePreferencia } from '@/components/providers/preferencias'
 import { reidratarEvento, type EventoNaListaSerializado } from '@/modules/eventos/wire'
 
 /**
@@ -128,9 +129,12 @@ export function ComparativoDeEventos({
   inicial: EventoNaLista[]
   timezone: string
 }) {
-  const [periodo, setPeriodo] = useState<Periodo>('6')
-  const [coluna, setColuna] = useState<Coluna>('resultado')
-  const [direcao, setDirecao] = useState<Direcao>('desc')
+  // Período e ordem lembrados entre visitas (lib/preferencias.ts).
+  const [periodo, setPeriodo] = usePreferencia<Periodo>('comparativo.periodo', '6', ['6', '12', 'tudo'])
+  const [coluna, setColuna] = usePreferencia<Coluna>('comparativo.coluna', 'resultado', [
+    'nome', 'data', 'receita', 'custo', 'resultado', 'margem', 'pagantes', 'ticket',
+  ])
+  const [direcao, setDirecao] = usePreferencia<Direcao>('comparativo.direcao', 'desc', ['asc', 'desc'])
 
   /*
    * Mesma chave de cache da lista de eventos, de propósito: as duas telas leem
@@ -154,7 +158,7 @@ export function ComparativoDeEventos({
 
   function ordenarPor(proxima: Coluna) {
     if (proxima === coluna) {
-      setDirecao((atual) => (atual === 'asc' ? 'desc' : 'asc'))
+      setDirecao(direcao === 'asc' ? 'desc' : 'asc')
       return
     }
     setColuna(proxima)

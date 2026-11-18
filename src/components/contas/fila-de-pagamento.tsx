@@ -15,6 +15,7 @@ import { FiltroSimples } from '@/components/ui/selecao'
 import { distanciaEmDias, formatarDataCurta } from '@/lib/dates'
 import { somarLista } from '@/lib/money'
 import { cn, plural } from '@/lib/ui'
+import { usePreferencia } from '@/components/providers/preferencias'
 import type { PendenciaVisivel } from '@/modules/custos/types'
 
 type Janela = 'vencidas' | 'semana' | 'todas'
@@ -57,7 +58,7 @@ export function FilaDePagamento({
   podeEditar: boolean
 }) {
   const { contas, marcar, registrarPagamento } = usePendencias(inicial)
-  const [janela, setJanela] = useState<Janela>('todas')
+  const [janela, setJanela] = usePreferencia<Janela>('contas.janela', 'todas', ['vencidas', 'semana', 'todas'])
   const [doEvento, setDoEvento] = useState('todos')
   const [daCategoria, setDaCategoria] = useState('todas')
   const [selecionadas, setSelecionadas] = useState<Set<string>>(() => new Set())

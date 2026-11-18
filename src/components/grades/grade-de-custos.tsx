@@ -29,6 +29,7 @@ import { CelulaCalculada, CelulaData, CelulaSelecao, CelulaTexto, CelulaValor } 
 import { useEhCompacto } from './usar-largura'
 import { useCustosDoEvento } from './usar-custos'
 import { MoverParaCategoria } from './mover-para-categoria'
+import { usePreferencia } from '@/components/providers/preferencias'
 import { usePodeCadastrar } from '@/components/providers/permissoes'
 
 /**
@@ -84,7 +85,9 @@ export function GradeDeCustos({
   )
   const [arrastando, setArrastando] = useState<number | null>(null)
   // Agrupado é o padrão: é como se lê um orçamento de festa.
-  const [agrupado, setAgrupado] = useState(true)
+  // Pastas ou Lista, lembrado entre visitas (lib/preferencias.ts).
+  const [modoDaGrade, setModoDaGrade] = usePreferencia('custos.modo', 'pastas', ['pastas', 'lista'])
+  const agrupado = modoDaGrade === 'pastas'
 
   /*
    * MODO ORÇAMENTO
@@ -418,7 +421,7 @@ export function GradeDeCustos({
           rotulo="Modo da grade"
           tamanho="sm"
           valor={agrupado ? 'categoria' : 'lista'}
-          aoMudar={(valor) => setAgrupado(valor === 'categoria')}
+          aoMudar={(valor) => setModoDaGrade(valor === 'categoria' ? 'pastas' : 'lista')}
           opcoes={[
             { valor: 'categoria', rotulo: 'Por categoria' },
             { valor: 'lista', rotulo: 'Lista' },

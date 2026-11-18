@@ -1,8 +1,10 @@
+import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { Casca } from '@/components/layout/casca'
 import { armazenamentoDisponivel } from '@/lib/armazenamento'
 import { ehErroApp } from '@/lib/erros'
+import { COOKIE_DE_PREFERENCIAS, lerPreferencias } from '@/lib/preferencias'
 import { getContextoOrg } from '@/lib/tenant'
 
 /**
@@ -16,8 +18,14 @@ import { getContextoOrg } from '@/lib/tenant'
 export default async function LayoutDaAplicacao({ children }: { children: ReactNode }) {
   try {
     const contexto = await getContextoOrg()
+    // Cartaz ou Tabela, Pastas ou Lista...: o servidor já desenha no modo escolhido.
+    const preferencias = lerPreferencias((await cookies()).get(COOKIE_DE_PREFERENCIAS)?.value)
     return (
-      <Casca contexto={contexto} imagensDisponiveis={armazenamentoDisponivel()}>
+      <Casca
+        contexto={contexto}
+        imagensDisponiveis={armazenamentoDisponivel()}
+        preferencias={preferencias}
+      >
         {children}
       </Casca>
     )

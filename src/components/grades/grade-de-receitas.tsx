@@ -29,6 +29,7 @@ import {
 import { ControleSegmentado } from '@/components/ui/segmentado'
 import { NOME_CATEGORIA_VENDA_EXTERNA } from '@/modules/categorias/schema'
 import { MoverParaCategoria } from './mover-para-categoria'
+import { usePreferencia } from '@/components/providers/preferencias'
 import { PontoDeCategoria } from '@/components/ui/identidade'
 
 /**
@@ -103,7 +104,9 @@ export function GradeDeReceitas({
    */
   // Agrupado é o padrão, igual à grade de custos: numa festa a pergunta é
   // "quanto veio de bar?", não "qual foi a sétima linha".
-  const [agrupado, setAgrupado] = useState(true)
+  // Pastas ou Lista, lembrado entre visitas (lib/preferencias.ts).
+  const [modoDaGrade, setModoDaGrade] = usePreferencia('receitas.modo', 'pastas', ['pastas', 'lista'])
+  const agrupado = modoDaGrade === 'pastas'
   const grupos = useGrupos(receitas)
   const pastas = useRecolhidas()
 
@@ -351,7 +354,7 @@ export function GradeDeReceitas({
               rotulo="Modo da grade"
               tamanho="sm"
               valor={agrupado ? 'categoria' : 'lista'}
-              aoMudar={(valor) => setAgrupado(valor === 'categoria')}
+              aoMudar={(valor) => setModoDaGrade(valor === 'categoria' ? 'pastas' : 'lista')}
               opcoes={[
                 { valor: 'categoria', rotulo: 'Por categoria' },
                 { valor: 'lista', rotulo: 'Lista' },

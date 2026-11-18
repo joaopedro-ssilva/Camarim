@@ -16,6 +16,7 @@ import { useCustosDoEvento } from '@/components/grades/usar-custos'
 import { distanciaEmDias, formatarDataCurta, hojeISO } from '@/lib/dates'
 import { somarLista } from '@/lib/money'
 import { cn, plural } from '@/lib/ui'
+import { usePreferencia } from '@/components/providers/preferencias'
 import type { CustoVisivel } from '@/modules/custos/types'
 
 type Visao = 'abertas' | 'pagas' | 'todas'
@@ -51,7 +52,7 @@ export function ContasAPagar({
 }) {
   const { custos, editar, registrarPagamento } = useCustosDoEvento(eventoId, inicial)
   const hoje = hojeISO(timezone)
-  const [visao, setVisao] = useState<Visao>('abertas')
+  const [visao, setVisao] = usePreferencia<Visao>('evento.contas', 'abertas', ['abertas', 'pagas', 'todas'])
   const [soDaCategoria, setSoDaCategoria] = useState<string>('todas')
   const [selecionadas, setSelecionadas] = useState<Set<string>>(() => new Set())
   const [pagando, setPagando] = useState<string | null>(null)
