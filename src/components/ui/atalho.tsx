@@ -110,6 +110,23 @@ interface OpcoesDeAtalho {
 }
 
 /**
+ * "mod+k" = Ctrl+K no Windows e no Linux, ⌘K no Mac. Atalho com modificador
+ * vale DIGITANDO e com diálogo aberto — é o caso da paleta de comandos, que se
+ * abre de qualquer lugar. Letra sozinha continua sem disparar em campo de texto.
+ */
+function comModificador(tecla: string): string | null {
+  return tecla.startsWith('mod+') ? tecla.slice(4) : null
+}
+
+/** Como a tecla aparece no painel do "?" e dentro de botão. */
+export function rotuloDaTecla(tecla: string): string {
+  const base = comModificador(tecla)
+  if (base === null) return tecla === '?' || tecla === '/' ? tecla : tecla.toUpperCase()
+  const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+  return `${mac ? '⌘' : 'Ctrl '}${base.toUpperCase()}`
+}
+
+/**
  * Liga uma tecla a uma ação e registra o atalho para o painel de ajuda.
  *
  *   useAtalho('n', () => setAberto(true), { descricao: 'Criar evento' })
@@ -134,11 +151,18 @@ export function useAtalho(
   useEffect(() => {
     if (!ativo) return
 
+    const base = comModificador(tecla)
+
     function aoTeclar(evento: KeyboardEvent) {
       if (evento.defaultPrevented) return
-      if (evento.metaKey || evento.ctrlKey || evento.altKey) return
-      if (estaDigitando(evento.target)) return
-      if (evento.key.toLowerCase() !== tecla.toLowerCase()) return
+      if (base !== null) {
+        if (!(evento.ctrlKey || evento.metaKey) || evento.altKey) return
+        if (evento.key.toLowerCase() !== base.toLowerCase()) return
+      } else {
+        if (evento.metaKey || evento.ctrlKey || evento.altKey) return
+        if (estaDigitando(evento.target)) return
+        if (evento.key.toLowerCase() !== tecla.toLowerCase()) return
+      }
 
       evento.preventDefault()
       acaoRef.current()

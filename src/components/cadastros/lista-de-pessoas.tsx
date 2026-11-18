@@ -104,6 +104,7 @@ export function ListaDePessoas({
 
       <BarraDeVidro className="flex-wrap">
         <CampoDeBusca
+          comAtalho
           valor={busca}
           aoMudar={setBusca}
           placeholder="Buscar por nome, @ ou telefone"

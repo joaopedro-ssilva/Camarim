@@ -6,6 +6,11 @@ export interface BarraDoGrafico {
   id: string
   /** Texto sob a barra. Curto: o eixo é estreito por construção. */
   rotulo: string
+  /**
+   * Para pouco espaço (menos de 28rem de conteúdo): "J", "F", "M". Sem isto, no
+   * celular os meses viravam "d…", "m…" — corte que não diz nada.
+   */
+  rotuloCurto?: string
   valor: number
   /** O item de que a tela fala (o mês corrente no Início). Ganha o gel lima. */
   destaque?: boolean
@@ -109,7 +114,14 @@ export function GraficoDeBarras({
               barra.destaque ? 'font-semibold text-tinta' : 'text-tinta3',
             )}
           >
-            {barra.rotulo}
+            {barra.rotuloCurto ? (
+              <>
+                <span className="@md:hidden">{barra.rotuloCurto}</span>
+                <span className="hidden @md:inline">{barra.rotulo}</span>
+              </>
+            ) : (
+              barra.rotulo
+            )}
           </span>
         ))}
       </div>

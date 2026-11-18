@@ -24,6 +24,7 @@ export function GraficoDeMeses({
   const barras: BarraDoGrafico[] = meses.map((mes) => ({
     id: `${mes.ano}-${mes.mes}`,
     rotulo: mes.rotulo,
+    rotuloCurto: mes.rotulo.slice(0, 1).toUpperCase(),
     valor: mes.resultado,
     destaque: mes.atual,
     titulo: `${mes.rotulo}/${mes.ano}: ${formatarValorCompacto(mes.resultado)}`,

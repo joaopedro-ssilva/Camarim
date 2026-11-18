@@ -27,6 +27,7 @@ import { margem, ticketMedio } from '@/modules/relatorios/domain/calculos'
 import { APURADO, PREVISTO } from '@/modules/relatorios/domain/cenario'
 import type { EventoNaLista } from '@/modules/eventos/types'
 import { usePreferencia } from '@/components/providers/preferencias'
+import { BotaoMaisLinhas, useMaisLinhas } from '@/components/ui/mais-linhas'
 import { reidratarEvento, type EventoNaListaSerializado } from '@/modules/eventos/wire'
 
 /**
@@ -187,6 +188,17 @@ export function ComparativoDeEventos({
       return sinal * (valorA - valorB)
     })
   }, [noPeriodo, coluna, direcao])
+  // Desenho em lotes; o total da tabela continua somando `visiveis` inteiro.
+  const emLotes = useMaisLinhas(visiveis)
+  /*
+   * Abaixo de 64rem de conteúdo, margem, pagantes e ticket saem para o nome
+   * caber. Quem precisa delas num notebook menor liga "Todas as colunas": elas
+   * voltam e a tabela rola de lado. Lembrado entre visitas.
+   */
+  const [colunas, setColunas] = usePreferencia<'essenciais' | 'todas'>('comparativo.colunas', 'essenciais', [
+    'essenciais',
+    'todas',
+  ])
 
   /**
    * Totais somados antes de dividir.
@@ -271,6 +283,19 @@ export function ComparativoDeEventos({
           }}
           opcoes={ORDENACOES_RAPIDAS}
         />
+        {/* Só entre 56 e 64rem de conteúdo: a tabela à vista, as colunas de apoio escondidas. */}
+        <span className="hidden items-center @4xl:flex @5xl:hidden">
+          <DivisorDeBarra />
+          <label className="flex cursor-pointer items-center gap-2 px-2 text-xs text-tinta2">
+            <input
+              type="checkbox"
+              checked={colunas === 'todas'}
+              onChange={(evento) => setColunas(evento.target.checked ? 'todas' : 'essenciais')}
+              className="size-4 accent-[var(--acento)]"
+            />
+            Todas as colunas
+          </label>
+        </span>
       </BarraDeVidro>
 
       {visiveis.length === 0 ? (
@@ -329,7 +354,7 @@ export function ComparativoDeEventos({
               {/* Celular: lista empilhada. Rolagem lateral esconderia justamente
                   a coluna de resultado, que é o motivo da tela existir. */}
               <ul className="@4xl:hidden">
-                {visiveis.map((evento) => (
+                {emLotes.visiveis.map((evento) => (
                   <CartaoComparado key={evento.id} evento={evento} timezone={timezone} />
                 ))}
               </ul>
@@ -348,8 +373,11 @@ export function ComparativoDeEventos({
                 rolagem novo não custa nada (o alerta da seção 8 vale para a
                 `.grade-densa`).
               */}
-              <div className="hidden overflow-x-auto @4xl:block">
-                <table className="tabela-leitura w-full [&_thead_th]:!border-t-0 [&_thead_th]:!p-0">
+              <div className="rolagem-lateral hidden overflow-x-auto @4xl:block">
+                <table
+                  data-colunas={colunas}
+                  className="tabela-leitura w-full data-[colunas=todas]:min-w-[62rem] [&_thead_th]:!border-t-0 [&_thead_th]:!p-0"
+                >
                   <thead>
                     <tr>
                       <Cabecalho
@@ -402,7 +430,7 @@ export function ComparativoDeEventos({
                         direcao={direcao}
                         aoOrdenar={ordenarPor}
                         alinhamento="direita"
-                        className="w-px hidden @5xl:table-cell"
+                        className="w-px coluna-secundaria hidden @5xl:table-cell"
                       >
                         Margem
                       </Cabecalho>
@@ -412,7 +440,7 @@ export function ComparativoDeEventos({
                         direcao={direcao}
                         aoOrdenar={ordenarPor}
                         alinhamento="direita"
-                        className="w-px hidden @5xl:table-cell"
+                        className="w-px coluna-secundaria hidden @5xl:table-cell"
                       >
                         Pagantes
                       </Cabecalho>
@@ -422,7 +450,7 @@ export function ComparativoDeEventos({
                         direcao={direcao}
                         aoOrdenar={ordenarPor}
                         alinhamento="direita"
-                        className="w-px hidden @5xl:table-cell"
+                        className="w-px coluna-secundaria hidden @5xl:table-cell"
                       >
                         Ticket médio
                       </Cabecalho>
@@ -430,7 +458,7 @@ export function ComparativoDeEventos({
                   </thead>
 
                   <tbody>
-                    {visiveis.map((evento) => (
+                    {emLotes.visiveis.map((evento) => (
                       <LinhaComparada key={evento.id} evento={evento} timezone={timezone} />
                     ))}
                   </tbody>
@@ -456,13 +484,13 @@ export function ComparativoDeEventos({
                           className="text-md"
                         />
                       </td>
-                      <td className="hidden @5xl:table-cell whitespace-nowrap px-4 py-3.5 text-right text-sm font-medium">
+                      <td className="coluna-secundaria hidden @5xl:table-cell whitespace-nowrap px-4 py-3.5 text-right text-sm font-medium">
                         {total.receita === 0 ? '—' : <Percentual bps={total.margemBps} lucro />}
                       </td>
-                      <td className="hidden @5xl:table-cell num whitespace-nowrap px-4 py-3.5 text-right text-sm font-medium">
+                      <td className="coluna-secundaria hidden @5xl:table-cell num whitespace-nowrap px-4 py-3.5 text-right text-sm font-medium">
                         {total.pagantes > 0 ? total.pagantes.toLocaleString('pt-BR') : '—'}
                       </td>
-                      <td className="hidden @5xl:table-cell whitespace-nowrap px-6 py-3.5 text-right">
+                      <td className="coluna-secundaria hidden @5xl:table-cell whitespace-nowrap px-6 py-3.5 text-right">
                         {total.ticketCentavos > 0 ? (
                           <Valor
                             centavos={total.ticketCentavos}
@@ -477,6 +505,7 @@ export function ComparativoDeEventos({
                   </tfoot>
                 </table>
               </div>
+              <BotaoMaisLinhas restantes={emLotes.restantes} aoClicar={emLotes.mostrarMais} />
             </div>
           </section>
         </>
@@ -622,21 +651,21 @@ function LinhaComparada({ evento, timezone }: { evento: EventoNaLista; timezone:
         />
         {!apurado ? <span className="block text-2xs text-tinta3">previsto</span> : null}
       </td>
-      <td className="hidden @5xl:table-cell whitespace-nowrap text-right text-sm font-semibold">
+      <td className="coluna-secundaria hidden @5xl:table-cell whitespace-nowrap text-right text-sm font-semibold">
         {cenario.receitaBruta === 0 ? (
           <span className="text-tinta3">—</span>
         ) : (
           <Percentual bps={cenario.margemBps} lucro={apurado} previsto={!apurado} />
         )}
       </td>
-      <td className="hidden @5xl:table-cell num whitespace-nowrap text-right text-sm font-medium">
+      <td className="coluna-secundaria hidden @5xl:table-cell num whitespace-nowrap text-right text-sm font-medium">
         {evento.publicoPagante ? (
           evento.publicoPagante.toLocaleString('pt-BR')
         ) : (
           <span className="text-tinta3">—</span>
         )}
       </td>
-      <td className="hidden @5xl:table-cell whitespace-nowrap !pr-6 text-right">
+      <td className="coluna-secundaria hidden @5xl:table-cell whitespace-nowrap !pr-6 text-right">
         {evento.ticketMedioCentavos > 0 ? (
           <Valor centavos={evento.ticketMedioCentavos} semSimbolo className="text-sm font-medium" />
         ) : (
@@ -651,7 +680,7 @@ function CartaoComparado({ evento, timezone }: { evento: EventoNaLista; timezone
   const cenario = valeAgora(evento)
 
   return (
-    <li className="border-b border-linha-sutil last:border-0">
+    <li className="desenho-sob-demanda-linha border-b border-linha-sutil last:border-0">
       <Link
         href={`/eventos/${evento.id}`}
         className="block px-5 py-4 transition-colors duration-[var(--dur-1)] active:bg-realce"

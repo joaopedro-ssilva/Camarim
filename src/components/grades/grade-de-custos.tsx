@@ -29,6 +29,8 @@ import { CelulaCalculada, CelulaData, CelulaSelecao, CelulaTexto, CelulaValor } 
 import { useEhCompacto } from './usar-largura'
 import { useCustosDoEvento } from './usar-custos'
 import { MoverParaCategoria } from './mover-para-categoria'
+import { IndicadorDeSalvamento } from './indicador-de-salvamento'
+import { BotaoDeDensidade, useDensidadeDaGrade } from './densidade'
 import { usePreferencia } from '@/components/providers/preferencias'
 import { usePodeCadastrar } from '@/components/providers/permissoes'
 
@@ -88,6 +90,7 @@ export function GradeDeCustos({
   // Pastas ou Lista, lembrado entre visitas (lib/preferencias.ts).
   const [modoDaGrade, setModoDaGrade] = usePreferencia('custos.modo', 'pastas', ['pastas', 'lista'])
   const agrupado = modoDaGrade === 'pastas'
+  const [densidade, alternarDensidade] = useDensidadeDaGrade()
 
   /*
    * MODO ORÇAMENTO
@@ -431,6 +434,8 @@ export function GradeDeCustos({
       <span className="text-xs text-tinta3">
         {plural(custos.length, 'linha', 'linhas')} · {plural(grupos.length, 'categoria', 'categorias')}
       </span>
+      <BotaoDeDensidade densidade={densidade} alternar={alternarDensidade} />
+      <IndicadorDeSalvamento />
 
       <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-3">
         <dl className="flex items-end gap-5">
@@ -571,7 +576,7 @@ export function GradeDeCustos({
                 receitaBrutaRealizada={receitaBrutaRealizada}
                 aoEscolherPessoa={(valor) => escolherPessoa(custo, valor)}
                 aoEditar={(mudanca) => editar.mutate({ id: custo.id, mudanca })}
-                aoExcluir={() => excluir.mutate(custo.id)}
+                aoExcluir={() => excluir(custo.id)}
                 aoMover={(direcao) => mover(indice, direcao)}
               />
             ))}
@@ -606,11 +611,15 @@ export function GradeDeCustos({
               O mínimo é a soma das colunas: a grade rola de lado quando a
               janela não comporta, e nenhuma coluna corta um número.
             */}
-            <table className="grade-densa w-full" style={{ minWidth: `${minimoDaTabela}rem` }}>
+            <table
+              data-densidade={densidade}
+              className="grade-densa w-full"
+              style={{ minWidth: `${minimoDaTabela}rem` }}
+            >
               <thead>
                 <tr>
-                  <th className="w-9" />
-                  <th className="w-[15.5rem] !pl-2.5">
+                  <th className="fixa-alca w-9" />
+                  <th className="fixa-descricao w-[15.5rem] !pl-2.5">
                     {agrupado ? 'Categoria · descrição' : 'Descrição'}
                   </th>
                   {agrupado ? null : <th className="w-36">Categoria</th>}
@@ -650,8 +659,8 @@ export function GradeDeCustos({
                         superfície, nome em negrito e contador — para não ler como
                         uma linha de custo chamada "Atração".
                       */}
-                      <tr className="bg-white/[0.025] hover:!bg-white/[0.04]">
-                        <td className="text-center">
+                      <tr className="linha-de-grupo bg-white/[0.025] hover:!bg-white/[0.04]">
+                        <td className="fixa-alca text-center">
                           <button
                             type="button"
                             onClick={() => alternarGrupo(grupo.categoriaId)}
@@ -667,8 +676,13 @@ export function GradeDeCustos({
                             />
                           </button>
                         </td>
-                        {/* Descrição + pessoa + tipo: a pessoa sai quando o ajuste a esconde. */}
-                        <td colSpan={mostrarPessoa ? 3 : 2} className="py-3 !pl-2.5">
+                        {/*
+                          O nome do grupo mora na coluna da descrição (que gruda à
+                          esquerda) e o resto — pessoa e tipo — numa célula vazia.
+                          Numa célula só de três colunas, a parte grudada teria
+                          largura diferente da das linhas de custo.
+                        */}
+                        <td className="fixa-descricao py-3 !pl-2.5">
                           <button
                             type="button"
                             onClick={() => alternarGrupo(grupo.categoriaId)}
@@ -679,6 +693,7 @@ export function GradeDeCustos({
                             <Contador valor={grupo.itens.length} />
                           </button>
                         </td>
+                        <td colSpan={mostrarPessoa ? 2 : 1} />
                         <td className="num px-2.5 text-xs text-tinta3">
                           {primeiraData ? formatarDataCurta(primeiraData).replace(/^\w+, /, '') : ''}
                         </td>
@@ -742,7 +757,7 @@ export function GradeDeCustos({
                             aoIniciarArraste={() => undefined}
                             aoSoltar={() => undefined}
                             aoEditar={(mudanca) => editar.mutate({ id: custo.id, mudanca })}
-                            aoExcluir={() => excluir.mutate(custo.id)}
+                            aoExcluir={() => excluir(custo.id)}
                             ordemNoGrupo={{
                               posicao,
                               total: grupo.itens.length,
@@ -771,25 +786,23 @@ export function GradeDeCustos({
                       aoIniciarArraste={() => setArrastando(indice)}
                       aoSoltar={() => soltarEm(indice)}
                       aoEditar={(mudanca) => editar.mutate({ id: custo.id, mudanca })}
-                      aoExcluir={() => excluir.mutate(custo.id)}
+                      aoExcluir={() => excluir(custo.id)}
                     />
                   ))}
                 </tbody>
               )}
               <tfoot>
                 <tr className="bg-afundado">
-                  <td />
-                  {/*
-                    Descrição + categoria + pessoa + tipo + vence, menos o que o
-                    ajuste escondeu. Errar aqui desalinha a linha de total das
-                    colunas de dinheiro, que é o pior lugar para desalinhar.
-                  */}
-                  <td
-                    colSpan={(agrupado ? 4 : 5) - (mostrarPessoa ? 0 : 1)}
-                    className="px-2.5 py-3 text-sm font-semibold text-tinta2"
-                  >
+                  <td className="fixa-alca" />
+                  <td className="fixa-descricao px-2.5 py-3 text-sm font-semibold text-tinta2">
                     Total · {plural(custos.length, 'linha', 'linhas')}
                   </td>
+                  {/*
+                    Categoria + pessoa + tipo + vence, menos o que o ajuste
+                    escondeu. Errar aqui desalinha a linha de total das colunas
+                    de dinheiro, que é o pior lugar para desalinhar.
+                  */}
+                  <td colSpan={(agrupado ? 3 : 4) - (mostrarPessoa ? 0 : 1)} />
                   <td className="px-2.5 py-3 text-right">
                     <Valor centavos={totais.orcado} destacado semSimbolo className="text-tinta-forte" />
                   </td>
@@ -926,7 +939,7 @@ function LinhaDeCusto({
       onDrop={ordemNoGrupo ? undefined : aoSoltar}
       className={cn('group', arrastando && 'opacity-40')}
     >
-      <td className="px-1 text-center">
+      <td className="fixa-alca px-1 text-center">
         {ordemNoGrupo ? (
           podeEditar ? (
             <span className="flex items-center justify-center opacity-0 transition-opacity duration-[var(--dur-1)] group-hover:opacity-100 group-focus-within:opacity-100">
@@ -953,7 +966,7 @@ function LinhaDeCusto({
         )}
       </td>
 
-      <td className={ordemNoGrupo ? 'pl-4' : undefined}>
+      <td className={cn('fixa-descricao', ordemNoGrupo && 'pl-4')}>
         <CelulaTexto
           linha={indice}
           coluna="descricao"

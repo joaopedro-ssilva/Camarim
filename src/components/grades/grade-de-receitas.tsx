@@ -6,7 +6,7 @@ import { FormularioDeCategoria } from '@/components/cadastros/formulario-de-cate
 import { Barra, Contador, Etiqueta, Valor, Vazio } from '@/components/ui/basicos'
 import { Botao } from '@/components/ui/botao'
 import { useAvisos } from '@/components/ui/avisos'
-import { atualizar, buscar, criar, mensagemDoErro, remover, substituir } from '@/lib/http'
+import { atualizar, buscar, criar, mensagemDoErro, substituir } from '@/lib/http'
 import { formatarPercentual, somarLista } from '@/lib/money'
 import { chaves } from '@/lib/query'
 import { cn, plural } from '@/lib/ui'
@@ -29,7 +29,10 @@ import {
 import { ControleSegmentado } from '@/components/ui/segmentado'
 import { NOME_CATEGORIA_VENDA_EXTERNA } from '@/modules/categorias/schema'
 import { MoverParaCategoria } from './mover-para-categoria'
+import { IndicadorDeSalvamento } from './indicador-de-salvamento'
+import { BotaoDeDensidade, useDensidadeDaGrade } from './densidade'
 import { usePreferencia } from '@/components/providers/preferencias'
+import { useExclusaoComDesfazer, usePendentesDeExclusao } from './exclusao-adiada'
 import { PontoDeCategoria } from '@/components/ui/identidade'
 
 /**
@@ -76,11 +79,16 @@ export function GradeDeReceitas({
   const chave = chaves.receitasDoEvento(eventoId)
   const [arrastando, setArrastando] = useState<number | null>(null)
 
-  const { data: receitas = inicial } = useQuery({
+  const { data: todasAsReceitas = inicial } = useQuery({
     queryKey: chave,
     queryFn: () => buscar<ReceitaVisivel[]>(`/api/receitas?eventoId=${eventoId}`),
     initialData: inicial,
   })
+  const pendentes = usePendentesDeExclusao()
+  const receitas = useMemo(
+    () => (pendentes.size ? todasAsReceitas.filter((receita) => !pendentes.has(receita.id)) : todasAsReceitas),
+    [todasAsReceitas, pendentes],
+  )
 
   /**
    * Repetir o previsto: preenche de uma vez o que ainda não foi apurado.
@@ -107,6 +115,7 @@ export function GradeDeReceitas({
   // Pastas ou Lista, lembrado entre visitas (lib/preferencias.ts).
   const [modoDaGrade, setModoDaGrade] = usePreferencia('receitas.modo', 'pastas', ['pastas', 'lista'])
   const agrupado = modoDaGrade === 'pastas'
+  const [densidade, alternarDensidade] = useDensidadeDaGrade()
   const grupos = useGrupos(receitas)
   const pastas = useRecolhidas()
 
@@ -230,20 +239,11 @@ export function GradeDeReceitas({
     onError: (erro) => avisos.falhou('não consegui adicionar', mensagemDoErro(erro)),
   })
 
-  const excluir = useMutation({
-    mutationFn: (id: string) => remover(`/api/receitas/${id}`),
-    onMutate: async (id) => {
-      await clienteDeQuery.cancelQueries({ queryKey: chave })
-      const anterior = clienteDeQuery.getQueryData<ReceitaVisivel[]>(chave)
-      clienteDeQuery.setQueryData<ReceitaVisivel[]>(chave, (atual) =>
-        (atual ?? []).filter((linha) => linha.id !== id),
-      )
-      return { anterior }
-    },
-    onError: (erro, _id, contexto) => {
-      if (contexto?.anterior) clienteDeQuery.setQueryData(chave, contexto.anterior)
-      avisos.falhou('não consegui excluir', mensagemDoErro(erro))
-    },
+  /** Some na hora; vai ao servidor seis segundos depois, se ninguém desfizer. */
+  const excluir = useExclusaoComDesfazer<ReceitaVisivel>({
+    chave,
+    url: (id) => `/api/receitas/${id}`,
+    descrever: (receita) => receita.descricao || 'receita sem descrição',
   })
 
   const reordenar = useMutation({
@@ -361,6 +361,8 @@ export function GradeDeReceitas({
               ]}
             />
           </div>
+          <BotaoDeDensidade densidade={densidade} alternar={alternarDensidade} />
+          <IndicadorDeSalvamento />
 
           <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-3">
             <dl className="flex items-end gap-5">
@@ -398,7 +400,7 @@ export function GradeDeReceitas({
                 podeEditar={podeEditar}
                 opcoesDeCategoria={opcoesDeCategoria}
                 aoEditar={(mudanca) => editar.mutate({ id: receita.id, mudanca })}
-                aoExcluir={() => excluir.mutate(receita.id)}
+                aoExcluir={() => excluir(receita.id)}
                 aoMover={(direcao) => mover(indice, direcao)}
               />
             ))}
@@ -430,13 +432,14 @@ export function GradeDeReceitas({
             1280 px "Receber" encostava em "A receber" (CLAUDE.md seção 8).
           */}
           <table
+            data-densidade={densidade}
             className="grade-densa w-full"
             style={{ minWidth: `${2.25 + 16 + (agrupado ? 11 : 9) + 6 + 7 + 8 + (agrupado ? 10 : 8)}rem` }}
           >
             <thead>
               <tr>
-                <th className="w-9" />
-                <th className="w-[16rem] !pl-2.5">{agrupado ? 'Categoria · descrição' : 'Descrição'}</th>
+                <th className="fixa-alca w-9" />
+                <th className="fixa-descricao w-[16rem] !pl-2.5">{agrupado ? 'Categoria · descrição' : 'Descrição'}</th>
                 {agrupado ? null : <th className="w-36">Categoria</th>}
                 {/*
                   "Parte da receita" e coluna do CABECALHO DE GRUPO: ali ela
@@ -462,8 +465,8 @@ export function GradeDeReceitas({
                   const parte = totais.previsto > 0 ? linha.previsto / totais.previsto : 0
                   const tudoRecebido = grupo.itens.every(({ item }) => item.valorRealizadoCentavos !== null)
                   return (
-                    <tr key={`grupo-${grupo.categoriaId}`} className="bg-white/[0.025] hover:!bg-white/[0.04]">
-                      <td className="text-center">
+                    <tr key={`grupo-${grupo.categoriaId}`} className="linha-de-grupo bg-white/[0.025] hover:!bg-white/[0.04]">
+                      <td className="fixa-alca text-center">
                         <button
                           type="button"
                           onClick={() => pastas.alternar(grupo.categoriaId)}
@@ -479,7 +482,7 @@ export function GradeDeReceitas({
                           />
                         </button>
                       </td>
-                      <td className="py-3 !pl-2.5">
+                      <td className="fixa-descricao py-3 !pl-2.5">
                         <button
                           type="button"
                           onClick={() => pastas.alternar(grupo.categoriaId)}
@@ -544,7 +547,7 @@ export function GradeDeReceitas({
                     onDrop={() => soltarEm(indice)}
                     className={cn('group', arrastando === indice && 'opacity-40')}
                   >
-                    <td className="text-center">
+                    <td className="fixa-alca text-center">
                       {agrupado ? null : (
                         <span
                           aria-hidden
@@ -557,7 +560,7 @@ export function GradeDeReceitas({
                         </span>
                       )}
                     </td>
-                    <td className={agrupado ? 'pl-4' : undefined}>
+                    <td className={cn('fixa-descricao', agrupado && 'pl-4')}>
                       <CelulaTexto
                         linha={indice}
                         coluna="descricao-receita"
@@ -670,7 +673,7 @@ export function GradeDeReceitas({
                         {podeEditar ? (
                           <button
                             type="button"
-                            onClick={() => excluir.mutate(receita.id)}
+                            onClick={() => excluir(receita.id)}
                             aria-label={`Excluir ${daLinha}`}
                             className="grid size-7 place-items-center rounded-[8px] text-tinta3 opacity-0 hover:bg-critico-suave hover:text-critico group-hover:opacity-100 focus:opacity-100"
                           >
@@ -689,8 +692,8 @@ export function GradeDeReceitas({
               */}
               {agrupado && comVendasExternas && !temGrupoDeVendas ? (
                 <tr>
-                  <td />
-                  <td className="py-3 !pl-2.5">
+                  <td className="fixa-alca" />
+                  <td className="fixa-descricao py-3 !pl-2.5">
                     <span className="flex items-center gap-2.5">
                       <span aria-hidden className="size-2.5 rounded-[3px] bg-tinta4" />
                       <span className="text-base font-semibold text-tinta2">
@@ -719,8 +722,8 @@ export function GradeDeReceitas({
             </tbody>
             <tfoot>
               <tr className="bg-afundado">
-                <td />
-                <td colSpan={2} className="px-2.5 py-3 text-sm font-semibold text-tinta2">
+                <td className="fixa-alca" />
+                <td className="fixa-descricao px-2.5 py-3 text-sm font-semibold text-tinta2">
                   Total · {plural(receitas.length, 'linha', 'linhas')}
                   {totais.bilheteria > 0 ? (
                     <span className="ml-2 font-normal text-tinta3">
@@ -728,6 +731,8 @@ export function GradeDeReceitas({
                     </span>
                   ) : null}
                 </td>
+                {/* Categoria (Lista) ou Parte da receita (Pastas). */}
+                <td />
                 <td className="px-2.5 py-3 text-right">
                   <Valor centavos={totais.previsto} destacado semSimbolo className="text-tinta-forte" />
                 </td>

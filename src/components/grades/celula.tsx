@@ -42,7 +42,8 @@ function focarProximaLinha(atual: Coordenada) {
 }
 
 const CLASSE_CELULA = cn(
-  'w-full rounded-[8px] bg-transparent px-2.5 py-2 text-sm text-tinta outline-none',
+  // `celula-da-grade`: a marca que o modo compacto usa (globals.css).
+  'celula-da-grade w-full rounded-[8px] bg-transparent px-2.5 py-2 text-sm text-tinta outline-none',
   'border border-transparent transition-[border-color,background-color] duration-[var(--dur-1)]',
   'hover:border-linha-forte',
   'focus:border-[rgba(188,242,63,0.5)] focus:bg-afundado focus:shadow-[0_0_0_2px_rgba(188,242,63,0.12)]',

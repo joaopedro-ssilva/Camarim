@@ -2,9 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAvisos } from '@/components/ui/avisos'
-import { atualizar, buscar, criar, mensagemDoErro, remover, substituir } from '@/lib/http'
+import { useMemo } from 'react'
+import { atualizar, buscar, criar, mensagemDoErro, substituir } from '@/lib/http'
 import { chaves } from '@/lib/query'
 import type { EntradaAtualizarCusto, EntradaRegistrarPagamento } from '@/modules/custos/schema'
+import { useExclusaoComDesfazer, usePendentesDeExclusao } from './exclusao-adiada'
 import type { CustoVisivel } from '@/modules/custos/types'
 
 /**
@@ -23,11 +25,18 @@ export function useCustosDoEvento(eventoId: string, inicial: CustoVisivel[]) {
   const avisos = useAvisos()
   const chave = chaves.custosDoEvento(eventoId)
 
-  const { data: custos = inicial } = useQuery({
+  const { data: todosOsCustos = inicial } = useQuery({
     queryKey: chave,
     queryFn: () => buscar<CustoVisivel[]>(`/api/custos?eventoId=${eventoId}`),
     initialData: inicial,
   })
+  // Linha com exclusão marcada (e ainda desfazível) não aparece, nem se o
+  // servidor a devolver numa busca: ela ainda existe lá (exclusao-adiada.ts).
+  const pendentes = usePendentesDeExclusao()
+  const custos = useMemo(
+    () => (pendentes.size ? todosOsCustos.filter((custo) => !pendentes.has(custo.id)) : todosOsCustos),
+    [todosOsCustos, pendentes],
+  )
 
   /**
    * PATCH de uma linha, com atualização otimista.
@@ -111,20 +120,11 @@ export function useCustosDoEvento(eventoId: string, inicial: CustoVisivel[]) {
     onError: (erro) => avisos.falhou('não consegui adicionar', mensagemDoErro(erro)),
   })
 
-  const excluir = useMutation({
-    mutationFn: (id: string) => remover(`/api/custos/${id}`),
-    onMutate: async (id) => {
-      await clienteDeQuery.cancelQueries({ queryKey: chave })
-      const anterior = clienteDeQuery.getQueryData<CustoVisivel[]>(chave)
-      clienteDeQuery.setQueryData<CustoVisivel[]>(chave, (atual) =>
-        (atual ?? []).filter((linha) => linha.id !== id),
-      )
-      return { anterior }
-    },
-    onError: (erro, _id, contexto) => {
-      if (contexto?.anterior) clienteDeQuery.setQueryData(chave, contexto.anterior)
-      avisos.falhou('não consegui excluir', mensagemDoErro(erro))
-    },
+  /** Some na hora; vai ao servidor seis segundos depois, se ninguém desfizer. */
+  const excluir = useExclusaoComDesfazer<CustoVisivel>({
+    chave,
+    url: (id) => `/api/custos/${id}`,
+    descrever: (custo) => custo.descricao || 'custo sem descrição',
   })
 
   const reordenar = useMutation({

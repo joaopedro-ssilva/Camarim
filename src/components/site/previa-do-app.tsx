@@ -28,7 +28,7 @@ export function PreviaDoApp() {
   return (
     <div
       aria-hidden
-      className="mx-auto mt-14 h-37 w-full animate-[site-subir_1.2s_cubic-bezier(.2,.8,.2,1)_0.7s_both] overflow-hidden sm:h-59 md:h-72.5 lg:h-100 xl:h-125 xl:overflow-visible"
+      className="mx-auto mt-14 h-37 w-full ao-entrar animate-[site-subir_1.2s_cubic-bezier(.2,.8,.2,1)_0.7s_both] overflow-hidden sm:h-59 md:h-72.5 lg:h-100 xl:h-125 xl:overflow-visible"
     >
       <div className="relative left-1/2 grid h-125 w-300 origin-top -translate-x-1/2 scale-[0.29] sm:scale-[0.47] md:scale-[0.58] lg:scale-[0.8] xl:scale-100">
         {/* O Início, inclinado. A máscara apaga a borda de baixo no fundo. */}
@@ -69,7 +69,7 @@ export function PreviaDoApp() {
             <span className="text-xs text-tinta2">pagantes para zerar</span>
           </span>
           <span className="block h-2 rounded-full bg-white/8">
-            <span className="block h-2 w-4/5 origin-left animate-[site-brotar-x_1.4s_cubic-bezier(.2,.8,.2,1)_1.4s_both] rounded-full bg-[linear-gradient(90deg,rgba(110,58,232,0.5),#8b5cff)]" />
+            <span className="block h-2 w-4/5 origin-left ao-entrar animate-[site-brotar-x_1.4s_cubic-bezier(.2,.8,.2,1)_1.4s_both] rounded-full bg-[linear-gradient(90deg,rgba(110,58,232,0.5),#8b5cff)]" />
           </span>
           <span className="text-xs text-tinta3">80% da capacidade de 1.200</span>
         </PecaFlutuante>
@@ -167,14 +167,14 @@ function Inicio() {
               <span
                 key={indice}
                 className={cn(
-                  'flex-1 origin-bottom animate-[site-brotar-y_1.2s_cubic-bezier(.2,.8,.2,1)_both] rounded-[4px_4px_2px_2px]',
+                  'flex-1 origin-bottom ao-entrar animate-[site-brotar-y_1.2s_cubic-bezier(.2,.8,.2,1)_both] rounded-[4px_4px_2px_2px]',
                   altura === 96 ? 'bg-white/17' : 'bg-white/9',
                 )}
                 style={{ height: `${altura}%`, animationDelay: `${indice * 0.08}s` }}
               />
             ))}
             <span
-              className="barra-gel-lima flex-1 origin-bottom animate-[site-brotar-y_1.2s_cubic-bezier(.2,.8,.2,1)_both] rounded-[4px_4px_2px_2px]"
+              className="barra-gel-lima flex-1 origin-bottom ao-entrar animate-[site-brotar-y_1.2s_cubic-bezier(.2,.8,.2,1)_both] rounded-[4px_4px_2px_2px]"
               style={{ height: '72%', animationDelay: '0.88s' }}
             />
           </div>
@@ -239,7 +239,7 @@ function BarraDaPrevia({ rotulo, largura, cor, atraso }: { rotulo: string; largu
       <span className="block h-2 flex-1 rounded-full bg-white/8">
         <span
           className={cn(
-            'block h-2 origin-left animate-[site-brotar-x_1.4s_cubic-bezier(.2,.8,.2,1)_both] rounded-full',
+            'block h-2 origin-left ao-entrar animate-[site-brotar-x_1.4s_cubic-bezier(.2,.8,.2,1)_both] rounded-full',
             largura,
             cor,
             atraso,

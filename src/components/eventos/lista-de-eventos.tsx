@@ -36,6 +36,7 @@ import { ROTULO_STATUS, type StatusEvento } from '@/modules/eventos/schema'
 import type { EventoNaLista } from '@/modules/eventos/types'
 import { reidratarEvento, type EventoNaListaSerializado } from '@/modules/eventos/wire'
 import { CartazDeEvento } from './cartaz-de-evento'
+import { BotaoMaisLinhas, useMaisLinhas } from '@/components/ui/mais-linhas'
 import { FormularioDeEvento } from './formulario-de-evento'
 
 type Ordenacao = 'data' | 'resultado' | 'margem'
@@ -177,6 +178,8 @@ export function ListaDeEventos({
   }, [visiveis, timezone, hoje, ordenacao])
 
   const fotos = useFotosDoCartaz()
+  // Tabela e lista empilhada desenham em lotes; os cartazes, sob demanda (CSS).
+  const emLotes = useMaisLinhas(visiveis)
 
   function cartazes(lista: EventoNaLista[]) {
     return lista.map((evento) => (
@@ -258,6 +261,7 @@ export function ListaDeEventos({
 
       <BarraDeVidro className="flex-wrap">
         <CampoDeBusca
+          comAtalho
           valor={busca}
           aoMudar={setBusca}
           placeholder="Buscar por nome ou local"
@@ -342,7 +346,7 @@ export function ListaDeEventos({
             deixava a tabela com ~760px — o nome do evento sumia atrás da etiqueta.
           */}
           <ul className="@4xl:hidden">
-            {visiveis.map((evento) => (
+            {emLotes.visiveis.map((evento) => (
               <CartaoDeEvento key={evento.id} evento={evento} timezone={timezone} />
             ))}
           </ul>
@@ -366,7 +370,7 @@ export function ListaDeEventos({
                 </tr>
               </thead>
               <tbody>
-                {visiveis.map((evento) => (
+                {emLotes.visiveis.map((evento) => (
                   <LinhaDeEvento
                     key={evento.id}
                     evento={evento}
@@ -379,6 +383,7 @@ export function ListaDeEventos({
               </tbody>
             </table>
           </div>
+          <BotaoMaisLinhas restantes={emLotes.restantes} aoClicar={emLotes.mostrarMais} />
         </section>
       )}
 
@@ -724,7 +729,7 @@ function CartaoDeEvento({ evento, timezone }: { evento: EventoNaLista; timezone:
   const estado = estadoDoResultado(evento)
 
   return (
-    <li className="border-b border-linha-sutil last:border-0">
+    <li className="desenho-sob-demanda-linha border-b border-linha-sutil last:border-0">
       <Link
         href={`/eventos/${evento.id}`}
         className="block px-5 py-4 transition-colors duration-[var(--dur-1)] active:bg-realce"

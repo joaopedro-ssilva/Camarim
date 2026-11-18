@@ -26,6 +26,7 @@ import {
 import { useTema } from '@/components/providers/tema'
 import { authClient, signOut } from '@/lib/auth-client'
 import { PrimeirasPerguntas } from '@/components/organizacao/primeiras-perguntas'
+import { PaletaDeComandos } from './paleta-de-comandos'
 import { podeExecutar, rotuloDoAcesso } from '@/lib/papeis'
 import type { ContextoOrg } from '@/lib/tenant'
 import { ProvedorDePermissoes } from '@/components/providers/permissoes'
@@ -251,6 +252,11 @@ export function Casca({
       </main>
 
       {deveResponder ? <PrimeirasPerguntas /> : null}
+      <PaletaDeComandos
+        destinos={grupos.flatMap((grupo) => grupo.destinos)}
+        podeCriarEvento={podeExecutar(contexto, 'editar_dados')}
+        timezone={contexto.timezone}
+      />
 
       {/* Barra inferior no celular: onde o polegar alcança. */}
       <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-linha bg-afundado/95 backdrop-blur-lg lg:hidden">

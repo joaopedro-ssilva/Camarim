@@ -682,6 +682,75 @@
     background: rgba(255, 255, 255, 0.025);
   }
 
+  /*
+   * Alça e descrição GRUDADAS à esquerda. Com todas as colunas ligadas a grade
+   * passa de 76rem e rola de lado num notebook de 1366px; sem isto, rolar até
+   * "Situação" levava junto o nome da linha, e o número ficava sem dono.
+   *
+   * Célula grudada precisa de fundo OPACO (senão o que rola passa por baixo
+   * dela à vista). A tinta da linha — hover, cabeçalho de grupo — chega por
+   * --tinta-da-linha, pintada por cima do fundo do painel, e a parte grudada
+   * acompanha o resto da linha.
+   */
+  .grade-densa .fixa-alca,
+  .grade-densa .fixa-descricao {
+    position: sticky;
+    z-index: 1;
+    background-color: var(--fundo-elevado);
+    background-image: linear-gradient(var(--tinta-da-linha, transparent), var(--tinta-da-linha, transparent));
+  }
+  .grade-densa .fixa-alca {
+    left: 0;
+  }
+  .grade-densa .fixa-descricao {
+    left: 2.25rem;
+    box-shadow: inset -1px 0 0 var(--linha-sutil);
+  }
+  .grade-densa tbody tr:hover {
+    --tinta-da-linha: rgba(255, 255, 255, 0.025);
+  }
+  .grade-densa tr.linha-de-grupo {
+    --tinta-da-linha: rgba(255, 255, 255, 0.025);
+  }
+  .grade-densa tr.linha-de-grupo:hover {
+    --tinta-da-linha: rgba(255, 255, 255, 0.04);
+  }
+  .grade-densa thead .fixa-alca,
+  .grade-densa thead .fixa-descricao {
+    z-index: 3;
+    background-color: var(--fundo-afundado);
+  }
+  .grade-densa tfoot .fixa-alca,
+  .grade-densa tfoot .fixa-descricao {
+    background-color: var(--fundo-afundado);
+  }
+
+  /*
+   * Item de lista longa que o navegador pode PULAR enquanto está fora da tela
+   * (content-visibility). O cartaz é o caso que pesa: cada um tem focos de luz,
+   * brilhos e retícula em camadas. `auto` no tamanho guarda a altura real
+   * depois do primeiro desenho, para a barra de rolagem não pular.
+   */
+  .desenho-sob-demanda {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 21rem;
+  }
+  .desenho-sob-demanda-linha {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 5.5rem;
+  }
+
+  /* Linhas compactas (grades/densidade.tsx): só o respiro das células
+     editáveis e do cabeçalho de grupo diminui — de ~44px para ~34px por linha. */
+  .grade-densa[data-densidade='compacta'] .celula-da-grade {
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+  }
+  .grade-densa[data-densidade='compacta'] tr.linha-de-grupo > td {
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
+  }
+
   :where(.grade-densa th, .grade-densa td) {
     border-bottom: 1px solid var(--linha-sutil);
     padding: 0;
@@ -1228,4 +1297,36 @@
     linear-gradient(to left, var(--fundo-elevado) 30%, transparent) right center / 3rem 100% no-repeat local,
     radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.55), transparent) left center / 1rem 100% no-repeat scroll,
     radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.55), transparent) right center / 1rem 100% no-repeat scroll;
+}
+
+/* ---------------------------------------------------------------------------
+   Landing: animar ao ENTRAR NA TELA, não no carregamento.
+   ---------------------------------------------------------------------------
+   As barras de Recursos e da prévia cresciam uma vez quando a página abria —
+   lá embaixo, onde ninguém estava olhando. Com animation-timeline: view() (CSS
+   puro, sem JavaScript, e a landing não tem JS de cliente) elas crescem quando
+   a pessoa chega na dobra. Onde o navegador não suporta, fica o comportamento
+   de antes: anima uma vez no carregamento.
+
+   Fora de camada e com a classe dobrada: o atalho `animation` da utilidade do
+   Tailwind zera `animation-timeline`, então esta regra tem de vencer a dela.
+   --------------------------------------------------------------------------- */
+@supports (animation-timeline: view()) {
+  .ao-entrar.ao-entrar {
+    animation-timeline: view();
+    animation-range: entry 5% cover 35%;
+    animation-delay: 0s;
+  }
+}
+
+/* Dobras de baixo da landing: o navegador só as desenha perto da vista. */
+.folha-sob-demanda {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1400px;
+}
+
+/* Comparativo com "Todas as colunas": as de apoio voltam mesmo sem folga, e a
+   tabela rola de lado. Fora de camada para vencer o `hidden` da utilidade. */
+table[data-colunas='todas'] .coluna-secundaria {
+  display: table-cell;
 }

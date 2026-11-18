@@ -122,6 +122,7 @@ export function ApuracaoMensal({
   const barras: BarraDoGrafico[] = apuracoes.map((item) => ({
     id: item.chave,
     rotulo: formatarMesCurto(item.ano, item.mes).split('/')[0] ?? '',
+    rotuloCurto: (formatarMesCurto(item.ano, item.mes).split('/')[0] ?? '').slice(0, 1).toUpperCase(),
     valor: item.apuracao.resultadoMensal,
     destaque: item.chave === selecionado,
     titulo: `${formatarMesAno(item.ano, item.mes)}: ${formatarValorCompacto(item.apuracao.resultadoMensal)}`,

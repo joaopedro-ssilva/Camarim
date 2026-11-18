@@ -87,7 +87,7 @@ export function CartazDeEvento({
   return (
     <article
       className={cn(
-        'solido group/cartaz relative flex flex-col overflow-hidden rounded-[20px]',
+        'desenho-sob-demanda solido group/cartaz relative flex flex-col overflow-hidden rounded-[20px]',
         'transition-transform duration-[var(--dur-2)] ease-[var(--ease-padrao)] hover:-translate-y-0.5',
         ehHoje
           ? 'border-[rgba(188,242,63,0.55)] shadow-[0_0_0_1px_rgba(188,242,63,0.22),0_26px_60px_-26px_rgba(188,242,63,0.5)]'

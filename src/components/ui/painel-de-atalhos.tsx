@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { Modal } from './modal'
-import { Tecla, useAtalho, useAtalhosRegistrados } from './atalho'
+import { Tecla, rotuloDaTecla, useAtalho, useAtalhosRegistrados } from './atalho'
 
 /**
  * A lista de atalhos, aberta com "?".
@@ -50,7 +50,7 @@ export function PainelDeAtalhos() {
                   className="flex items-center justify-between gap-4 border-b border-linha-sutil py-1.5 last:border-0"
                 >
                   <span className="text-sm text-tinta2">{atalho.descricao}</span>
-                  <Tecla>{atalho.tecla === '?' ? '?' : atalho.tecla.toUpperCase()}</Tecla>
+                  <Tecla>{rotuloDaTecla(atalho.tecla)}</Tecla>
                 </li>
               ))}
             </ul>

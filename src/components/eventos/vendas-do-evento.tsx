@@ -8,7 +8,8 @@ import { AreaDeTexto, Campo, Entrada, EntradaValor } from '@/components/ui/campo
 import { IconeFechar, IconeInfo, IconeIngresso, IconeLixeira, IconeSetaExterna } from '@/components/ui/icones'
 import { Selecao } from '@/components/ui/selecao'
 import { useAvisos } from '@/components/ui/avisos'
-import { atualizar, buscar, criar, mensagemDoErro, remover } from '@/lib/http'
+import { atualizar, buscar, criar, mensagemDoErro } from '@/lib/http'
+import { useExclusaoComDesfazer, usePendentesDeExclusao } from '@/components/grades/exclusao-adiada'
 import { centavosDeTexto, formatarValor, somarLista } from '@/lib/money'
 import { chaves } from '@/lib/query'
 import { cn, plural } from '@/lib/ui'
@@ -64,11 +65,17 @@ export function VendasDoEvento({
    * A MESMA chave de cache da grade de receitas: uma venda salva aqui aparece na
    * aba Receitas no mesmo quadro, sem recarregar.
    */
-  const { data: receitas = inicial } = useQuery({
+  const { data: todasAsReceitas = inicial } = useQuery({
     queryKey: chave,
     queryFn: () => buscar<ReceitaVisivel[]>(`/api/receitas?eventoId=${eventoId}`),
     initialData: inicial,
   })
+  // Exclusão ainda desfazível: a venda some aqui e na aba Receitas (exclusao-adiada.ts).
+  const pendentes = usePendentesDeExclusao()
+  const receitas = useMemo(
+    () => (pendentes.size ? todasAsReceitas.filter((receita) => !pendentes.has(receita.id)) : todasAsReceitas),
+    [todasAsReceitas, pendentes],
+  )
 
   /**
    * A categoria fixa, garantida no servidor. POST porque escreve na primeira
@@ -111,10 +118,10 @@ export function VendasDoEvento({
     onError: (erro) => avisos.falhou('Não consegui salvar', mensagemDoErro(erro)),
   })
 
-  const excluir = useMutation({
-    mutationFn: (id: string) => remover(`/api/receitas/${id}`),
-    onSuccess: invalidar,
-    onError: (erro) => avisos.falhou('Não consegui excluir', mensagemDoErro(erro)),
+  const excluir = useExclusaoComDesfazer<ReceitaVisivel>({
+    chave,
+    url: (id) => `/api/receitas/${id}`,
+    descrever: (venda) => venda.comprador || venda.descricao || 'venda externa',
   })
 
   const nomeDoCanal = (id: string | null) => canais.find((canal) => canal.id === id)?.nome ?? null
@@ -183,7 +190,7 @@ export function VendasDoEvento({
                 canais={canais}
                 podeEditar={podeEditar}
                 aoEditar={(mudanca) => editar.mutate({ id: venda.id, mudanca })}
-                aoExcluir={() => excluir.mutate(venda.id)}
+                aoExcluir={() => excluir(venda.id)}
               />
             ))}
           </ul>

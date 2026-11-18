@@ -49,11 +49,11 @@ export default async function PaginaInicial() {
           <ComoFunciona />
           <Recursos />
         </div>
-        <div className="relative z-20 -mt-10 overflow-hidden rounded-t-[40px] bg-[#07060b]">
+        <div className="folha-sob-demanda relative z-20 -mt-10 overflow-hidden rounded-t-[40px] bg-[#07060b]">
           <ParaQuem />
           <Confianca />
         </div>
-        <div data-tema="claro" className={`${FOLHA_CLARA} z-30 -mt-10 rounded-[40px]`}>
+        <div data-tema="claro" className={`folha-sob-demanda ${FOLHA_CLARA} z-30 -mt-10 rounded-[40px]`}>
           <Perguntas />
           <Fechamento />
         </div>

@@ -1,6 +1,8 @@
 'use client'
 
+import { useRef } from 'react'
 import type { ReactNode } from 'react'
+import { useAtalho } from './atalho'
 import { cn } from '@/lib/ui'
 
 /**
@@ -99,13 +101,24 @@ export function CampoDeBusca({
   placeholder,
   rotulo,
   className,
+  comAtalho = false,
 }: {
   valor: string
   aoMudar: (valor: string) => void
   placeholder: string
   rotulo: string
   className?: string
+  /**
+   * "/" foca este campo — a busca PRINCIPAL da tela. Uma por tela: duas buscas
+   * com atalho disputariam a tecla. Esc dentro do campo limpa e sai.
+   */
+  comAtalho?: boolean
 }) {
+  const campo = useRef<HTMLInputElement>(null)
+  useAtalho('/', () => campo.current?.focus(), {
+    descricao: 'Buscar nesta tela',
+    ativo: comAtalho,
+  })
   return (
     <label
       className={cn(
@@ -129,9 +142,16 @@ export function CampoDeBusca({
       </svg>
       <span className="sr-only">{rotulo}</span>
       <input
+        ref={campo}
         type="search"
         value={valor}
         onChange={(evento) => aoMudar(evento.target.value)}
+        onKeyDown={(evento) => {
+          if (evento.key === 'Escape' && comAtalho) {
+            aoMudar('')
+            evento.currentTarget.blur()
+          }
+        }}
         placeholder={placeholder}
         className="min-w-0 flex-1 bg-transparent text-sm text-tinta outline-none placeholder:text-tinta3"
       />
