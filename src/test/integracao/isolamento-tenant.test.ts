@@ -511,6 +511,75 @@ describe('escrita: a organização B não altera dado da A', () => {
   })
 })
 
+/*
+ * A chave estrangeira simples só garante que a linha citada existe. As
+ * compostas de constraints.sql garantem que ela é da MESMA organização — o RLS
+ * não pega isso, porque valida a linha gravada, não a citada (revisão de
+ * 2026-11-19, seção 2.1). Cada caso abaixo era aceito antes.
+ */
+describe('referência só para linha da mesma organização', () => {
+  const codigoDoErro = (erro: unknown) =>
+    (erro as { cause?: { code?: string } }).cause?.code ?? (erro as { code?: string }).code
+
+  it('custo da B não aponta para pessoa da A', async () => {
+    const erro = await comOrg(b.organizacaoId, (tx) =>
+      tx.execute(sql`update custo_evento set pessoa_id = ${a.pessoaId}::uuid where id = ${b.custoId}::uuid`),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(erro)).toBe('23503')
+  })
+
+  it('evento da B não aponta para local da A', async () => {
+    const erro = await comOrg(b.organizacaoId, (tx) =>
+      tx.execute(sql`update evento set local_id = ${a.localId}::uuid where id = ${b.eventoId}::uuid`),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(erro)).toBe('23503')
+  })
+
+  it('a B não lança custo no evento da A', async () => {
+    const erro = await comOrg(b.organizacaoId, (tx) =>
+      tx.execute(sql`
+        insert into custo_evento (organizacao_id, evento_id, categoria_id, descricao)
+        values (${b.organizacaoId}::uuid, ${a.eventoId}::uuid, ${b.categoriaCustoId}::uuid, 'intrusa')
+      `),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(erro)).toBe('23503')
+  })
+
+  it('receita da B não usa canal nem categoria da A', async () => {
+    const comCanal = await comOrg(b.organizacaoId, (tx) =>
+      tx.execute(sql`update receita_evento set canal_id = ${a.canalId}::uuid where id = ${b.receitaId}::uuid`),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(comCanal)).toBe('23503')
+
+    const comCategoria = await comOrg(b.organizacaoId, (tx) =>
+      tx.execute(
+        sql`update receita_evento set categoria_id = ${a.categoriaReceitaId}::uuid where id = ${b.receitaId}::uuid`,
+      ),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(comCategoria)).toBe('23503')
+  })
+
+  it('excluir a pessoa continua limpando só o pessoa_id do custo', async () => {
+    const pessoaId = await comOrg(b.organizacaoId, async (tx) => {
+      const [criada] = await tx
+        .insert(esquema.pessoa)
+        .values({ organizacaoId: b.organizacaoId, nome: 'Some logo', tipos: ['dj'] })
+        .returning({ id: esquema.pessoa.id })
+      await tx
+        .update(esquema.custoEvento)
+        .set({ pessoaId: criada!.id })
+        .where(eq(esquema.custoEvento.id, b.custoId))
+      return criada!.id
+    })
+
+    await comOrg(b.organizacaoId, (tx) => repoPessoas.excluir(b.organizacaoId, tx, pessoaId))
+
+    const custo = await comOrg(b.organizacaoId, (tx) => repoCustos.porId(b.organizacaoId, tx, b.custoId))
+    expect(custo).not.toBeNull()
+    expect(custo?.pessoaId).toBeNull()
+  })
+})
+
 describe('o banco é a segunda camada, não só a aplicação', () => {
   it('o RLS recusa INSERT com organizacao_id forjado', async () => {
     const erro = await comOrg(b.organizacaoId, (tx) =>

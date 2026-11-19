@@ -1,5 +1,5 @@
 import { comOrg } from '@/db/escopo'
-import { naoEncontrado } from '@/lib/erros'
+import { conflito, naoEncontrado } from '@/lib/erros'
 import { contextoComPermissao, getContextoOrg } from '@/lib/tenant'
 import * as repositorio from '../repository/local.repo'
 import {
@@ -18,6 +18,19 @@ export async function listar(filtroBruto: Partial<FiltroLocais> = {}): Promise<L
   return comOrg(contexto, (tx) =>
     repositorio.listar(contexto.organizacaoId, tx, filtro),
   )
+}
+
+/**
+ * Confere que o local existe NESTA organização, antes de o evento apontar para
+ * ele. Mesma razão de `pessoas.exigirDaOrganizacao`: o banco recusa de qualquer
+ * jeito (constraints.sql); aqui a recusa vira frase.
+ */
+export async function exigirDaOrganizacao(id: string): Promise<void> {
+  const contexto = await getContextoOrg()
+  const encontrado = await comOrg(contexto, (tx) =>
+    repositorio.porId(contexto.organizacaoId, tx, id),
+  )
+  if (!encontrado) throw conflito('esse local não existe mais; escolha outro')
 }
 
 export async function criar(entradaBruta: EntradaCriarLocal): Promise<LocalVisivel> {

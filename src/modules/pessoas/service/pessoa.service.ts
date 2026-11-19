@@ -1,5 +1,5 @@
 import { comOrg } from '@/db/escopo'
-import { naoEncontrado } from '@/lib/erros'
+import { conflito, naoEncontrado } from '@/lib/erros'
 import { contextoComPermissao, getContextoOrg } from '@/lib/tenant'
 import { dadosAnonimizados, normalizarInstagram, normalizarTelefone } from '../domain/pessoa'
 import * as repositorio from '../repository/pessoa.repo'
@@ -34,6 +34,20 @@ export async function obter(id: string): Promise<PessoaVisivel> {
   )
   if (!encontrada) throw naoEncontrado('pessoa')
   return encontrada
+}
+
+/**
+ * Confere que a pessoa existe NESTA organização, antes de outro módulo gravar
+ * uma referência a ela (custo). O banco também recusa (chave composta em
+ * constraints.sql); conferir aqui é para a tela receber uma frase, não um erro.
+ * Chamar ANTES de abrir a transação de quem chama — esta abre a sua.
+ */
+export async function exigirDaOrganizacao(id: string): Promise<void> {
+  const contexto = await getContextoOrg()
+  const encontrada = await comOrg(contexto, (tx) =>
+    repositorio.porId(contexto.organizacaoId, tx, id),
+  )
+  if (!encontrada) throw conflito('essa pessoa não existe mais; escolha outra')
 }
 
 export async function criar(entradaBruta: EntradaCriarPessoa): Promise<PessoaVisivel> {

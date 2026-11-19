@@ -23,6 +23,7 @@ import {
 } from '@/modules/relatorios/domain/calculos'
 import { entraNasAgregacoes, sugerirProximaOcorrencia } from '../domain/evento'
 import * as repositorio from '../repository/evento.repo'
+import * as servicoDeLocais from '@/modules/locais/service/local.service'
 import {
   atualizarEvento,
   criarEvento,
@@ -254,6 +255,7 @@ export async function proximos(limite = 5): Promise<EventoDetalhado[]> {
 export async function criar(entradaBruta: EntradaCriarEvento): Promise<EventoDetalhado> {
   const contexto = await contextoComPermissao('editar_dados')
   const entrada = criarEvento.parse(entradaBruta)
+  if (entrada.localId) await servicoDeLocais.exigirDaOrganizacao(entrada.localId)
 
   const id = await comOrg(contexto, (tx) =>
     repositorio.inserir(contexto.organizacaoId, tx, {
@@ -281,6 +283,7 @@ export async function atualizar(
   // arquivar continuam pedindo `editar_dados` — são atos da produtora.
   const contexto = await contextoComPermissao('editar_evento')
   const entrada = atualizarEvento.parse(entradaBruta)
+  if (entrada.localId) await servicoDeLocais.exigirDaOrganizacao(entrada.localId)
 
   await comOrg(contexto, async (tx) => {
     const atual = await repositorio.porId(contexto.organizacaoId, tx, id)
@@ -385,6 +388,7 @@ export async function duplicar(entradaBruta: EntradaDuplicarEvento): Promise<{
   if (entrada.dataFimLocal <= entrada.dataInicioLocal) {
     throw regraDeNegocio('o fim do evento precisa vir depois do início')
   }
+  if (entrada.localId) await servicoDeLocais.exigirDaOrganizacao(entrada.localId)
 
   const resultado = await comOrg(contexto, async (tx) => {
     const origem = await repositorio.porId(contexto.organizacaoId, tx, entrada.origemId)

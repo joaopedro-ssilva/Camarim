@@ -4,6 +4,7 @@ import { naoEncontrado, regraDeNegocio } from '@/lib/erros'
 import { bpsDePercentual } from '@/lib/money'
 import { contextoComPermissao, getContextoOrg } from '@/lib/tenant'
 import * as servicoDeCategorias from '@/modules/categorias/service/categoria.service'
+import * as servicoDePessoas from '@/modules/pessoas/service/pessoa.service'
 import * as repositorio from '../repository/custo.repo'
 import {
   atualizarCusto,
@@ -45,6 +46,7 @@ export async function criar(entradaBruta: EntradaCriarCusto): Promise<CustoVisiv
   // a sua própria, e transação aninhada em conexões diferentes só desperdiça
   // conexão do pool.
   await servicoDeCategorias.existeComNatureza(entrada.categoriaId, 'custo')
+  if (entrada.pessoaId) await servicoDePessoas.exigirDaOrganizacao(entrada.pessoaId)
 
   return comOrg(contexto, async (tx) => {
     const ordem = await repositorio.proximaOrdem(contexto.organizacaoId, tx, entrada.eventoId)
@@ -87,6 +89,7 @@ export async function atualizar(
   if (entrada.categoriaId) {
     await servicoDeCategorias.existeComNatureza(entrada.categoriaId, 'custo')
   }
+  if (entrada.pessoaId) await servicoDePessoas.exigirDaOrganizacao(entrada.pessoaId)
 
   return comOrg(contexto, async (tx) => {
     const atual = await repositorio.porId(contexto.organizacaoId, tx, id)

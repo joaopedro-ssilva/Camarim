@@ -78,6 +78,22 @@ alter table public.custo_evento drop constraint if exists custo_evento_pago_nao_
 alter table public.custo_evento add constraint custo_evento_pago_nao_negativo
   check (valor_pago_centavos is null or valor_pago_centavos >= 0);
 
+-- As chaves compostas do fim deste arquivo ("Toda referência entre tabelas de
+-- dados...") saem AQUI, antes de o bloco de acesso_a_evento refazer o UNIQUE do
+-- evento, de que elas dependem. Sem isto, o segundo `db:migrate` falha.
+alter table public.custo_evento drop constraint if exists custo_evento_evento_da_organizacao;
+alter table public.custo_evento drop constraint if exists custo_evento_categoria_da_organizacao;
+alter table public.custo_evento drop constraint if exists custo_evento_pessoa_da_organizacao;
+alter table public.receita_evento drop constraint if exists receita_evento_evento_da_organizacao;
+alter table public.receita_evento drop constraint if exists receita_evento_categoria_da_organizacao;
+alter table public.receita_evento drop constraint if exists receita_evento_canal_da_organizacao;
+alter table public.evento drop constraint if exists evento_local_da_organizacao;
+alter table public.campanha drop constraint if exists campanha_evento_da_organizacao;
+alter table public.post_planejado drop constraint if exists post_planejado_campanha_da_organizacao;
+alter table public.post_planejado drop constraint if exists post_planejado_canal_da_organizacao;
+alter table public.custo_recorrente drop constraint if exists custo_recorrente_categoria_da_organizacao;
+
+
 -- Liberação de acesso aponta para evento DA MESMA organização. A chave
 -- estrangeira gerada pelo Drizzle só garante que o evento existe; esta, composta
 -- com organizacao_id, garante de quem ele é. Sem ela, uma linha de acesso da
@@ -89,3 +105,69 @@ alter table public.evento add constraint evento_id_organizacao_unico unique (id,
 alter table public.acesso_a_evento add constraint acesso_a_evento_evento_da_organizacao
   foreign key (evento_id, organizacao_id) references public.evento (id, organizacao_id)
   on delete cascade;
+
+-- ---------------------------------------------------------------------------
+-- Toda referência entre tabelas de dados aponta para a MESMA organização.
+--
+-- As chaves estrangeiras do Drizzle garantem que a linha citada existe; não
+-- garantem de quem ela é. E o RLS não pega: valida o organizacao_id da linha
+-- gravada, não o da citada, e a checagem de chave estrangeira ignora RLS. Antes
+-- disto, um custo da organização A podia apontar para a pessoa da B — e a B
+-- ficava sem conseguir excluir a própria pessoa (revisão de 2026-11-19,
+-- docs/REVISAO-DE-FLUXOS-E-LGPD.md, seção 2.1).
+--
+-- O desenho é o mesmo de acesso_a_evento acima: um UNIQUE (id, organizacao_id)
+-- na tabela citada, e uma chave composta (coluna, organizacao_id) na que cita,
+-- AO LADO da simples. `on delete set null (coluna)` (Postgres 15+) limpa só a
+-- referência; sem a lista, tentaria anular o organizacao_id também.
+--
+-- O service continua conferindo antes (pessoa, local, categoria, canal), para a
+-- tela receber "essa pessoa não existe mais" em vez de erro de banco. Isto é a
+-- segunda camada, para o caminho que não passa pelo service.
+-- ---------------------------------------------------------------------------
+
+alter table public.pessoa drop constraint if exists pessoa_id_organizacao_unico;
+alter table public.pessoa add constraint pessoa_id_organizacao_unico unique (id, organizacao_id);
+alter table public.categoria drop constraint if exists categoria_id_organizacao_unico;
+alter table public.categoria add constraint categoria_id_organizacao_unico unique (id, organizacao_id);
+alter table public.local drop constraint if exists local_id_organizacao_unico;
+alter table public.local add constraint local_id_organizacao_unico unique (id, organizacao_id);
+alter table public.canal_post drop constraint if exists canal_post_id_organizacao_unico;
+alter table public.canal_post add constraint canal_post_id_organizacao_unico unique (id, organizacao_id);
+alter table public.campanha drop constraint if exists campanha_id_organizacao_unico;
+alter table public.campanha add constraint campanha_id_organizacao_unico unique (id, organizacao_id);
+-- evento_id_organizacao_unico já existe (acesso_a_evento, acima).
+
+alter table public.custo_evento add constraint custo_evento_evento_da_organizacao
+  foreign key (evento_id, organizacao_id) references public.evento (id, organizacao_id)
+  on delete cascade;
+alter table public.custo_evento add constraint custo_evento_categoria_da_organizacao
+  foreign key (categoria_id, organizacao_id) references public.categoria (id, organizacao_id);
+alter table public.custo_evento add constraint custo_evento_pessoa_da_organizacao
+  foreign key (pessoa_id, organizacao_id) references public.pessoa (id, organizacao_id)
+  on delete set null (pessoa_id);
+
+alter table public.receita_evento add constraint receita_evento_evento_da_organizacao
+  foreign key (evento_id, organizacao_id) references public.evento (id, organizacao_id)
+  on delete cascade;
+alter table public.receita_evento add constraint receita_evento_categoria_da_organizacao
+  foreign key (categoria_id, organizacao_id) references public.categoria (id, organizacao_id);
+alter table public.receita_evento add constraint receita_evento_canal_da_organizacao
+  foreign key (canal_id, organizacao_id) references public.canal_post (id, organizacao_id)
+  on delete set null (canal_id);
+
+alter table public.evento add constraint evento_local_da_organizacao
+  foreign key (local_id, organizacao_id) references public.local (id, organizacao_id);
+
+alter table public.campanha add constraint campanha_evento_da_organizacao
+  foreign key (evento_id, organizacao_id) references public.evento (id, organizacao_id)
+  on delete cascade;
+
+alter table public.post_planejado add constraint post_planejado_campanha_da_organizacao
+  foreign key (campanha_id, organizacao_id) references public.campanha (id, organizacao_id)
+  on delete cascade;
+alter table public.post_planejado add constraint post_planejado_canal_da_organizacao
+  foreign key (canal_id, organizacao_id) references public.canal_post (id, organizacao_id);
+
+alter table public.custo_recorrente add constraint custo_recorrente_categoria_da_organizacao
+  foreign key (categoria_id, organizacao_id) references public.categoria (id, organizacao_id);
