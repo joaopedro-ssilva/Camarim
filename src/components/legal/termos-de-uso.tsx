@@ -284,13 +284,15 @@ export function TermosDeUso() {
           desfazer. As cópias de segurança são substituídas em até 30 dias.
         </p>
         <p>
-          Antes de excluir, exporte o que quiser guardar: cada evento pode ser baixado em CSV
-          pela própria tela. Se precisar de uma cópia completa dos dados da organização, peça
-          pelo e-mail de contato e enviaremos em até 15 dias.
+          Antes de excluir, exporte o que quiser guardar: o dono baixa todos os dados da
+          organização (eventos, custos, receitas e cadastros, em planilhas) em Configurações,
+          e cada evento também pode ser baixado em CSV pela própria tela.
         </p>
         <p>
-          Para excluir a sua conta pessoal (nome, e-mail e acesso), peça pelo mesmo e-mail. Se
-          você for dono de uma organização com outros membros, combine antes quem fica com ela.
+          Você exclui a sua conta pessoal (nome, e-mail e acesso) em Configurações, com a sua
+          senha. Se for o único dono de uma organização com outros membros, torne alguém dono
+          antes; se estiver sozinho numa organização, ela é excluída junto. O dono também pode
+          passar a posse e deixar de ser dono, ou sair, quando houver outro dono.
         </p>
       </Secao>
 

@@ -1,12 +1,14 @@
 import Link from 'next/link'
 import { CabecalhoDePagina, Rota } from '@/components/layout/cabecalho'
 import { Etiqueta, Painel, Vidro } from '@/components/ui/basicos'
-import { IconeCalendario, IconeDocumento, IconeEscudo, IconePessoas, IconeRelogio, IconeSetaExterna } from '@/components/ui/icones'
+import { IconeBaixar, IconeCalendario, IconeDocumento, IconeEscudo, IconePessoas, IconeRelogio, IconeSetaExterna } from '@/components/ui/icones'
 import { AjustesDeTelaDaOrganizacao } from '@/components/organizacao/ajustes-de-tela'
 import { AlterarSenha } from '@/components/organizacao/alterar-senha'
 import { DadosDaOrganizacao } from '@/components/organizacao/dados-da-organizacao'
 import { Equipe } from '@/components/organizacao/equipe'
+import { ExcluirConta } from '@/components/organizacao/excluir-conta'
 import { SeuNome } from '@/components/organizacao/seu-nome'
+import { situacaoParaExcluirConta } from '@/lib/exclusao-de-conta'
 import { ZonaDePerigo } from '@/components/organizacao/zona-de-perigo'
 import { formatarMesCurto, partesNoTimezone } from '@/lib/dates'
 import { descricaoDoAcesso, podeExecutar, rotuloDoAcesso } from '@/lib/papeis'
@@ -29,7 +31,11 @@ export const metadata = { title: 'Configurações' }
  */
 export default async function PaginaDeConfiguracoes() {
   const contexto = await getContextoOrg()
-  const [perfil, equipe] = await Promise.all([servico.obterPerfil(), servico.equipe()])
+  const [perfil, equipe, situacaoDaConta] = await Promise.all([
+    servico.obterPerfil(),
+    servico.equipe(),
+    situacaoParaExcluirConta(contexto.usuarioId),
+  ])
 
   const desde = perfil.criadoEm ? partesNoTimezone(perfil.criadoEm, contexto.timezone) : null
   const ehDono = contexto.papel === 'owner'
@@ -148,8 +154,13 @@ export default async function PaginaDeConfiguracoes() {
           {/* Nome e senha são da pessoa, não da organização: qualquer papel troca os seus. */}
           <SeuNome nomeAtual={contexto.nomeUsuario} email={contexto.emailUsuario} />
           <AlterarSenha />
+          <ExcluirConta
+            situacao={situacaoDaConta}
+            organizacaoAtual={contexto.nomeOrganizacao}
+            podeExportarAtual={podeExecutar(contexto, 'exportar_organizacao')}
+          />
           {podeExecutar(contexto, 'ver_atividade') ? (
-            <Painel titulo="Segurança" apoio="O que cada pessoa da equipe fez na conta.">
+            <Painel titulo="Segurança e dados" apoio="O que foi feito na conta, e uma cópia de tudo.">
               <ul className="border-t border-linha">
                 <LinhaLegal
                   href="/configuracoes/atividade"
@@ -158,6 +169,16 @@ export default async function PaginaDeConfiguracoes() {
                   apoio="quem criou, alterou ou excluiu o quê, e quando"
                   chamada="Abrir"
                 />
+                {podeExecutar(contexto, 'exportar_organizacao') ? (
+                  <LinhaLegal
+                    href="/api/organizacao/exportar"
+                    baixar
+                    icone={<IconeBaixar />}
+                    titulo="Exportar todos os dados"
+                    apoio="eventos, custos, receitas e cadastros em planilhas, num .zip"
+                    chamada="Baixar"
+                  />
+                ) : null}
               </ul>
             </Painel>
           ) : null}
@@ -186,6 +207,7 @@ function LinhaLegal({
   titulo,
   apoio,
   chamada,
+  baixar = false,
 }: {
   href: string
   icone: React.ReactNode
@@ -193,28 +215,39 @@ function LinhaLegal({
   apoio: string
   /** Sem ela, é documento para ler: "Ler" com a seta de link externo. */
   chamada?: string
+  /** Arquivo para baixar: `<a download>`, e não navegação do Next. */
+  baixar?: boolean
 }) {
+  const classe = 'flex items-center gap-4 px-6 py-4 transition-colors hover:bg-white/[0.02]'
+  const conteudo = (
+    <>
+      <span className="grid size-10 shrink-0 place-items-center rounded-[11px] border border-linha-forte bg-realce text-tinta2 [&>svg]:size-[18px]">
+        {icone}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-tinta-forte">{titulo}</span>
+        <span className="block text-xs text-tinta3">{apoio}</span>
+      </span>
+      <span className="flex items-center gap-1 text-xs font-semibold text-acento">
+        {chamada ?? (
+          <>
+            Ler <IconeSetaExterna className="size-3.5" />
+          </>
+        )}
+      </span>
+    </>
+  )
   return (
     <li className="border-b border-linha-sutil last:border-0">
-      <Link
-        href={href}
-        className="flex items-center gap-4 px-6 py-4 transition-colors hover:bg-white/[0.02]"
-      >
-        <span className="grid size-10 shrink-0 place-items-center rounded-[11px] border border-linha-forte bg-realce text-tinta2 [&>svg]:size-[18px]">
-          {icone}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-tinta-forte">{titulo}</span>
-          <span className="block text-xs text-tinta3">{apoio}</span>
-        </span>
-        <span className="flex items-center gap-1 text-xs font-semibold text-acento">
-          {chamada ?? (
-            <>
-              Ler <IconeSetaExterna className="size-3.5" />
-            </>
-          )}
-        </span>
-      </Link>
+      {baixar ? (
+        <a href={href} download className={classe}>
+          {conteudo}
+        </a>
+      ) : (
+        <Link href={href} className={classe}>
+          {conteudo}
+        </Link>
+      )}
     </li>
   )
 }

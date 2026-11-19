@@ -106,6 +106,41 @@ export async function enviarVerificacaoDeConta(para: string, url: string): Promi
   })
 }
 
+/**
+ * Troca de e-mail, passo 1: vai para o endereço ATUAL, que aprova. Quem tem só
+ * a sessão aberta (um aparelho esquecido) não muda o login sem a caixa de entrada.
+ */
+export async function enviarAprovacaoDeTrocaDeEmail(
+  para: string,
+  novoEmail: string,
+  url: string,
+): Promise<void> {
+  await enviar({
+    para,
+    assunto: 'Aprove a troca do seu e-mail',
+    html: layout(
+      'Trocar o e-mail da sua conta',
+      `Pediram para o seu login passar a ser <strong>${escapar(novoEmail)}</strong>. Se foi você, aprove; depois, confirme no endereço novo.`,
+      { texto: 'Aprovar a troca', url },
+    ),
+    texto: `Aprove a troca do e-mail da sua conta para ${novoEmail}: ${url}`,
+  })
+}
+
+/** Troca de e-mail, passo 2: vai para o endereço NOVO, que confirma ser da pessoa. */
+export async function enviarConfirmacaoDoNovoEmail(para: string, url: string): Promise<void> {
+  await enviar({
+    para,
+    assunto: 'Confirme o seu e-mail novo',
+    html: layout(
+      'Confirme o seu e-mail novo',
+      'Falta um clique para este endereço passar a ser o seu login.',
+      { texto: 'Confirmar e-mail', url },
+    ),
+    texto: `Confirme o seu e-mail novo: ${url}`,
+  })
+}
+
 export async function enviarRecuperacaoDeSenha(para: string, url: string): Promise<void> {
   await enviar({
     para,

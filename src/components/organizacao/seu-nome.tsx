@@ -10,6 +10,7 @@ import { useAvisos } from '@/components/ui/avisos'
 import { authClient, mensagemDeAuth } from '@/lib/auth-client'
 import { NOME_MAXIMO, validarNomeDaPessoa } from '@/lib/nome-da-pessoa'
 import { chaves } from '@/lib/query'
+import { TrocarEmail } from './trocar-email'
 
 /**
  * O próprio nome, em Configurações, ao lado da senha.
@@ -23,8 +24,8 @@ import { chaves } from '@/lib/query'
  * em cache (o nome da barra lateral vem dela). A regra do nome é a mesma no
  * servidor (`lib/auth.ts`), então a tela só avisa antes.
  *
- * O e-mail aparece, mas não se troca aqui: é o login, e trocar login pede
- * confirmação no endereço novo — fluxo que o sistema não tem.
+ * O e-mail é o login e se troca à parte (`trocar-email.tsx`), com aprovação no
+ * endereço atual e confirmação no novo.
  */
 export function SeuNome({ nomeAtual, email }: { nomeAtual: string; email: string }) {
   const avisos = useAvisos()
@@ -85,9 +86,14 @@ export function SeuNome({ nomeAtual, email }: { nomeAtual: string; email: string
               />
             )}
           </Campo>
-          <Campo rotulo="E-mail" ajuda="É o seu login; não se troca por aqui.">
-            {(props) => <Entrada {...props} type="email" value={email} readOnly disabled />}
-          </Campo>
+          <div className="flex flex-col gap-1.5">
+            <Campo rotulo="E-mail" ajuda="É o seu login.">
+              {(props) => <Entrada {...props} type="email" value={email} readOnly disabled />}
+            </Campo>
+            <span>
+              <TrocarEmail emailAtual={email} />
+            </span>
+          </div>
         </div>
         <div className="flex justify-end">
           <Botao type="submit" variante="primario" carregando={enviando} disabled={!mudou}>

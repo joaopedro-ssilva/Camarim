@@ -21,6 +21,8 @@ import { headers } from 'next/headers'
 import { organization as pluginOrganizacao } from 'better-auth/plugins'
 import { db } from '@/db'
 import { NOME_MAXIMO, validarNomeDaPessoa } from '@/lib/nome-da-pessoa'
+import { limparExpirados } from '@/lib/limpeza'
+import { registrarAcesso } from '@/lib/registro-de-acesso'
 import {
   account,
   invitation,
@@ -34,7 +36,10 @@ import {
 import { registrarNaEquipe } from './registro-de-equipe'
 import { esquecerAcessos } from './saida-da-equipe'
 import { apagarImagensDaOrganizacao } from './armazenamento'
+import { prepararExclusaoDaConta } from './exclusao-de-conta'
 import {
+  enviarAprovacaoDeTrocaDeEmail,
+  enviarConfirmacaoDoNovoEmail,
   enviarConviteDeMembro,
   enviarRecuperacaoDeSenha,
   enviarVerificacaoDeConta,
@@ -96,6 +101,17 @@ export const auth = betterAuth({
     autoSignInAfterVerification: true,
     expiresIn: 60 * 60 * 24,
     sendVerificationEmail: async ({ user: usuario, url }) => {
+      // Na troca de e-mail, o Better Auth chama esta mesma função com o endereço
+      // NOVO no usuário. O do banco ainda é o antigo: é assim que se sabe qual
+      // texto mandar — "confirme sua conta" para quem já tem conta confundiria.
+      const [noBanco] = await db
+        .select({ email: user.email })
+        .from(user)
+        .where(eq(user.id, usuario.id))
+      if (noBanco && noBanco.email !== usuario.email) {
+        await enviarConfirmacaoDoNovoEmail(usuario.email, url)
+        return
+      }
       await enviarVerificacaoDeConta(usuario.email, url)
     },
   },
@@ -108,6 +124,22 @@ export const auth = betterAuth({
       // A data não aceita entrada nenhuma.
       termosVersao: { type: 'string', required: false, input: true },
       termosAceitosEm: { type: 'date', required: false, input: false },
+    },
+    // Trocar o próprio e-mail (o login). Dois passos: o endereço ATUAL aprova e
+    // o NOVO confirma — só então o login muda. Antes da confirmação, nada muda.
+    changeEmail: {
+      enabled: true,
+      sendChangeEmailConfirmation: async ({ user: usuario, newEmail, url }) => {
+        await enviarAprovacaoDeTrocaDeEmail(usuario.email, newEmail, url)
+      },
+    },
+    // Excluir a própria conta, com a senha. O que acontece com as organizações de
+    // que a pessoa é dona — e quando isso impede — é lib/exclusao-de-conta.ts.
+    deleteUser: {
+      enabled: true,
+      beforeDelete: async (usuario) => {
+        await prepararExclusaoDaConta(usuario.id)
+      },
     },
   },
 
@@ -193,6 +225,16 @@ export const auth = betterAuth({
           return {
             data: { ...sessao, activeOrganizationId: escolhida },
           }
+        },
+        // Registro de acesso por seis meses (Marco Civil, art. 15) e a faxina do
+        // que já expirou. Nenhum dos dois impede a entrada se falhar.
+        after: async (sessao) => {
+          await registrarAcesso({
+            usuarioId: sessao.userId,
+            ip: sessao.ipAddress,
+            navegador: sessao.userAgent,
+          })
+          await limparExpirados()
         },
       },
     },

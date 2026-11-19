@@ -104,7 +104,7 @@ export function PoliticaDePrivacidade() {
             ],
             [
               'Acesso e segurança',
-              'Endereço IP e navegador de cada sessão, horário de entrada, tentativas de login e de recuperação de senha.',
+              'Endereço IP, navegador e horário de cada entrada no sistema; tentativas de login e de recuperação de senha.',
               'Gerados automaticamente quando você usa o sistema.',
             ],
             [
@@ -246,18 +246,25 @@ export function PoliticaDePrivacidade() {
         <Tabela
           colunas={['Dado', 'Por quanto tempo']}
           linhas={[
-            ['Conta', 'Enquanto a conta existir. Apagada em até 15 dias depois do seu pedido.'],
+            [
+              'Conta',
+              'Enquanto a conta existir. Apagada na hora em que você a exclui em Configurações, ou em até 15 dias depois de um pedido por e-mail.',
+            ],
             [
               'Dados da organização e registro de atividade',
               'Enquanto a organização existir. Apagados na hora em que o dono a exclui.',
             ],
             [
               'Pessoa excluída pela produtora',
-              'Apagada na hora. Se já tinha custo ligado, os dados pessoais são apagados e fica só o valor contábil.',
+              'Apagada na hora. Se já tinha custo ligado, os dados pessoais são apagados e fica só o valor contábil. Os dados pessoais saem também do registro de atividade, que guarda só quem fez a exclusão e quando. O mesmo vale para o comprador de uma venda externa excluída.',
             ],
             [
-              'Acesso e segurança',
-              'Pelo tempo necessário à segurança e ao cumprimento do Marco Civil da Internet.',
+              'Registro de cada entrada (IP, navegador, data e hora)',
+              'Seis meses a contar da entrada, como manda o Marco Civil da Internet (art. 15), inclusive se a conta for excluída antes. Depois disso, apagado automaticamente.',
+            ],
+            [
+              'Tentativas de login e sessões',
+              'Enquanto servem à segurança: a sessão, até você sair ou ela expirar; a contagem de tentativas, alguns minutos.',
             ],
             [
               'Aceite destes documentos',
@@ -299,9 +306,10 @@ export function PoliticaDePrivacidade() {
           qualquer momento.
         </p>
         <p>
-          <Termo>No próprio sistema</Termo> você já corrige o seu nome e troca a senha, em
-          Configurações. Para o resto — ver tudo o que temos, receber uma cópia, apagar a conta
-          —, escreva para <Dado campo="emailDePrivacidade" rotulo="E-mail de privacidade" />.
+          <Termo>No próprio sistema</Termo>, em Configurações, você corrige o seu nome, troca o
+          e-mail e a senha, e exclui a sua conta; o dono baixa uma cópia de todos os dados da
+          organização. Para o resto — ver tudo o que temos sobre você, por exemplo —, escreva
+          para <Dado campo="emailDePrivacidade" rotulo="E-mail de privacidade" />.
           Respondemos em até 15 dias. Podemos pedir confirmação de identidade antes de atender,
           para não entregar o seu dado a outra pessoa.
         </p>
