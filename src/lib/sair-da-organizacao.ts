@@ -12,11 +12,14 @@
  *     equipe não saberia da saída. Aqui as duas coisas acontecem como na
  *     remoção feita pelo dono.
  *
- * O dono não sai: hoje só existe um, e sem ele ninguém convida, remove ou
- * exclui. Transferir a posse é item do ROADMAP; até lá, o caminho do dono é a
- * zona de perigo.
+ * O dono só sai se houver OUTRO dono: sem dono, ninguém convida, remove ou
+ * exclui. O único dono primeiro torna alguém dono (Equipe → "Tornar dono"), ou
+ * encerra a organização pela zona de perigo.
  */
+import { and, count, eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
+import { db } from '@/db'
+import { member } from '@/db/schema'
 import { auth } from './auth'
 import { regraDeNegocio } from './erros'
 import { registrarNaEquipe } from './registro-de-equipe'
@@ -26,9 +29,16 @@ import { getContextoOrg } from './tenant'
 export async function sairDaOrganizacao(): Promise<void> {
   const contexto = await getContextoOrg()
   if (contexto.papel === 'owner') {
-    throw regraDeNegocio(
-      'o dono não sai da organização; para encerrá-la, use a zona de perigo em Configurações',
-    )
+    // `member` é tabela do Better Auth, fora do RLS: lida como em lib/auth.ts.
+    const [donos] = await db
+      .select({ total: count() })
+      .from(member)
+      .where(and(eq(member.organizationId, contexto.organizacaoId), eq(member.role, 'owner')))
+    if ((donos?.total ?? 0) < 2) {
+      throw regraDeNegocio(
+        'você é o único dono; torne outra pessoa dona antes de sair, ou encerre a organização na zona de perigo',
+      )
+    }
   }
 
   const membro = await auth.api.leaveOrganization({

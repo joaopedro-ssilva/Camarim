@@ -265,6 +265,51 @@ export async function definirModoDeAcesso(
 }
 
 /**
+ * Torna um membro DONO, ao lado de quem já é.
+ *
+ * É o caminho para passar a posse: sem ele, se o único dono deixasse a produtora,
+ * ninguém mais convidava, removia ou excluía nada. Dono a mais é seguro — o
+ * Better Auth aceita vários — e passar a posse vira dois passos que se desfazem:
+ * tornar o outro dono, e depois deixar de ser (`deixarDeSerDono`).
+ *
+ * A ordem é a de `definirModoDeAcesso` ao liberar: primeiro o papel, depois a
+ * restrição por evento sai (dono vê tudo, e a policy já o trata assim).
+ */
+export async function tornarDono(membroIdBruto: string): Promise<void> {
+  const contexto = await contextoComPermissao('gerenciar_membros')
+  const membroId = idDaUrl.parse(membroIdBruto)
+
+  const membro = await comOrg(contexto, (tx) =>
+    repoAcessos.membroPorId(contexto.organizacaoId, tx, membroId),
+  )
+  if (!membro) throw naoEncontrado('membro')
+  if (membro.papel === 'owner') throw regraDeNegocio('essa pessoa já é dona')
+
+  await trocarPapelDoMembro(membroId, 'owner')
+  await comOrg(contexto, (tx) =>
+    repoAcessos.liberarTudo(contexto.organizacaoId, tx, membro.usuarioId),
+  )
+}
+
+/**
+ * Quem é dono passa a gestor — só se houver OUTRO dono. A organização nunca
+ * fica sem dono: o Better Auth também recusa rebaixar o último, mas aqui a
+ * pessoa recebe a frase certa em vez de um erro genérico.
+ */
+export async function deixarDeSerDono(): Promise<void> {
+  const contexto = await contextoComPermissao('gerenciar_membros')
+  const membros = await comOrg(contexto, (tx) =>
+    repositorio.listarMembros(contexto.organizacaoId, tx),
+  )
+  const eu = membros.find((membro) => membro.usuarioId === contexto.usuarioId)
+  if (!eu) throw naoEncontrado('membro')
+  if (membros.filter((membro) => membro.papel === 'owner').length < 2) {
+    throw regraDeNegocio('você é o único dono; torne outra pessoa dona antes')
+  }
+  await trocarPapelDoMembro(eu.id, 'admin')
+}
+
+/**
  * Os eventos da produtora, cada um com o papel deste membro nele — a janela
  * "quais eventos esta pessoa vê". Arquivados ficam de fora: liberar um evento
  * que ninguém mais abre não tem efeito que se veja.

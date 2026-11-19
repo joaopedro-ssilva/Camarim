@@ -8,7 +8,10 @@ import { headers } from 'next/headers'
 import { auth } from './auth'
 import { semPermissao } from './erros'
 
-export async function trocarPapelDoMembro(membroId: string, papel: 'admin' | 'member'): Promise<void> {
+export async function trocarPapelDoMembro(
+  membroId: string,
+  papel: 'owner' | 'admin' | 'member',
+): Promise<void> {
   try {
     await auth.api.updateMemberRole({
       headers: await headers(),

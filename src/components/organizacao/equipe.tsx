@@ -1,6 +1,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { Contador, Etiqueta } from '@/components/ui/basicos'
 import { Botao } from '@/components/ui/botao'
@@ -11,7 +12,8 @@ import { ModalEmBreve } from '@/components/ui/modal-em-breve'
 import { useEmailDisponivel } from '@/components/providers/email'
 import { authClient, mensagemDeAuth } from '@/lib/auth-client'
 import { formatarDataCurta } from '@/lib/dates'
-import { atualizar, buscar, mensagemDoErro } from '@/lib/http'
+import { atualizar, buscar, criar, mensagemDoErro } from '@/lib/http'
+import { ModalDeConfirmacao } from '@/components/ui/modal'
 import { DESCRICAO_PAPEL, ROTULO_PAPEL, type Papel } from '@/lib/papeis'
 import { chaves } from '@/lib/query'
 import {
@@ -51,6 +53,7 @@ export function Equipe({
   nomeDaOrganizacao: string
 }) {
   const clienteDeQuery = useQueryClient()
+  const router = useRouter()
   const avisos = useAvisos()
   const [email, setEmail] = useState('')
   const [papel, setPapel] = useState<Papel>('member')
@@ -144,6 +147,36 @@ export function Equipe({
     },
     onSuccess: invalidar,
     onError: (falha) => avisos.falhou('Não consegui remover', falha.message),
+  })
+
+  const donos = equipe.membros.filter((membro) => membro.papel === 'owner').length
+  const [tornandoDono, setTornandoDono] = useState<MembroVisivel | null>(null)
+  const [deixandoDeSerDono, setDeixandoDeSerDono] = useState(false)
+
+  const tornarDono = useMutation({
+    mutationFn: (membro: MembroVisivel) => criar(`/api/equipe/${membro.id}/dono`, {}),
+    onSuccess: () => {
+      setTornandoDono(null)
+      invalidar()
+      // "Excluir minha conta" deixa de estar impedido com outro dono, e isso é
+      // calculado no servidor (lib/exclusao-de-conta.ts).
+      router.refresh()
+    },
+    onError: (falha) => {
+      setTornandoDono(null)
+      avisos.falhou('Não consegui tornar dono', mensagemDoErro(falha))
+    },
+  })
+
+  // Deixar de ser dono muda o que ESTA pessoa pode na tela inteira (menu,
+  // Configurações): navegação dura, como em sair, para a casca se redesenhar.
+  const deixarDeSerDono = useMutation({
+    mutationFn: () => criar('/api/equipe/deixar-de-ser-dono', {}),
+    onSuccess: () => window.location.assign('/configuracoes'),
+    onError: (falha) => {
+      setDeixandoDeSerDono(false)
+      avisos.falhou('Não consegui deixar de ser dono', mensagemDoErro(falha))
+    },
   })
 
   /** De quem é a janela "quais eventos esta pessoa vê" aberta agora. */
@@ -272,6 +305,7 @@ export function Equipe({
                     </Botao>
                   }
                   itens={[
+                    { rotulo: 'Tornar dono', aoEscolher: () => setTornandoDono(membro) },
                     { rotulo: 'Remover da organização', aoEscolher: () => remover.mutate(membro), perigo: true },
                   ]}
                 />
@@ -396,13 +430,44 @@ export function Equipe({
           {ROTULO_PAPEL[papelDoUsuario]}
         </Etiqueta>
         <span className="text-xs text-tinta2">{DESCRICAO_PAPEL[papelDoUsuario]}.</span>
-        {/* O dono não sai (lib/sair-da-organizacao.ts): o caminho dele é a zona de perigo. */}
-        {papelDoUsuario !== 'owner' ? (
-          <span className="ml-auto">
+        {/*
+         * O dono só sai, ou deixa de ser dono, se houver OUTRO dono
+         * (lib/sair-da-organizacao.ts e organizacao.service.deixarDeSerDono). O
+         * único dono vê o caminho: tornar alguém dono, no menu do membro.
+         */}
+        {papelDoUsuario !== 'owner' || donos > 1 ? (
+          <span className="ml-auto flex flex-wrap gap-2">
+            {papelDoUsuario === 'owner' ? (
+              <Botao variante="fantasma" tamanho="sm" onClick={() => setDeixandoDeSerDono(true)}>
+                Deixar de ser dono
+              </Botao>
+            ) : null}
             <SairDaOrganizacao nomeDaOrganizacao={nomeDaOrganizacao} />
+          </span>
+        ) : equipe.membros.length > 1 ? (
+          <span className="w-full text-xs text-tinta3">
+            Para passar a conta a outra pessoa, use “Tornar dono” no menu dela.
           </span>
         ) : null}
       </footer>
+      <ModalDeConfirmacao
+        aberto={tornandoDono !== null}
+        aoFechar={(aberto) => (aberto ? null : setTornandoDono(null))}
+        titulo={`Tornar ${tornandoDono?.nome ?? ''} dono?`}
+        descricao="Passa a fazer tudo o que você faz: convidar e remover gente, ver o registro de atividade, exportar e até excluir a organização. Você continua dono também — para passar a conta de vez, depois use “Deixar de ser dono”."
+        textoConfirmar="Tornar dono"
+        aoConfirmar={() => tornandoDono && tornarDono.mutate(tornandoDono)}
+        carregando={tornarDono.isPending}
+      />
+      <ModalDeConfirmacao
+        aberto={deixandoDeSerDono}
+        aoFechar={setDeixandoDeSerDono}
+        titulo="Deixar de ser dono?"
+        descricao="Você passa a gestor: continua criando e editando eventos e cadastros, mas deixa de convidar e remover gente, ver o registro de atividade e excluir a organização. Só outro dono devolve a posse."
+        textoConfirmar="Deixar de ser dono"
+        aoConfirmar={() => deixarDeSerDono.mutate()}
+        carregando={deixarDeSerDono.isPending}
+      />
       {escolhendoEventos ? (
         <AcessoPorEvento membro={escolhendoEventos} aoFechar={() => setEscolhendoEventos(null)} />
       ) : null}
