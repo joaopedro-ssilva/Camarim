@@ -113,6 +113,9 @@ async function garantirPapelDeAplicacao(): Promise<void> {
   // cada migração. Sem ela, o RLS ainda negaria — mas segurança que depende de
   // uma camada só é a que este projeto já viu falhar (DESAFIOS.md 1.41).
   await pool.query(`revoke update, delete, truncate on public.registro_de_alteracao from ${papel}`)
+  // Registro de acesso (Marco Civil): a aplicação grava e apaga o que passou de
+  // seis meses, mas não reescreve um acesso.
+  await pool.query(`revoke update, truncate on public.registro_de_acesso from ${papel}`)
 }
 
 async function principal(): Promise<void> {

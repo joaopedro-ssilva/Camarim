@@ -37,6 +37,8 @@ import * as repoRecorrentes from '@/modules/recorrentes/repository/recorrente.re
 import * as repoCronograma from '@/modules/cronograma/repository/cronograma.repo'
 import * as repoAuditoria from '@/modules/auditoria/repository/auditoria.repo'
 import * as repoAcessos from '@/modules/organizacao/repository/acesso.repo'
+import { dadosAnonimizados } from '@/modules/pessoas/domain/pessoa'
+import { registrarAcesso } from '@/lib/registro-de-acesso'
 
 interface Cenario {
   organizacaoId: string
@@ -223,6 +225,10 @@ afterAll(async () => {
     )
     await semEscopo((banco) =>
       banco.execute(sql`delete from "user" where id = ${cenario.usuarioId}::uuid`),
+    )
+    // Sem chave estrangeira de propósito (o acesso sobrevive à conta): limpa à mão.
+    await semEscopo((banco) =>
+      banco.execute(sql`delete from registro_de_acesso where usuario_id = ${cenario.usuarioId}::uuid`),
     )
   }
   await pool.end()
@@ -726,12 +732,156 @@ describe('registro de atividade', () => {
     expect(codigoDoErro(apagar)).toBe('42501')
   })
 
+  it('excluir a pessoa anonimiza a ficha dela no registro, e guarda quem excluiu', async () => {
+    const autor = { organizacaoId: a.organizacaoId, usuarioId: a.usuarioId }
+    const pessoaId = await comOrg(autor, (tx) =>
+      repoPessoas.inserir(a.organizacaoId, tx, {
+        nome: 'Fulana Pedido de Exclusão',
+        tipos: ['equipe'],
+        telefone: '11912345678',
+        email: 'fulana@exemplo.test',
+        instagram: 'fulana',
+        valorPadraoCentavos: 30_000,
+        chavePix: 'fulana@exemplo.test',
+        observacoes: 'mora longe',
+        criadoPor: a.usuarioId,
+      }),
+    )
+    await comOrg(autor, (tx) =>
+      tx.update(esquema.pessoa).set({ telefone: '11900000000' }).where(eq(esquema.pessoa.id, pessoaId)),
+    )
+    await comOrg(autor, (tx) => tx.delete(esquema.pessoa).where(eq(esquema.pessoa.id, pessoaId)))
+
+    const linhas = await comOrg(a.organizacaoId, (tx) =>
+      tx
+        .select()
+        .from(esquema.registroDeAlteracao)
+        .where(eq(esquema.registroDeAlteracao.registroId, pessoaId)),
+    )
+    expect(linhas.map((l) => l.acao).sort()).toEqual(['alterou', 'criou', 'excluiu'])
+    const texto = JSON.stringify(linhas)
+    for (const pessoal of ['Fulana', '1191234', '1190000', 'fulana@', 'mora longe']) {
+      expect(texto).not.toContain(pessoal)
+    }
+    const exclusao = linhas.find((l) => l.acao === 'excluiu')
+    expect(exclusao?.usuarioId).toBe(a.usuarioId)
+    expect(exclusao?.rotulo).toBe('Pessoa excluída')
+    expect(exclusao?.antes).toMatchObject({
+      nome: '(anonimizado)',
+      tipos: ['equipe'],
+      valor_padrao_centavos: 30_000,
+    })
+  })
+
+  it('a pessoa com custo, que é anonimizada em vez de apagada, também sai do registro', async () => {
+    const autor = { organizacaoId: a.organizacaoId, usuarioId: a.usuarioId }
+    const pessoaId = await comOrg(autor, (tx) =>
+      repoPessoas.inserir(a.organizacaoId, tx, {
+        nome: 'Ciclana Com Custo',
+        tipos: ['dj'],
+        telefone: '11955554444',
+        email: null,
+        instagram: 'ciclana',
+        valorPadraoCentavos: null,
+        chavePix: '11955554444',
+        observacoes: null,
+        criadoPor: a.usuarioId,
+      }),
+    )
+    // O mesmo UPDATE que pessoa.service.excluir faz quando há vínculo.
+    await comOrg(autor, (tx) =>
+      repoPessoas.atualizar(a.organizacaoId, tx, pessoaId, {
+        ...dadosAnonimizados(),
+        tipos: ['outro'],
+        atualizadoPor: a.usuarioId,
+      }),
+    )
+
+    const linhas = await comOrg(a.organizacaoId, (tx) =>
+      tx
+        .select()
+        .from(esquema.registroDeAlteracao)
+        .where(eq(esquema.registroDeAlteracao.registroId, pessoaId)),
+    )
+    expect(linhas).toHaveLength(2)
+    const texto = JSON.stringify(linhas)
+    expect(texto).not.toContain('Ciclana')
+    expect(texto).not.toContain('1195555')
+    expect(linhas.every((l) => l.rotulo === 'Pessoa excluída')).toBe(true)
+  })
+
+  it('excluir a venda externa anonimiza comprador e anotação no registro', async () => {
+    const autor = { organizacaoId: a.organizacaoId, usuarioId: a.usuarioId }
+    const receitaId = await comOrg(autor, (tx) =>
+      repoReceitas.inserir(a.organizacaoId, tx, {
+        eventoId: a.eventoId,
+        categoriaId: a.categoriaReceitaId,
+        descricao: 'camarote 3',
+        valorPrevistoCentavos: 150_000,
+        ordem: 9,
+        criadoPor: a.usuarioId,
+      }),
+    )
+    await comOrg(autor, (tx) =>
+      tx
+        .update(esquema.receitaEvento)
+        .set({ comprador: 'Beltrano Comprador', observacoes: 'paga na porta, CPF 123' })
+        .where(eq(esquema.receitaEvento.id, receitaId)),
+    )
+    await comOrg(autor, (tx) =>
+      tx.delete(esquema.receitaEvento).where(eq(esquema.receitaEvento.id, receitaId)),
+    )
+
+    const linhas = await comOrg(a.organizacaoId, (tx) =>
+      tx
+        .select()
+        .from(esquema.registroDeAlteracao)
+        .where(eq(esquema.registroDeAlteracao.registroId, receitaId)),
+    )
+    expect(linhas).toHaveLength(3)
+    const texto = JSON.stringify(linhas)
+    expect(texto).not.toContain('Beltrano')
+    expect(texto).not.toContain('CPF 123')
+    // A descrição não é dado pessoal e continua dizendo o que foi vendido.
+    expect(linhas.find((l) => l.acao === 'excluiu')?.rotulo).toBe('camarote 3')
+  })
+
   it('o RLS recusa registro forjado em nome de outra organização', async () => {
     const erro = await comOrg(b.organizacaoId, (tx) =>
       tx.execute(sql`
         insert into registro_de_alteracao (organizacao_id, tabela, acao)
         values (${a.organizacaoId}::uuid, 'evento', 'excluiu')
       `),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(erro)).toBe('42501')
+  })
+})
+
+describe('registro de acesso (Marco Civil, art. 15)', () => {
+  it('grava a entrada com e-mail e IP e apaga o que passou de seis meses', async () => {
+    await semEscopo((banco) =>
+      banco.execute(sql`
+        insert into registro_de_acesso (usuario_id, email, ip, criado_em)
+        values (${a.usuarioId}::uuid, 'antigo@exemplo.test', '10.0.0.1', now() - interval '7 months'),
+               (${a.usuarioId}::uuid, 'recente@exemplo.test', '10.0.0.2', now() - interval '5 months')
+      `),
+    )
+    await registrarAcesso({ usuarioId: a.usuarioId, ip: '203.0.113.9', navegador: 'teste' })
+
+    const linhas = await semEscopo((banco) =>
+      banco
+        .select()
+        .from(esquema.registroDeAcesso)
+        .where(eq(esquema.registroDeAcesso.usuarioId, a.usuarioId)),
+    )
+    const ips = linhas.map((l) => l.ip).sort()
+    expect(ips).toEqual(['10.0.0.2', '203.0.113.9'])
+    expect(linhas.find((l) => l.ip === '203.0.113.9')?.email).toMatch(/@/)
+  })
+
+  it('a aplicação não reescreve um acesso', async () => {
+    const erro = await semEscopo((banco) =>
+      banco.execute(sql`update registro_de_acesso set ip = '0.0.0.0'`),
     ).catch((capturado: unknown) => capturado)
     expect(codigoDoErro(erro)).toBe('42501')
   })

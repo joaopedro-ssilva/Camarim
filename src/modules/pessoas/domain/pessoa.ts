@@ -116,6 +116,11 @@ export interface PessoaAnonimizada {
   ativo: false
 }
 
+/**
+ * O nome fixo e `ativo: false` são também o sinal para o banco anonimizar o
+ * histórico dessa pessoa no registro de atividade (gatilho `zz_anonimizar_remocao`,
+ * db/sql/auditoria.sql). Mudou aqui, muda lá.
+ */
 export function dadosAnonimizados(): PessoaAnonimizada {
   return {
     nome: 'pessoa removida',

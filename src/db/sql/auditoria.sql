@@ -194,3 +194,141 @@ begin
   end loop;
 end
 $auditoria$;
+
+-- ---------------------------------------------------------------------------
+-- Anonimização: dado pessoal de linha EXCLUÍDA não fica no registro.
+--
+-- O registro guarda a ficha inteira na criação e na exclusão. Sem isto, excluir
+-- uma pessoa a pedido dela (LGPD, art. 18) deixava nome, telefone e Pix
+-- intactos aqui, numa tabela que ninguém altera — a exclusão era de fachada.
+--
+-- O que fica: QUEM excluiu, QUANDO, e os campos que não identificam ninguém
+-- (tipos, valor padrão). O que sai: os campos pessoais, trocados por
+-- "(anonimizado)" em toda linha de registro daquela pessoa.
+--
+-- Venda externa: o comprador e a anotação da receita excluída, pelo mesmo motivo.
+--
+-- Como passa pela regra de "só se acrescenta": a função é SECURITY DEFINER (roda
+-- como o dono da tabela) e a policy de UPDATE abaixo só vale com a marca
+-- `app.anonimizando`, que só a função liga, local à transação. O papel da
+-- aplicação continua sem o privilégio de UPDATE (scripts/migrar.ts) — a policy
+-- sozinha não abre nada para ele.
+--
+-- O gatilho se chama `zz_anonimizar` para disparar DEPOIS de `auditar`: gatilhos
+-- do mesmo momento disparam em ordem alfabética, e a linha "excluiu" que o
+-- `auditar` acabou de escrever também precisa sair anonimizada.
+-- ---------------------------------------------------------------------------
+create or replace function public.anonimizar_campos(dado jsonb, chaves text[])
+returns jsonb
+language sql
+immutable
+set search_path = public, pg_temp
+as $fn$
+  select case
+    when dado is null then null
+    else coalesce(
+      (
+        select jsonb_object_agg(
+          e.chave,
+          case
+            when e.chave = any (chaves) and e.valor <> 'null'::jsonb then '"(anonimizado)"'::jsonb
+            else e.valor
+          end
+        )
+        from jsonb_each(dado) as e(chave, valor)
+      ),
+      '{}'::jsonb
+    )
+  end
+$fn$;
+
+drop policy if exists registro_de_alteracao_anonimizacao on public.registro_de_alteracao;
+create policy registro_de_alteracao_anonimizacao on public.registro_de_alteracao
+  for update
+  using (current_setting('app.anonimizando', true) = 'sim')
+  with check (current_setting('app.anonimizando', true) = 'sim');
+
+create or replace function public.anonimizar_excluido()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+  chaves text[];
+  novo_rotulo text;
+begin
+  -- Cascata da exclusão da organização: o registro vai junto, nada a fazer.
+  if not exists (select 1 from organization where id = old.organizacao_id) then
+    return null;
+  end if;
+
+  if tg_table_name = 'pessoa' then
+    chaves := array['nome', 'telefone', 'email', 'instagram', 'chave_pix', 'observacoes'];
+    novo_rotulo := 'Pessoa excluída';
+  elsif tg_table_name = 'receita_evento' then
+    chaves := array['comprador', 'observacoes'];
+  else
+    return null;
+  end if;
+
+  perform set_config('app.anonimizando', 'sim', true);
+  update registro_de_alteracao r
+  set antes = anonimizar_campos(r.antes, chaves),
+      depois = anonimizar_campos(r.depois, chaves),
+      rotulo = coalesce(novo_rotulo, r.rotulo)
+  where r.organizacao_id = old.organizacao_id
+    and r.tabela = tg_table_name
+    and r.registro_id = old.id;
+  perform set_config('app.anonimizando', '', true);
+  return null;
+end
+$fn$;
+
+drop trigger if exists zz_anonimizar on public.pessoa;
+create trigger zz_anonimizar after delete on public.pessoa
+  for each row execute function public.anonimizar_excluido();
+
+-- Pessoa com custo vinculado não é apagada: o service ANONIMIZA a linha
+-- (`dadosAnonimizados()`, pessoas/domain/pessoa.ts) para o custo antigo continuar
+-- tendo a quem apontar. É um UPDATE, e o histórico dela precisa sair igual. O
+-- estado anonimizado se reconhece pelo nome fixo com a linha inativa; se o nome
+-- mudar lá, muda aqui — o teste de integração usa a função do domínio e quebra.
+drop trigger if exists zz_anonimizar_remocao on public.pessoa;
+create trigger zz_anonimizar_remocao after update on public.pessoa
+  for each row
+  when (new.nome = 'pessoa removida' and not new.ativo and old.nome is distinct from new.nome)
+  execute function public.anonimizar_excluido();
+
+drop trigger if exists zz_anonimizar on public.receita_evento;
+create trigger zz_anonimizar after delete on public.receita_evento
+  for each row execute function public.anonimizar_excluido();
+
+-- O que já tinha sido excluído antes deste gatilho existir. Idempotente: a
+-- segunda passada não acha mais nada. Roda como o dono, na migração.
+select set_config('app.anonimizando', 'sim', false);
+
+update public.registro_de_alteracao r
+set antes = public.anonimizar_campos(r.antes,
+      array['nome', 'telefone', 'email', 'instagram', 'chave_pix', 'observacoes']),
+    depois = public.anonimizar_campos(r.depois,
+      array['nome', 'telefone', 'email', 'instagram', 'chave_pix', 'observacoes']),
+    rotulo = 'Pessoa excluída'
+where r.tabela = 'pessoa'
+  and r.rotulo is distinct from 'Pessoa excluída'
+  and not exists (
+    select 1 from public.pessoa p
+    where p.id = r.registro_id and not (p.nome = 'pessoa removida' and not p.ativo)
+  );
+
+update public.registro_de_alteracao r
+set antes = public.anonimizar_campos(r.antes, array['comprador', 'observacoes']),
+    depois = public.anonimizar_campos(r.depois, array['comprador', 'observacoes'])
+where r.tabela = 'receita_evento'
+  and not exists (select 1 from public.receita_evento x where x.id = r.registro_id)
+  and (
+    public.anonimizar_campos(r.antes, array['comprador', 'observacoes']) is distinct from r.antes
+    or public.anonimizar_campos(r.depois, array['comprador', 'observacoes']) is distinct from r.depois
+  );
+
+select set_config('app.anonimizando', '', false);

@@ -57,3 +57,35 @@ export const registroDeAlteracao = pgTable(
     index('registro_de_alteracao_org_usuario_idx').on(t.organizacaoId, t.usuarioId),
   ],
 )
+
+/**
+ * Registro de acesso: cada entrada no sistema, com IP e data/hora.
+ *
+ * Existe por obrigação legal: o Marco Civil da Internet (Lei 12.965/2014, art.
+ * 15) manda o provedor de aplicação com fins econômicos guardar os registros de
+ * acesso por SEIS MESES. A sessão do Better Auth também tem IP, mas some quando a
+ * pessoa sai — não serve de registro.
+ *
+ * É da PESSOA, não da organização: não tem `organizacao_id`, fica fora do RLS
+ * (como as tabelas do Better Auth) e nenhuma tela lê. Sai daqui só por ordem
+ * judicial (art. 15, § 3º).
+ *
+ * Sem chave estrangeira para `user`, e com o e-mail da hora, de propósito: o
+ * prazo de seis meses vale também para quem excluiu a conta. Quem grava e quem
+ * apaga aos seis meses é `lib/registro-de-acesso.ts`, no gancho de sessão.
+ */
+export const registroDeAcesso = pgTable(
+  'registro_de_acesso',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    usuarioId: uuid('usuario_id').notNull(),
+    email: text('email').notNull(),
+    ip: text('ip'),
+    navegador: text('navegador'),
+    criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('registro_de_acesso_em_idx').on(t.criadoEm),
+    index('registro_de_acesso_usuario_idx').on(t.usuarioId, t.criadoEm),
+  ],
+)
