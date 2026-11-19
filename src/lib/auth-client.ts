@@ -34,6 +34,7 @@ export function mensagemDeAuth(codigo: string | undefined, padrao: string): stri
     CREDENTIAL_ACCOUNT_NOT_FOUND: 'esta conta não entra com senha',
     INVALID_TOKEN: 'este link expirou; peça outro',
     TOO_MANY_REQUESTS: 'muitas tentativas seguidas; espere um minuto',
+    NOME_INVALIDO: 'o nome precisa ter entre 1 e 80 caracteres',
   }
   return traducoes[codigo] ?? padrao
 }

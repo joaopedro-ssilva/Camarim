@@ -6,6 +6,7 @@ import { AjustesDeTelaDaOrganizacao } from '@/components/organizacao/ajustes-de-
 import { AlterarSenha } from '@/components/organizacao/alterar-senha'
 import { DadosDaOrganizacao } from '@/components/organizacao/dados-da-organizacao'
 import { Equipe } from '@/components/organizacao/equipe'
+import { SeuNome } from '@/components/organizacao/seu-nome'
 import { ZonaDePerigo } from '@/components/organizacao/zona-de-perigo'
 import { formatarMesCurto, partesNoTimezone } from '@/lib/dates'
 import { descricaoDoAcesso, podeExecutar, rotuloDoAcesso } from '@/lib/papeis'
@@ -143,7 +144,8 @@ export default async function PaginaDeConfiguracoes() {
             papelDoUsuario={contexto.papel}
             emailDoUsuario={contexto.emailUsuario}
           />
-          {/* A senha é da pessoa, não da organização: qualquer papel troca a sua. */}
+          {/* Nome e senha são da pessoa, não da organização: qualquer papel troca os seus. */}
+          <SeuNome nomeAtual={contexto.nomeUsuario} email={contexto.emailUsuario} />
           <AlterarSenha />
           {podeExecutar(contexto, 'ver_atividade') ? (
             <Painel titulo="Segurança" apoio="O que cada pessoa da equipe fez na conta.">

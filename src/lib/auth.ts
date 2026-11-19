@@ -14,11 +14,13 @@
  */
 import { asc, eq } from 'drizzle-orm'
 import { betterAuth } from 'better-auth'
+import { APIError } from 'better-auth/api'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { nextCookies } from 'better-auth/next-js'
 import { headers } from 'next/headers'
 import { organization as pluginOrganizacao } from 'better-auth/plugins'
 import { db } from '@/db'
+import { NOME_MAXIMO, validarNomeDaPessoa } from '@/lib/nome-da-pessoa'
 import {
   account,
   invitation,
@@ -45,6 +47,18 @@ function exigir(nome: string): string {
   const valor = process.env[nome]
   if (!valor) throw new Error(`${nome} não definida. Veja .env.example.`)
   return valor
+}
+
+/** O nome limpo, ou recusa com o código que a tela traduz (lib/auth-client.ts). */
+function nomeAceito(bruto: string): string {
+  const validado = validarNomeDaPessoa(bruto)
+  if (!validado.ok) {
+    throw new APIError('BAD_REQUEST', {
+      code: 'NOME_INVALIDO',
+      message: `o nome precisa ter entre 1 e ${NOME_MAXIMO} caracteres`,
+    })
+  }
+  return validado.nome
 }
 
 export const auth = betterAuth({
@@ -98,10 +112,17 @@ export const auth = betterAuth({
         before: async (usuario) => ({
           data: {
             ...usuario,
+            name: nomeAceito(usuario.name),
             termosVersao: VERSAO_DOS_TERMOS,
             termosAceitosEm: new Date(),
           },
         }),
+      },
+      update: {
+        // Trocar o próprio nome (Configurações) passa pelo /update-user do
+        // Better Auth, que aceita qualquer string. A regra é a mesma da tela.
+        before: async (dados) =>
+          dados.name === undefined ? { data: dados } : { data: { ...dados, name: nomeAceito(dados.name) } },
       },
     },
 

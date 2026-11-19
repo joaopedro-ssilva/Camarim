@@ -12,7 +12,7 @@ o código ou este arquivo citam "DESAFIOS.md 1.42", é a seção 1.42 dele.
 Onde fica cada coisa fora do código: `docs/` guarda a especificação, os desafios, a auditoria de
 produto (`AUDITORIA-DE-PRODUTO.md`), o registro do plano que a executou (`PLANO.md`), o que foi
 decidido e ainda não começou (`ROADMAP.md`), o plano e o manual da VPS (`DEPLOY-VPS.md`) e a
-fonte do favicon (`docs/marca/`). `faculdade/` e
+kit da marca (`docs/marca/`). `faculdade/` e
 `migracao/` existem só na máquina e estão no `.gitignore`: a primeira é material de
 apresentação, a segunda é dado real de cliente.
 
@@ -417,11 +417,21 @@ valor é a única pista da categoria.
 
 ### A marca do produto
 
-Barra lateral e telas de autenticação abrem com `Marca` (`components/layout/marca.tsx`):
-quadrado lima com o arco escuro + logotipo em Syne 800. O nome vem de `NOME_DO_PRODUTO`
-(`lib/marca.ts`) — **um lugar só**, porque `Camarim` é codinome (seção 1). A constante mora em
-`lib/` pelo mesmo motivo de `CHAVE_TEMA`: `app/layout.tsx` é Server Component e precisa dela
-para o `<title>`.
+A marca é o **kit "porta entreaberta"** (`docs/marca/kit/`, v1, 2026-11-18), feito pelo dono do
+produto; onde cada peça entrou está em `docs/marca/favicon.md`. Barra lateral, telas de
+autenticação e landing abrem com `Marca` (`components/layout/marca.tsx`): a porta + o nome
+**desenhado** (vetor do kit, não fonte). O cabeçalho do celular usa `SinalDaMarca pequeno` (a
+porta de fresta aberta, que o kit manda abaixo de 32px). Favicon, ícone do iPhone, ícones de
+instalação (`app/manifest.ts`), imagem de compartilhamento e o topo dos e-mails saem do mesmo kit.
+
+- **Cores da marca são do kit**, em `--marca-*` (globals.css), não da escala do app: Luz
+  `#cbf24a` e Papel no escuro; tudo Coxia no claro, porque o kit proíbe verde sobre fundo claro.
+  O `data-tema` mais próximo decide — nenhuma tela escolhe cor de marca na mão.
+- **O nome no logotipo é vetor**: é o único lugar em que `Camarim` não sai de
+  `NOME_DO_PRODUTO` (`lib/marca.ts`), que continua valendo para todo texto e `aria-label`.
+  Trocar o codinome (seção 1) agora inclui trocar o vetor e os PNG do kit.
+- A fonte de interface que o kit sugere (Instrument Sans) **não** entrou: a interface segue
+  Archivo e Syne. Trocar é decisão de design à parte.
 
 A marca do produto não compete com a da conta: logo abaixo dela, o seletor de organização
 mostra o quadrado com as iniciais da produtora — "que sistema é este" contra "em que conta eu
@@ -683,6 +693,8 @@ sozinha não vai encontrá-los:
 | **Cadastro rápido sem sair da tela**: local no formulário do evento, categoria no "Adicionar" das grades, pessoa na célula | `cadastros/formulario-de-{local,categoria,pessoa}.tsx`, `grades/adicionar-por-categoria.tsx` |
 | **Perguntas do primeiro acesso em modal obrigatório** | `organizacao/primeiras-perguntas.tsx`, montado por `layout/casca.tsx` |
 | **Trocar a própria senha** em Configurações | `organizacao/alterar-senha.tsx` |
+| **Trocar o próprio nome** em Configurações (o e-mail é o login e não se troca) | `organizacao/seu-nome.tsx`, regra em `lib/nome-da-pessoa.ts`, barrada também no gancho do Better Auth (`lib/auth.ts`) |
+| **Marca nova** (kit "porta entreaberta") no sistema todo | `layout/marca.tsx`, `docs/marca/` |
 | **Modal "Em breve"** nas funções que dependem de e-mail ou de armazenamento, quando o ambiente não os tem | `lib/email-disponivel.ts`, `lib/armazenamento.ts`, `ui/modal-em-breve.tsx` |
 | **Registro de atividade** (só o dono vê), escrito por gatilho do banco | `modules/auditoria`, `db/sql/auditoria.sql`, migration 0012, DESAFIOS.md 1.44 |
 | **Imagens**: logo da produtora e foto do cartaz, no Vercel Blob | `lib/armazenamento.ts`, `lib/imagem.ts`, migration 0014, DESAFIOS.md 1.46 |
