@@ -236,7 +236,7 @@ export function Casca({
 
       <header className="flex items-center justify-between gap-3 border-b border-linha bg-afundado px-4 py-3 lg:hidden">
         <span className="flex min-w-0 items-center gap-2.5">
-          <SinalDaMarca className="size-7 shrink-0" />
+          <SinalDaMarca pequeno className="size-7 shrink-0" />
           <SeletorDeOrganizacao contexto={contexto} nome={nomeDaConta} compacto />
         </span>
         <MenuDoUsuario contexto={contexto} />

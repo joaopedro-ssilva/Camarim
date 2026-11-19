@@ -66,8 +66,9 @@ export const metadata: Metadata = {
    * da TELA para fora, que é a única parte que muda e a única que ajuda a achar
    * a aba certa.
    *
-   * O ícone da aba não é configurado aqui: `app/icon.svg` vira o favicon pela
-   * convenção do App Router.
+   * Ícones não são configurados aqui: `favicon.ico`, `icon.png`, `apple-icon.png`,
+   * `opengraph-image.png` e `manifest.ts`, em `app/`, viram as tags pela
+   * convenção do App Router. Todos saem do kit da marca (`docs/marca/kit`).
    */
   title: {
     default: TITULO_COMPLETO,
@@ -75,6 +76,9 @@ export const metadata: Metadata = {
   },
   description: 'Gestão financeira e operacional de eventos noturnos',
   robots: { index: false, follow: false },
+  // A imagem de compartilhamento (link no WhatsApp) precisa de URL absoluta.
+  // Sem a variável, o Next usa a da Vercel ou localhost sozinho.
+  ...(process.env.NEXT_PUBLIC_APP_URL ? { metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL) } : {}),
 }
 
 export const viewport: Viewport = {

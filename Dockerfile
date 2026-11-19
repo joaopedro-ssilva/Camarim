@@ -54,6 +54,8 @@ ENV NODE_ENV=production \
 RUN addgroup -S -g 1001 camarim && adduser -S -u 1001 -G camarim camarim
 COPY --from=build --chown=camarim:camarim /app/.next/standalone ./
 COPY --from=build --chown=camarim:camarim /app/.next/static ./.next/static
+# O standalone não leva a pasta public (ícones do manifesto): vai à parte.
+COPY --from=build --chown=camarim:camarim /app/public ./public
 USER camarim
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \

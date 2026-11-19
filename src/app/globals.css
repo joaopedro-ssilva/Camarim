@@ -96,6 +96,14 @@
   --tinta-terciaria: var(--noite-300);
   --tinta-apagada: var(--noite-500);
 
+  /* A marca (components/layout/marca.tsx, kit em docs/marca/kit): cores DO KIT,
+     não da escala do app. Luz #cbf24a é um passo mais quente que o lima-500 da
+     ação, e a marca não muda quando a escala do app mudar. */
+  --marca-porta: #cbf24a;
+  --marca-texto: #f2f0e9;
+  --marca-icone-fundo: #cbf24a;
+  --marca-icone-porta: #111310;
+
   --acento: var(--lima-500);
   --acento-suave: rgba(188, 242, 63, 0.12);
   --acento-borda: rgba(188, 242, 63, 0.34);
@@ -228,6 +236,13 @@
   --tinta-secundaria: #4e4a66;
   --tinta-terciaria: #6f6a8a;
   --tinta-apagada: #b8b3ce;
+
+  /* Regra do kit: verde nunca sobre fundo claro. Assinatura toda em Coxia, e o
+     ícone na versão invertida (quadrado Coxia, porta Luz). */
+  --marca-porta: #111310;
+  --marca-texto: #111310;
+  --marca-icone-fundo: #111310;
+  --marca-icone-porta: #cbf24a;
 
   --acento: #bcf23f;
   --acento-suave: rgba(123, 166, 23, 0.12);

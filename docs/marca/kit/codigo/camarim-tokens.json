@@ -1,0 +1,15 @@
+{
+  "cores": {
+    "luz": "#CBF24A",
+    "coxia": "#111310",
+    "papel": "#F2F0E9",
+    "ensaio": "#E4E1D9"
+  },
+  "texto_sobre": {
+    "luz": "#111310",
+    "coxia": "#F2F0E9",
+    "papel": "#111310",
+    "ensaio": "#111310"
+  },
+  "fonte_interface": "Instrument Sans"
+}

@@ -1,0 +1,25 @@
+/* Camarim — tokens da marca
+   Importe uma vez no CSS global (ex.: app/globals.css). */
+
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("../fontes-interface/web/InstrumentSans-Variable.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Cores da marca */
+  --camarim-luz: #CBF24A;     /* verde: destaque, botões principais, símbolo */
+  --camarim-coxia: #111310;   /* quase preto: fundos escuros e texto */
+  --camarim-papel: #F2F0E9;   /* claro: superfícies e texto sobre escuro */
+  --camarim-ensaio: #E4E1D9;  /* claro neutro: fundo de página */
+
+  /* Texto sobre cada cor (contraste AA garantido) */
+  --camarim-sobre-luz: #111310;
+  --camarim-sobre-coxia: #F2F0E9;
+
+  /* Tipografia de interface (sugestão) */
+  --camarim-fonte: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}

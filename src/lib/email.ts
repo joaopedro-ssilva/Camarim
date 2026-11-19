@@ -6,6 +6,7 @@
  * de membro. Nada de marketing, nada de newsletter.
  */
 import { Resend } from 'resend'
+import { NOME_DO_PRODUTO } from '@/lib/marca'
 
 const chave = process.env.RESEND_API_KEY
 const remetente = process.env.EMAIL_REMETENTE ?? 'Camarim <onboarding@resend.dev>'
@@ -55,20 +56,36 @@ export function escapar(texto: string): string {
 }
 
 /**
+ * A assinatura da marca no topo do e-mail (kit em `docs/marca/kit`, versão
+ * Coxia — o fundo do e-mail é claro, e verde sobre claro o kit proíbe).
+ *
+ * PNG e não SVG: o Gmail não mostra SVG. URL absoluta do próprio sistema
+ * (`public/marca-email.png`), porque e-mail não tem "endereço relativo". Em
+ * desenvolvimento, sem endereço público, a imagem não carrega na caixa de
+ * entrada — o `alt` cobre.
+ */
+function cabecalhoDaMarca(): string {
+  const base = (process.env.BETTER_AUTH_URL ?? 'http://localhost:3000').replace(/\/+$/, '')
+  return `<tr><td style="padding-bottom:28px"><img src="${escapar(base)}/marca-email.png" width="140" height="22" alt="${escapar(NOME_DO_PRODUTO)}" style="display:block;border:0;height:22px;width:140px"></td></tr>`
+}
+
+/**
  * Layout único para os três e-mails. HTML de e-mail é território hostil:
  * tabela, estilo inline e nada de flexbox.
  */
 function layout(titulo: string, corpo: string, acao?: { texto: string; url: string }): string {
   const url = acao ? escapar(acao.url) : ''
+  // Botão em Coxia com texto Papel, as cores do kit para fundo claro.
   const botao = acao
     ? `<tr><td style="padding:24px 0 8px">
-         <a href="${url}" style="display:inline-block;background:#e7e5e4;color:#0c0a09;text-decoration:none;padding:12px 20px;border-radius:6px;font-weight:600;font-size:15px">${acao.texto}</a>
+         <a href="${url}" style="display:inline-block;background:#111310;color:#f2f0e9;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:600;font-size:15px">${acao.texto}</a>
        </td></tr>
        <tr><td style="color:#78716c;font-size:13px;line-height:1.6">Ou copie este endereço:<br><span style="word-break:break-all">${url}</span></td></tr>`
     : ''
   return `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#fafaf9;font-family:-apple-system,Segoe UI,Roboto,sans-serif">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
       <table role="presentation" width="100%" style="max-width:480px" cellpadding="0" cellspacing="0">
+        ${cabecalhoDaMarca()}
         <tr><td style="font-size:20px;font-weight:600;color:#0c0a09;padding-bottom:12px">${titulo}</td></tr>
         <tr><td style="font-size:15px;line-height:1.6;color:#44403c">${corpo}</td></tr>
         ${botao}
