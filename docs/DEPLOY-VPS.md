@@ -279,6 +279,11 @@ esperança, não backup.
 
 **12.**
 
+0. **Antes da virada — privacidade.** Os termos prometem avisar os clientes antes de trocar
+   fornecedor. Uns dias antes: avisar as produtoras; trocar a lista `FORNECEDORES` de
+   `src/lib/termos.ts` (Oracle Cloud com a região escolhida, Cloudflare R2, Resend) e subir
+   `VERSAO_DOS_TERMOS` — o modal pede o aceite de novo a todo mundo. Ver
+   docs/REVISAO-DE-FLUXOS-E-LGPD.md, seção 3.
 1. Avisar o Daniel do endereço novo.
 2. **Vercel:** desligar o projeto — ou, se quiser que o link antigo leve ao novo, um último
    deploy com um redirecionamento de tudo para o domínio novo (seção 6, pergunta 8).

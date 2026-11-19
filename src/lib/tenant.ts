@@ -40,6 +40,8 @@ export interface ContextoOrg {
   timezone: string
   nomeUsuario: string
   emailUsuario: string
+  /** Versão dos termos que a pessoa aceitou por último (lib/termos.ts). null = nunca. */
+  termosVersaoAceita: string | null
   /**
    * Quais telas e campos esta organização vê.
    *
@@ -176,6 +178,7 @@ export const getContextoOrg = cache(async (): Promise<ContextoOrg> => {
     timezone: perfil?.timezone ?? TIMEZONE_PADRAO,
     nomeUsuario: sessao.user.name,
     emailUsuario: sessao.user.email,
+    termosVersaoAceita: sessao.user.termosVersao ?? null,
     // Organização sem linha de perfil ainda — o instante entre criar e
     // `prepararOrganizacao` — cai no padrão, que é ver tudo.
     // O Mensal é custo fixo da produtora inteira, que o membro restrito não vê

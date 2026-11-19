@@ -26,6 +26,8 @@ import {
 import { useTema } from '@/components/providers/tema'
 import { authClient, signOut } from '@/lib/auth-client'
 import { PrimeirasPerguntas } from '@/components/organizacao/primeiras-perguntas'
+import { AceiteDosTermos } from '@/components/organizacao/aceite-dos-termos'
+import { TERMOS_COMPLETOS, VERSAO_DOS_TERMOS } from '@/lib/termos'
 import { PaletaDeComandos } from './paleta-de-comandos'
 import { podeExecutar, rotuloDoAcesso } from '@/lib/papeis'
 import type { ContextoOrg } from '@/lib/tenant'
@@ -195,6 +197,10 @@ export function Casca({
    * não haja por onde sair delas: o link da barra lateral leva a outra tela, e
    * a outra tela também monta a casca. Só para quem decide pela organização.
    */
+  // Versão aceita diferente da vigente pede aceite de novo (termos de uso, "Mudanças").
+  // Só com o texto completo (lib/termos.ts, TERMOS_COMPLETOS).
+  const deveAceitar = TERMOS_COMPLETOS && contexto.termosVersaoAceita !== VERSAO_DOS_TERMOS
+
   const deveResponder =
     contexto.onboardingEm === null && podeExecutar(contexto, 'gerenciar_cadastros')
 
@@ -251,7 +257,12 @@ export function Casca({
         </ProvedorDePermissoes>
       </main>
 
-      {deveResponder ? <PrimeirasPerguntas /> : null}
+      {/* Aceite primeiro: as perguntas esperam a pessoa aceitar a versão vigente. */}
+      {deveAceitar ? (
+        <AceiteDosTermos jaAceitouAntes={contexto.termosVersaoAceita !== null} />
+      ) : deveResponder ? (
+        <PrimeirasPerguntas />
+      ) : null}
       <PaletaDeComandos
         destinos={grupos.flatMap((grupo) => grupo.destinos)}
         podeCriarEvento={podeExecutar(contexto, 'editar_dados')}

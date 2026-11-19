@@ -1,7 +1,7 @@
-import { PaginaLegal } from '@/components/layout/pagina-legal'
+import { PoliticaDePrivacidade } from '@/components/legal/politica-de-privacidade'
 
 export const metadata = { title: 'Política de privacidade' }
 
 export default function PaginaDePrivacidade() {
-  return <PaginaLegal titulo="política de privacidade" />
+  return <PoliticaDePrivacidade />
 }

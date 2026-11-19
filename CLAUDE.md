@@ -11,8 +11,9 @@ o código ou este arquivo citam "DESAFIOS.md 1.42", é a seção 1.42 dele.
 
 Onde fica cada coisa fora do código: `docs/` guarda a especificação, os desafios, a auditoria de
 produto (`AUDITORIA-DE-PRODUTO.md`), o registro do plano que a executou (`PLANO.md`), o que foi
-decidido e ainda não começou (`ROADMAP.md`), o plano e o manual da VPS (`DEPLOY-VPS.md`) e a
-kit da marca (`docs/marca/`). `faculdade/` e
+decidido e ainda não começou (`ROADMAP.md`), o plano e o manual da VPS (`DEPLOY-VPS.md`), a
+revisão de fluxos, modelo de dados e LGPD com o que falta em ordem (`REVISAO-DE-FLUXOS-E-LGPD.md`)
+e o kit da marca (`docs/marca/`). `faculdade/` e
 `migracao/` existem só na máquina e estão no `.gitignore`: a primeira é material de
 apresentação, a segunda é dado real de cliente.
 
@@ -659,6 +660,13 @@ migration rodar. A ordem certa não quebra nada: o código antigo ignora o que �
 A credencial de DDL do Neon fica em `.env.neon.local` (fora do git):
 `set -a; . ./.env.neon.local; set +a; npm run db:migrate`.
 
+**Termos e política descrevem o que o código FAZ.** Mudou o que se guarda, por quanto tempo ou
+com quem se compartilha (fornecedor novo, Sentry ligado, a VPS)? O texto em `components/legal/`
+muda junto, e `VERSAO_DOS_TERMOS` sobe — o modal pede o aceite de novo a todo mundo. Os dados que
+mudam sem mudar o texto (responsável, `FORNECEDORES`) moram em `lib/termos.ts`. O modal fica
+desligado enquanto `RESPONSAVEL` tiver campo vazio (`TERMOS_COMPLETOS`): não se pede aceite de
+documento com lacuna. O que falta de LGPD, em ordem: `docs/REVISAO-DE-FLUXOS-E-LGPD.md`.
+
 **Pendente de segurança:** a senha do `neondb_owner` apareceu numa conversa de desenvolvimento e
 precisa ser trocada no painel do Neon (e o `.env.neon.local`, atualizado).
 
@@ -694,6 +702,7 @@ sozinha não vai encontrá-los:
 | **Perguntas do primeiro acesso em modal obrigatório** | `organizacao/primeiras-perguntas.tsx`, montado por `layout/casca.tsx` |
 | **Trocar a própria senha** em Configurações | `organizacao/alterar-senha.tsx` |
 | **Trocar o próprio nome** em Configurações (o e-mail é o login e não se troca) | `organizacao/seu-nome.tsx`, regra em `lib/nome-da-pessoa.ts`, barrada também no gancho do Better Auth (`lib/auth.ts`) |
+| **Termos de uso e política de privacidade** por extenso (2026-11-19), com aceite de versão nova em modal obrigatório | `components/legal/`, dados variáveis em `lib/termos.ts`, `organizacao/aceite-dos-termos.tsx`, ver abaixo |
 | **Marca nova** (kit "porta entreaberta") no sistema todo | `layout/marca.tsx`, `docs/marca/` |
 | **Modal "Em breve"** nas funções que dependem de e-mail ou de armazenamento, quando o ambiente não os tem | `lib/email-disponivel.ts`, `lib/armazenamento.ts`, `ui/modal-em-breve.tsx` |
 | **Registro de atividade** (só o dono vê), escrito por gatilho do banco | `modules/auditoria`, `db/sql/auditoria.sql`, migration 0012, DESAFIOS.md 1.44 |

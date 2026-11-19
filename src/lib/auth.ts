@@ -88,6 +88,11 @@ export const auth = betterAuth({
 
   emailVerification: {
     sendOnSignUp: true,
+    // Quem tenta entrar sem ter confirmado recebe um link novo. A tela diz
+    // "reenviamos o link" (lib/auth-client.ts); sem isto era mentira, e quem
+    // perdia o link de 24h ficava sem caminho para entrar. Limite próprio em
+    // /sign-in/email (5 por minuto) segura o abuso.
+    sendOnSignIn: true,
     autoSignInAfterVerification: true,
     expiresIn: 60 * 60 * 24,
     sendVerificationEmail: async ({ user: usuario, url }) => {
@@ -97,9 +102,11 @@ export const auth = betterAuth({
 
   user: {
     additionalFields: {
-      // LGPD: aceite dos termos, com versão e data. Gravado no cadastro pelo
-      // servidor — `input: false` impede o cliente de forjar a data.
-      termosVersao: { type: 'string', required: false, input: false },
+      // LGPD: aceite dos termos, com versão e data. Gravado pelo SERVIDOR, no
+      // cadastro e no aceite de versão nova: a versão aceita entrada só para o
+      // cliente poder dizer "aceitei", e os ganchos abaixo sobrescrevem o valor.
+      // A data não aceita entrada nenhuma.
+      termosVersao: { type: 'string', required: false, input: true },
       termosAceitosEm: { type: 'date', required: false, input: false },
     },
   },
@@ -119,10 +126,19 @@ export const auth = betterAuth({
         }),
       },
       update: {
-        // Trocar o próprio nome (Configurações) passa pelo /update-user do
-        // Better Auth, que aceita qualquer string. A regra é a mesma da tela.
-        before: async (dados) =>
-          dados.name === undefined ? { data: dados } : { data: { ...dados, name: nomeAceito(dados.name) } },
+        before: async (dados) => {
+          let limpos = dados
+          // Trocar o próprio nome (Configurações) passa pelo /update-user do
+          // Better Auth, que aceita qualquer string. A regra é a mesma da tela.
+          if (limpos.name !== undefined) limpos = { ...limpos, name: nomeAceito(limpos.name) }
+          // Aceite de versão nova dos termos (organizacao/aceite-dos-termos.tsx).
+          // O cliente só diz QUE aceitou: versão e data são carimbadas aqui,
+          // seja qual for o valor que ele mandou.
+          if ('termosVersao' in limpos) {
+            limpos = { ...limpos, termosVersao: VERSAO_DOS_TERMOS, termosAceitosEm: new Date() }
+          }
+          return { data: limpos }
+        },
       },
     },
 
