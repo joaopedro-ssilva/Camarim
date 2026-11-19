@@ -44,6 +44,19 @@ export function montarCsv(linhas: Array<Array<string | number | null | undefined
   return `${BOM}${corpo}\r\n`
 }
 
+export type Celula = string | number | null | undefined
+
+/** Uma coluna de planilha: o título e como tirar o valor de cada linha. */
+export type Coluna<T> = readonly [titulo: string, valor: (linha: T) => Celula]
+
+/** Planilha simples: uma linha de títulos e uma linha por item. */
+export function planilha<T>(linhas: readonly T[], colunas: ReadonlyArray<Coluna<T>>): string {
+  return montarCsv([
+    colunas.map(([titulo]) => titulo),
+    ...linhas.map((linha) => colunas.map(([, valor]) => valor(linha))),
+  ])
+}
+
 /**
  * Centavos como o Excel pt-BR lê: `1.234,56`, sem símbolo de moeda.
  *

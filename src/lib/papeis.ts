@@ -29,6 +29,7 @@ export type Acao =
   | 'gerenciar_cadastros'
   | 'gerenciar_membros'
   | 'excluir_organizacao'
+  | 'exportar_organizacao'
   | 'ver_atividade'
 
 const PERMISSOES: Record<Acao, ReadonlyArray<Papel>> = {
@@ -40,6 +41,9 @@ const PERMISSOES: Record<Acao, ReadonlyArray<Papel>> = {
   gerenciar_cadastros: ['owner', 'admin'],
   gerenciar_membros: ['owner'],
   excluir_organizacao: ['owner'],
+  // Só o dono: é a portabilidade da produtora (LGPD, art. 18, V), e o arquivo leva
+  // tudo de uma vez — inclusive os contatos e as chaves Pix de todas as pessoas.
+  exportar_organizacao: ['owner'],
   // Só o dono: o registro mostra o que cada pessoa da equipe fez, e quem
   // responde pela conta é quem confere. Gestor que quiser ver pede ao dono.
   ver_atividade: ['owner'],
@@ -52,6 +56,7 @@ const FRASE_ACAO: Record<Acao, string> = {
   gerenciar_cadastros: 'mexer nos cadastros da organização',
   gerenciar_membros: 'convidar ou remover membros',
   excluir_organizacao: 'excluir a organização',
+  exportar_organizacao: 'exportar os dados da organização',
   ver_atividade: 'ver o registro de atividade',
 }
 
@@ -67,6 +72,7 @@ const DO_RESTRITO: Record<Acao, boolean> = {
   gerenciar_cadastros: false,
   gerenciar_membros: false,
   excluir_organizacao: false,
+  exportar_organizacao: false,
   ver_atividade: false,
 }
 

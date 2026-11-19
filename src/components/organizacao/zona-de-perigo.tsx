@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { Botao } from '@/components/ui/botao'
 import { Campo, Entrada } from '@/components/ui/campo'
-import { IconeLixeira } from '@/components/ui/icones'
+import { IconeBaixar, IconeLixeira } from '@/components/ui/icones'
 import { Modal } from '@/components/ui/modal'
 import { useAvisos } from '@/components/ui/avisos'
 import { authClient, mensagemDeAuth } from '@/lib/auth-client'
@@ -40,7 +40,7 @@ export function ZonaDePerigo({
       </div>
       <p className="mt-4 text-sm leading-relaxed text-tinta">
         Excluir a {nomeDaOrganizacao} apaga eventos, contas e cadastros para todos os membros. Não
-        tem como desfazer.
+        tem como desfazer — se quiser uma cópia, baixe os dados antes.
       </p>
       <div className="mt-5 flex flex-wrap items-center gap-4">
         <Botao variante="perigo" onClick={() => setConfirmando(true)}>
@@ -113,6 +113,21 @@ function ConfirmarExclusao({
         </>
       }
     >
+      <div className="mb-5 flex items-start gap-3 rounded-[var(--raio)] border border-linha bg-realce px-4 py-3.5">
+        <span className="mt-0.5 text-tinta2 [&>svg]:size-[18px]">
+          <IconeBaixar />
+        </span>
+        <span className="min-w-0 text-sm text-tinta">
+          Antes, guarde uma cópia: eventos, custos, receitas e cadastros em planilhas.{' '}
+          <a
+            href="/api/organizacao/exportar"
+            download
+            className="font-semibold text-acento underline-offset-2 hover:underline"
+          >
+            Baixar todos os dados
+          </a>
+        </span>
+      </div>
       <Campo rotulo="Digite o nome para confirmar" ajuda={nome}>
         {(props) => (
           <Entrada
