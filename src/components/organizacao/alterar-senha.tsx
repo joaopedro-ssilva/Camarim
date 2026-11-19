@@ -78,7 +78,7 @@ export function AlterarSenha() {
         setErros({ atual: 'a senha atual não confere' })
         return
       }
-      avisos.falhou('não consegui trocar a senha', mensagemDeAuth(error.code, 'tente de novo em instantes'))
+      avisos.falhou('não consegui trocar a senha', mensagemDeAuth(error, 'tente de novo em instantes'))
       return
     }
 

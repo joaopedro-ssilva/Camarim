@@ -73,7 +73,7 @@ function FormularioDeEntrada() {
         setEmBreve(true)
         return
       }
-      setErro(mensagemDeAuth(resposta.error.code, 'não consegui entrar; tente de novo'))
+      setErro(mensagemDeAuth(resposta.error, 'não consegui entrar; tente de novo'))
       return
     }
 

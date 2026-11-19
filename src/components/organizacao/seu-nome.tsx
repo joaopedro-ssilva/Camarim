@@ -49,7 +49,7 @@ export function SeuNome({ nomeAtual, email }: { nomeAtual: string; email: string
     setEnviando(false)
 
     if (error) {
-      avisos.falhou('não consegui trocar o nome', mensagemDeAuth(error.code, 'tente de novo em instantes'))
+      avisos.falhou('não consegui trocar o nome', mensagemDeAuth(error, 'tente de novo em instantes'))
       return
     }
 

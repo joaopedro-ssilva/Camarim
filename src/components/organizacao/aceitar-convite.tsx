@@ -41,7 +41,7 @@ export function AceitarConvite({
       const { error } = await authClient.organization.acceptInvitation({
         invitationId: conviteId,
       })
-      if (error) throw new Error(mensagemDeAuth(error.code, 'não consegui aceitar o convite'))
+      if (error) throw new Error(mensagemDeAuth(error, 'não consegui aceitar o convite'))
     },
     onSuccess: () => {
       // `refresh` antes de navegar: o layout de (app) lê a organização da

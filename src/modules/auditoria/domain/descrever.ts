@@ -256,13 +256,18 @@ function camposDeResumo(tabela: string, linha: Record<string, unknown>): string[
   return campos
 }
 
+function saiuSozinho(registro: RegistroParaDescrever): boolean {
+  return registro.tabela === 'member' && registro.acao === 'excluiu' && registro.antes?.saiu === true
+}
+
 function fraseDaEquipe(registro: RegistroParaDescrever): string {
   if (registro.tabela === 'invitation') {
     return registro.acao === 'excluiu' ? 'cancelou o convite de' : 'convidou'
   }
   // Quem entra é quem age: o membro nasce quando a própria pessoa aceita o convite.
   if (registro.acao === 'criou') return 'entrou na equipe'
-  if (registro.acao === 'excluiu') return 'tirou o acesso de'
+  // Saída pela própria pessoa (lib/sair-da-organizacao.ts): quem age é quem sai.
+  if (registro.acao === 'excluiu') return saiuSozinho(registro) ? 'saiu da equipe' : 'tirou o acesso de'
   return 'mudou o papel de'
 }
 
@@ -315,8 +320,9 @@ export function descrever(registro: RegistroParaDescrever, opcoes: OpcoesDeForma
     }
   }
 
-  const entrouSozinho = tabela === 'member' && acao === 'criou'
-  return { frase, alvo: entrouSozinho ? null : registro.rotulo, mudancas }
+  // Entrar e sair por conta própria não têm alvo: a frase já é sobre quem agiu.
+  const semAlvo = (tabela === 'member' && acao === 'criou') || saiuSozinho(registro)
+  return { frase, alvo: semAlvo ? null : registro.rotulo, mudancas }
 }
 
 /** "Sistema" quando ninguém agiu (seed, script); "Pessoa removida" se a conta sumiu. */

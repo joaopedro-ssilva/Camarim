@@ -89,6 +89,22 @@ describe('descrever', () => {
     ])
   })
 
+  it('equipe: quem sai sozinho "saiu da equipe"; quem é removido tem o acesso tirado', () => {
+    const saiu = descrever(
+      { tabela: 'member', acao: 'excluiu', rotulo: 'Ana', antes: { role: 'admin', saiu: true }, depois: null },
+      opcoes,
+    )
+    expect(saiu.frase).toBe('saiu da equipe')
+    expect(saiu.alvo).toBeNull()
+
+    const removida = descrever(
+      { tabela: 'member', acao: 'excluiu', rotulo: 'Ana', antes: { role: 'admin' }, depois: null },
+      opcoes,
+    )
+    expect(removida.frase).toBe('tirou o acesso de')
+    expect(removida.alvo).toBe('Ana')
+  })
+
   it('equipe: quem entra é quem age, e o papel sai em português', () => {
     const entrou = descrever(
       { tabela: 'member', acao: 'criou', rotulo: 'Ana', antes: null, depois: { role: 'admin' } },

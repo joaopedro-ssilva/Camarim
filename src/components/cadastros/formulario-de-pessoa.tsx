@@ -234,7 +234,14 @@ export function FormularioDePessoa({
           </Campo>
         </LinhaDeCampos>
 
-        <Campo rotulo="Chave Pix" erro={erro('chavePix')}>
+        {/* Minimização (LGPD, docs/REVISAO-DE-FLUXOS-E-LGPD.md): a chave Pix costuma
+            ser o CPF, e observação é texto livre. Os termos proíbem documento e dado
+            sensível; a tela lembra no lugar onde ele seria digitado. */}
+        <Campo
+          rotulo="Chave Pix"
+          erro={erro('chavePix')}
+          ajuda="Prefira e-mail, telefone ou chave aleatória a CPF."
+        >
           {(props) => (
             <Entrada
               {...props}
@@ -244,7 +251,11 @@ export function FormularioDePessoa({
           )}
         </Campo>
 
-        <Campo rotulo="Observações" erro={erro('observacoes')}>
+        <Campo
+          rotulo="Observações"
+          erro={erro('observacoes')}
+          ajuda="Não anote documento nem dado sensível (saúde, religião e afins)."
+        >
           {(props) => (
             <Entrada
               {...props}

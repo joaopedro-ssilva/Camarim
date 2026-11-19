@@ -66,7 +66,7 @@ function FormularioDeCadastro() {
     const resposta = await signUp.email({ name: nome, email, password: senha })
 
     if (resposta.error) {
-      setErro(mensagemDeAuth(resposta.error.code, 'não consegui criar a conta; tente de novo'))
+      setErro(mensagemDeAuth(resposta.error, 'não consegui criar a conta; tente de novo'))
       setEnviando(false)
       return
     }

@@ -22,6 +22,7 @@ import {
 } from '@/modules/organizacao/schema'
 import type { EquipeVisivel, MembroVisivel } from '@/modules/organizacao/types'
 import { AcessoPorEvento } from './acesso-por-evento'
+import { SairDaOrganizacao } from './sair-da-organizacao'
 import { reidratarEquipe, type EquipeSerializada } from '@/modules/organizacao/wire'
 import { cn, iniciais } from '@/lib/ui'
 
@@ -41,10 +42,13 @@ export function Equipe({
   inicial,
   papelDoUsuario,
   emailDoUsuario,
+  nomeDaOrganizacao,
 }: {
   inicial: EquipeVisivel
   papelDoUsuario: Papel
   emailDoUsuario: string
+  /** Para a pergunta de "Sair da organização". */
+  nomeDaOrganizacao: string
 }) {
   const clienteDeQuery = useQueryClient()
   const avisos = useAvisos()
@@ -77,7 +81,7 @@ export function Equipe({
         email: email.trim(),
         role: papel,
       })
-      if (error) throw new Error(mensagemDeAuth(error.code, 'não consegui enviar o convite'))
+      if (error) throw new Error(mensagemDeAuth(error, 'não consegui enviar o convite'))
     },
     onSuccess: () => {
       // Aviso de sucesso é exceção aqui: convite é a única ação do sistema
@@ -96,16 +100,47 @@ export function Equipe({
   const cancelar = useMutation({
     mutationFn: async (conviteId: string) => {
       const { error } = await authClient.organization.cancelInvitation({ invitationId: conviteId })
-      if (error) throw new Error(mensagemDeAuth(error.code, 'não consegui cancelar o convite'))
+      if (error) throw new Error(mensagemDeAuth(error, 'não consegui cancelar o convite'))
     },
     onSuccess: invalidar,
     onError: (falha) => avisos.falhou('Não consegui cancelar', falha.message),
   })
 
+  /*
+   * Reenviar: o mesmo convite, link novo no e-mail e prazo renovado (`resend` do
+   * Better Auth). Antes, o caminho era cancelar e convidar de novo — e escolher
+   * o papel outra vez.
+   */
+  const reenviar = useMutation({
+    mutationFn: async (convite: { email: string; papel: string | null }) => {
+      if (!emailDisponivel) {
+        setEmBreve(true)
+        return false
+      }
+      const { error } = await authClient.organization.inviteMember({
+        email: convite.email,
+        role: (convite.papel ?? 'member') as Papel,
+        resend: true,
+      })
+      if (error) throw new Error(mensagemDeAuth(error, 'não consegui reenviar o convite'))
+      return true
+    },
+    onSuccess: (enviado, convite) => {
+      if (!enviado) return
+      avisos.avisar({
+        tipo: 'neutro',
+        titulo: 'Convite reenviado',
+        detalhe: `${convite.email} recebeu um link novo, válido por mais 7 dias.`,
+      })
+      invalidar()
+    },
+    onError: (falha) => avisos.falhou('Não consegui reenviar', falha.message),
+  })
+
   const remover = useMutation({
     mutationFn: async (membro: MembroVisivel) => {
       const { error } = await authClient.organization.removeMember({ memberIdOrEmail: membro.id })
-      if (error) throw new Error(mensagemDeAuth(error.code, 'não consegui remover o membro'))
+      if (error) throw new Error(mensagemDeAuth(error, 'não consegui remover o membro'))
     },
     onSuccess: invalidar,
     onError: (falha) => avisos.falhou('Não consegui remover', falha.message),
@@ -274,6 +309,10 @@ export function Equipe({
                   </Botao>
                 }
                 itens={[
+                  {
+                    rotulo: 'Reenviar convite',
+                    aoEscolher: () => reenviar.mutate({ email: convite.email, papel: convite.papel }),
+                  },
                   { rotulo: 'Cancelar convite', aoEscolher: () => cancelar.mutate(convite.id), perigo: true },
                 ]}
               />
@@ -357,6 +396,12 @@ export function Equipe({
           {ROTULO_PAPEL[papelDoUsuario]}
         </Etiqueta>
         <span className="text-xs text-tinta2">{DESCRICAO_PAPEL[papelDoUsuario]}.</span>
+        {/* O dono não sai (lib/sair-da-organizacao.ts): o caminho dele é a zona de perigo. */}
+        {papelDoUsuario !== 'owner' ? (
+          <span className="ml-auto">
+            <SairDaOrganizacao nomeDaOrganizacao={nomeDaOrganizacao} />
+          </span>
+        ) : null}
       </footer>
       {escolhendoEventos ? (
         <AcessoPorEvento membro={escolhendoEventos} aoFechar={() => setEscolhendoEventos(null)} />

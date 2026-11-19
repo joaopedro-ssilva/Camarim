@@ -80,7 +80,7 @@ function ConfirmarExclusao({
     const { error } = await authClient.organization.delete({ organizationId: organizacaoId })
     if (error) {
       setExcluindo(false)
-      avisos.falhou('Não consegui excluir', mensagemDeAuth(error.code, 'tente de novo em instantes'))
+      avisos.falhou('Não consegui excluir', mensagemDeAuth(error, 'tente de novo em instantes'))
       return
     }
     // Sem organização ativa, o layout manda para criar outra — ou para a

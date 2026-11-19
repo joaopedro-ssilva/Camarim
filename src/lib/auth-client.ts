@@ -17,12 +17,21 @@ export const authClient = createAuthClient({
 export const { signIn, signUp, signOut, useSession, requestPasswordReset, resetPassword } =
   authClient
 
+/** O que importa do erro do Better Auth para escolher a frase. */
+type ErroDeAuth = { code?: string; status?: number } | null | undefined
+
 /**
- * O Better Auth devolve erro no formato { error: { message, code } } em vez de
- * lançar. Esta função traduz para a frase que a tela mostra — em português,
- * caixa baixa, dizendo o que fazer.
+ * O Better Auth devolve erro no formato { error: { message, code, status } } em
+ * vez de lançar. Esta função traduz para a frase que a tela mostra — em
+ * português, caixa baixa, dizendo o que fazer.
+ *
+ * Recebe o ERRO inteiro, não só o código: o limite de tentativas responde 429
+ * SEM código (só uma mensagem em inglês), e quem bateu nele lia "não consegui
+ * entrar; tente de novo" — exatamente o que não devia fazer.
  */
-export function mensagemDeAuth(codigo: string | undefined, padrao: string): string {
+export function mensagemDeAuth(erro: ErroDeAuth, padrao: string): string {
+  if (erro?.status === 429) return 'muitas tentativas seguidas; espere um minuto e tente de novo'
+  const codigo = erro?.code
   if (!codigo) return padrao
   const traducoes: Record<string, string> = {
     INVALID_EMAIL_OR_PASSWORD: 'e-mail ou senha não conferem',

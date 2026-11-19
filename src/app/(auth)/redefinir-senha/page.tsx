@@ -41,7 +41,7 @@ function FormularioDeRedefinicao() {
     const resposta = await resetPassword({ newPassword: senha, token })
 
     if (resposta.error) {
-      setErro(mensagemDeAuth(resposta.error.code, 'não consegui redefinir; peça um link novo'))
+      setErro(mensagemDeAuth(resposta.error, 'não consegui redefinir; peça um link novo'))
       setEnviando(false)
       return
     }

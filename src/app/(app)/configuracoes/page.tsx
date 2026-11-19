@@ -143,6 +143,7 @@ export default async function PaginaDeConfiguracoes() {
             inicial={equipe}
             papelDoUsuario={contexto.papel}
             emailDoUsuario={contexto.emailUsuario}
+            nomeDaOrganizacao={contexto.nomeFantasia ?? contexto.nomeOrganizacao}
           />
           {/* Nome e senha são da pessoa, não da organização: qualquer papel troca os seus. */}
           <SeuNome nomeAtual={contexto.nomeUsuario} email={contexto.emailUsuario} />

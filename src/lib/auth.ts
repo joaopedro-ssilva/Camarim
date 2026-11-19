@@ -12,7 +12,7 @@
  *  - papéis nativos owner/admin/member gravados como estão. A tradução para
  *    dono/gestor/visualizador acontece só na exibição (lib/papeis.ts).
  */
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq } from 'drizzle-orm'
 import { betterAuth } from 'better-auth'
 import { APIError } from 'better-auth/api'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
@@ -158,20 +158,40 @@ export const auth = betterAuth({
          * o id do tenant na mão do navegador, que é exatamente o que a regra
          * inviolável nº 4 evita. Carimbar no servidor mantém a regra intacta.
          *
-         * Quem tem mais de uma organização entra na primeira de que é membro;
-         * trocar de organização é fase futura, e hoje não há tela para isso.
+         * Quem tem mais de uma organização entra na ÚLTIMA que usou: a da sessão
+         * mais recente que ainda aponta para uma organização de que a pessoa é
+         * membro (o seletor da barra lateral grava a troca na sessão). Sem
+         * sessão anterior — primeiro login, ou saiu de todos os aparelhos —, a
+         * primeira de que é membro. Tudo lido no servidor, das tabelas do Better
+         * Auth; nada vem do navegador.
          */
         before: async (sessao) => {
-          const vinculos = await db
-            .select({ organizacaoId: member.organizationId })
-            .from(member)
-            .where(eq(member.userId, sessao.userId))
-            .orderBy(asc(member.createdAt))
+          const ultima = await db
+            .select({ organizacaoId: session.activeOrganizationId })
+            .from(session)
+            .innerJoin(
+              member,
+              and(
+                eq(member.userId, session.userId),
+                eq(member.organizationId, session.activeOrganizationId),
+              ),
+            )
+            .where(eq(session.userId, sessao.userId))
+            .orderBy(desc(session.updatedAt))
             .limit(1)
 
-          const primeiro = vinculos[0]
+          const primeira = ultima[0]
+            ? []
+            : await db
+                .select({ organizacaoId: member.organizationId })
+                .from(member)
+                .where(eq(member.userId, sessao.userId))
+                .orderBy(asc(member.createdAt))
+                .limit(1)
+
+          const escolhida = ultima[0]?.organizacaoId ?? primeira[0]?.organizacaoId ?? null
           return {
-            data: { ...sessao, activeOrganizationId: primeiro?.organizacaoId ?? null },
+            data: { ...sessao, activeOrganizationId: escolhida },
           }
         },
       },
