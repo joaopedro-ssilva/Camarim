@@ -703,6 +703,8 @@ sozinha não vai encontrá-los:
 | **Trocar a própria senha** em Configurações | `organizacao/alterar-senha.tsx` |
 | **Trocar o próprio nome** em Configurações (o e-mail é o login e não se troca) | `organizacao/seu-nome.tsx`, regra em `lib/nome-da-pessoa.ts`, barrada também no gancho do Better Auth (`lib/auth.ts`) |
 | **Termos de uso e política de privacidade** por extenso (2026-11-19), com aceite de versão nova em modal obrigatório | `components/legal/`, dados variáveis em `lib/termos.ts`, `organizacao/aceite-dos-termos.tsx`, ver abaixo |
+| **Sair da organização** (quem não é dono) e **reenviar convite** | `lib/sair-da-organizacao.ts`, `api/equipe/sair`, `organizacao/equipe.tsx`, DESAFIOS.md 1.49 |
+| **Referência só para a mesma organização**: chave composta `(coluna, organizacao_id)` em toda referência entre tabelas de dados, e o service conferindo pessoa e local | `db/sql/constraints.sql` (fim), DESAFIOS.md 1.49 |
 | **Marca nova** (kit "porta entreaberta") no sistema todo | `layout/marca.tsx`, `docs/marca/` |
 | **Modal "Em breve"** nas funções que dependem de e-mail ou de armazenamento, quando o ambiente não os tem | `lib/email-disponivel.ts`, `lib/armazenamento.ts`, `ui/modal-em-breve.tsx` |
 | **Registro de atividade** (só o dono vê), escrito por gatilho do banco | `modules/auditoria`, `db/sql/auditoria.sql`, migration 0012, DESAFIOS.md 1.44 |
@@ -857,7 +859,9 @@ Estão documentados no código e em DESAFIOS.md; não "corrija" nenhum sem ler o
   do `onRequestError` do framework. **Falta só a conta**: definir `SENTRY_DSN` e
   `NEXT_PUBLIC_SENTRY_DSN` liga tudo, sem tocar em código.
 - Trocar de organização: o seletor da barra lateral usa `organization.setActive` do Better
-  Auth. O login ainda carimba a PRIMEIRA organização; a troca vale para a sessão.
+  Auth. O login abre a ÚLTIMA organização usada — a da sessão mais recente que ainda aponta para
+  uma organização da pessoa (gancho `session.create` em `lib/auth.ts`). Quem saiu de todos os
+  aparelhos perde esse histórico e entra na primeira.
 - O cronograma não tem versão de celular própria: a grade de sete colunas encolhe, mas fica
   apertada. Mesma família de dívida da grade de custos.
 - ESLint avisa que o plugin do Next não foi detectado no flat config; as regras de

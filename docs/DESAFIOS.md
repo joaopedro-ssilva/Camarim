@@ -1316,6 +1316,42 @@ não muda o que a página vê; o teste dizia que as ações de linha estavam inv
 `setTouchEmulationEnabled` e metrics `mobile: true`, `matchMedia('(hover: none)')` é verdadeiro e
 a regra de globals.css acende as ações. Era o teste, não o código.
 
+---
+
+### 1.49 A revisão de fluxos e LGPD: três armadilhas que o código escondia
+
+Da revisão de 2026-11-19 (`docs/REVISAO-DE-FLUXOS-E-LGPD.md`) e dos primeiros itens resolvidos.
+
+**1. Chave estrangeira não sabe de quem é a linha.** `custo_evento.pessoa_id` aceitava o id de
+uma pessoa de OUTRA produtora: a chave simples só confere que a linha existe, e o RLS valida o
+`organizacao_id` da linha GRAVADA, não o da CITADA — a checagem de chave estrangeira ignora RLS.
+Não vazava leitura (o id é UUID aleatório e a leitura com RLS volta vazia), mas criava um efeito
+pior: a produtora dona da pessoa não conseguiria mais excluí-la. A correção são chaves compostas
+`(coluna, organizacao_id)` em toda referência entre tabelas de dados, ao lado das simples, em
+`constraints.sql` — o mesmo desenho que `acesso_a_evento` já usava. Duas sutilezas:
+
+- `on delete set null (pessoa_id)` com a LISTA de colunas (Postgres 15+). Sem a lista, a cascata
+  tentaria anular o `organizacao_id` também, que é `not null`, e excluir pessoa quebraria.
+- Ordem no arquivo: o bloco de `acesso_a_evento` derruba e refaz o UNIQUE `(id, organizacao_id)`
+  do evento a cada `db:migrate`, e as chaves novas dependem dele. As remoções delas moram ANTES
+  daquele bloco; no fim do arquivo, a primeira execução passava e a segunda falhava.
+
+O teste prova a chave e não outra coisa: com a constraint removida à mão, o caso "custo da B não
+aponta para pessoa da A" falha; restaurada, passa.
+
+**2. O "sair da organização" do Better Auth não passa pelos ganchos.** `organization.leave` apaga
+o vínculo direto no adapter, sem `afterRemoveMember` — a restrição de acesso por evento ficaria
+para trás (e voltaria se a pessoa fosse convidada de novo) e o registro da equipe não saberia da
+saída. Além disso, ele pede o `organizationId` no corpo. Por isso a saída é uma rota nossa
+(`lib/sair-da-organizacao.ts`): tenant da sessão, `leaveOrganization` no servidor, e as mesmas
+duas limpezas da remoção feita pelo dono.
+
+**3. O limite de tentativas não tem código.** O Better Auth responde 429 só com uma mensagem em
+inglês, sem `code`. `mensagemDeAuth(error.code, ...)` caía no padrão — "não consegui entrar;
+tente de novo", exatamente o que a pessoa não devia fazer. A função passou a receber o erro
+inteiro e olha o `status`. Do mesmo grupo: a tela dizia "reenviamos o link" para quem não tinha
+confirmado o e-mail, e o `sendOnSignIn` estava desligado — nada era reenviado.
+
 
 ---
 

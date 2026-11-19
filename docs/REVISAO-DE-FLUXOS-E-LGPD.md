@@ -71,9 +71,9 @@ Cada fluxo, o estado dele e o que falta. ✅ completo · ⚠️ funciona com res
 | Convidar, cancelar convite, remover membro, mudar papel | ✅ | Remoção limpa as restrições de acesso (`lib/saida-da-equipe.ts`). |
 | Acesso por evento (editor/leitor) | ✅ | |
 | Excluir organização | ⚠️ | Funciona e apaga imagens. Falta oferecer **exportar tudo antes** — hoje a tela avisa que não tem desfazer, mas não oferece saída para os dados. |
-| Membro sair por conta própria | ❌ | Quem não quer mais estar numa produtora depende do dono removê-lo. P1. |
+| Membro sair por conta própria | ✅ | **Resolvido em 2026-11-19** (`lib/sair-da-organizacao.ts`). O dono continua sem sair — depende de transferir a posse. |
 | Transferir posse / segundo dono | ❌ | **Risco de negócio:** se o único dono sair da empresa ou perder o e-mail, ninguém mais convida, remove ou exclui. Hoje só se resolve no banco, à mão. P1. |
-| Reenviar convite | ⚠️ | Dá para cancelar e convidar de novo; não há "reenviar". P2. |
+| Reenviar convite | ✅ | **Resolvido em 2026-11-19**, no menu do convite pendente. |
 
 ### Evento e dinheiro
 
@@ -112,7 +112,11 @@ Cada fluxo, o estado dele e o que falta. ✅ completo · ⚠️ funciona com res
 - Índices por `(organizacao_id, …)` alinhados às consultas reais.
 - Registro de atividade por gatilho, sem `UPDATE`/`DELETE` para a aplicação.
 
-### 2.1 Referência entre organizações não é garantida no banco — prioridade média
+### 2.1 Referência entre organizações não é garantida no banco — ✅ resolvido em 2026-11-19
+
+> Service conferindo pessoa e local, e chaves compostas em toda referência entre tabelas de
+> dados (`constraints.sql`), com teste de isolamento. Em produção, vale depois do `db:migrate` no
+> Neon. Detalhes e armadilhas: DESAFIOS.md 1.49. O texto abaixo é o diagnóstico original.
 
 `custo_evento.pessoa_id` e `evento.local_id` são chaves estrangeiras simples, e o service **não
 confere** se a pessoa ou o local são da mesma organização (categoria e canal são conferidos;
@@ -216,7 +220,7 @@ cumpre.
 | Termos e política publicados, com aceite versionado (art. 8º e 9º) | ✅ agora | Dados da empresa; revisão jurídica. |
 | Novo aceite quando o texto muda | ✅ agora | Liga quando os dados da empresa estiverem preenchidos. |
 | Canal para o titular / encarregado (art. 41) | ⚠️ | **Criar o e-mail** (ex.: privacidade@seudominio). Agente de pequeno porte é dispensado de nomear encarregado (Resolução CD/ANPD nº 2/2022), mas não de ter o canal. |
-| Minimização (art. 6º, III) | ✅ | Sem CPF, RG, foto de pessoa. **Atenção:** chave Pix muitas vezes é o CPF. Sugestão: ajuda no campo dizendo "prefira e-mail ou chave aleatória". |
+| Minimização (art. 6º, III) | ✅ | Sem CPF, RG, foto de pessoa. Chave Pix (que muitas vezes é o CPF) e observações da pessoa ganharam ajuda no campo em 2026-11-19. |
 | Proibição de dado sensível nos campos livres | ✅ nos termos | Observações e descrição de custo são texto livre; o termo proíbe, a tela não avisa. P2: ajuda nos campos de observação. |
 | Direitos do titular (art. 18) | ⚠️ | Correção: nome em tela, e-mail não. Acesso, cópia e exclusão: por e-mail, prazo de 15 dias (art. 19). Exportação completa e exclusão de conta em tela: P1. |
 | Exclusão de pessoa | ⚠️ | Seção 3.2. |
