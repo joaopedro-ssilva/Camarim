@@ -33,8 +33,8 @@ tamanho e é o que mais pesa numa avaliação de LGPD.
 | # | O quê | Por quê | Esforço |
 |---|---|---|---|
 | 1 | **Seus dados de empresa nos termos** (razão social, CNPJ, endereço, e-mail de privacidade, foro) | Os textos estão no ar com as lacunas marcadas em destaque. Sem canal de contato, o titular não tem como exercer direito. | Seu |
-| 2 | **Registro de atividade guarda o dado da pessoa excluída** | A exclusão anonimiza a pessoa, mas o registro (que ninguém pode alterar) guarda a ficha inteira — nome, telefone, Pix. A anonimização é desfeita por ele. | M |
-| 3 | **Registros de acesso por 6 meses** (Marco Civil, art. 15) | Obrigação legal de provedor de aplicação com fins econômicos. Hoje o IP vive só enquanto a sessão existe. | P |
+| 2 | ✅ **RESOLVIDO em 2026-11-19 (DESAFIOS 1.50).** **Registro de atividade guardava o dado da pessoa excluída** | A exclusão anonimiza a pessoa, mas o registro (que ninguém pode alterar) guarda a ficha inteira — nome, telefone, Pix. A anonimização é desfeita por ele. | M |
+| 3 | ✅ **RESOLVIDO em 2026-11-19 (`registro_de_acesso`).** **Registros de acesso por 6 meses** (Marco Civil, art. 15) | Obrigação legal de provedor de aplicação com fins econômicos. Hoje o IP vive só enquanto a sessão existe. | P |
 | 4 | **Avisar os clientes antes da virada para a VPS** | Os termos prometem aviso prévio de troca de fornecedor. A VPS troca Vercel, Neon e Blob por Oracle e Cloudflare. | P |
 | 5 | **Custo fixo não entra na fila de pagamento** | Aluguel, salário fixo e contador não têm "pago neste mês". A fila de Contas a pagar mostra só custo de evento — justamente as contas mais certas do mês ficam de fora. | M |
 | 6 | **Exportar a organização inteira** | Portabilidade (LGPD) e saída limpa do cliente. Hoje só há CSV por evento; cadastros não saem. | M |

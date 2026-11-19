@@ -1352,6 +1352,47 @@ tente de novo", exatamente o que a pessoa não devia fazer. A função passou a 
 inteiro e olha o `status`. Do mesmo grupo: a tela dizia "reenviamos o link" para quem não tinha
 confirmado o e-mail, e o `sendOnSignIn` estava desligado — nada era reenviado.
 
+### 1.50 Rodada de LGPD e conta: o que não era óbvio
+
+Da rodada de 2026-11-19 que fechou a seção 2.1 do roadmap e a maior parte da 2.2.
+
+**1. "Excluir pessoa" quase nunca é um DELETE.** Pessoa com custo vinculado é ANONIMIZADA
+(`dadosAnonimizados()`, um UPDATE), para o custo antigo continuar tendo a quem apontar — e esse é
+o caso comum, porque quase toda pessoa cadastrada já entrou numa festa. Um gatilho só de DELETE
+deixava a ficha inteira no registro de atividade exatamente no caminho que mais acontece. Por
+isso há dois gatilhos (`zz_anonimizar` no DELETE, `zz_anonimizar_remocao` no UPDATE que entra no
+estado anonimizado), e o estado se reconhece pelo nome fixo com a linha inativa. O teste de
+integração chama a função do domínio: mudar o nome fixo lá quebra o teste.
+
+**2. Ordem de gatilho é alfabética.** Gatilhos do mesmo momento (AFTER, por linha) disparam pela
+ordem do NOME. A anonimização precisa rodar depois de `auditar`, senão a linha "excluiu" que o
+`auditar` acabou de escrever sai com o dado. Daí o prefixo `zz_`.
+
+**3. "Só se acrescenta" com uma exceção que não abre nada.** A anonimização precisa reescrever
+linhas de uma tabela sem UPDATE para a aplicação. Saída: função `security definer` (roda como o
+dono) e uma policy de UPDATE que só vale com `app.anonimizando = 'sim'`, que só a função liga, e
+local à transação. O papel da aplicação continua sem o PRIVILÉGIO de UPDATE (`migrar.ts`), então
+a policy sozinha não lhe dá nada — e o teste "o papel da aplicação não reescreve o registro"
+continua passando.
+
+**4. O endpoint do Better Auth é público, então a regra mora no gancho.** Ligar `deleteUser`
+expõe `/api/auth/delete-user` ao navegador. A regra "dono único com equipe não exclui a conta"
+numa rota nossa seria contornável chamando o endpoint direto; no `beforeDelete` ela vale por
+qualquer caminho, e roda depois da senha conferida. O mesmo raciocínio que levou a saída da
+organização para uma rota nossa (1.49), ao contrário: lá o endpoint pulava os ganchos, aqui o
+gancho é o único lugar que todo caminho atravessa.
+
+**5. A troca de e-mail reusa o e-mail de "confirme sua conta".** Depois da aprovação no endereço
+atual, o Better Auth chama a MESMA `sendVerificationEmail`, com o endereço novo no usuário. Sem
+distinguir, quem já tem conta recebia "falta um clique para sua conta ficar pronta". A distinção:
+o e-mail do banco ainda é o antigo; se difere do que chegou, é troca.
+
+**6. Registro de acesso sem chave estrangeira, de propósito.** O Marco Civil manda guardar o
+acesso por seis meses — inclusive de quem excluiu a conta. Com `references user on delete
+cascade`, excluir a conta apagaria a prova que a lei manda guardar. Por isso `usuario_id` solto e
+o e-mail da hora. A limpeza aos seis meses roda no próprio login, como a das sessões expiradas:
+vale igual na Vercel e na VPS, sem cron.
+
 
 ---
 

@@ -12,8 +12,9 @@ o código ou este arquivo citam "DESAFIOS.md 1.42", é a seção 1.42 dele.
 Onde fica cada coisa fora do código: `docs/` guarda a especificação, os desafios, a auditoria de
 produto (`AUDITORIA-DE-PRODUTO.md`), o registro do plano que a executou (`PLANO.md`), o que foi
 decidido e ainda não começou (`ROADMAP.md`), o plano e o manual da VPS (`DEPLOY-VPS.md`), a
-revisão de fluxos, modelo de dados e LGPD com o que falta em ordem (`REVISAO-DE-FLUXOS-E-LGPD.md`)
-e o kit da marca (`docs/marca/`). `faculdade/` e
+revisão de fluxos, modelo de dados e LGPD com o que falta em ordem (`REVISAO-DE-FLUXOS-E-LGPD.md`),
+a análise da modelagem do banco com o que melhorar (`MODELAGEM-DO-BANCO.md`), a proposta do
+módulo de estoque, ainda não construído (`ESTOQUE.md`), e o kit da marca (`docs/marca/`). `faculdade/` e
 `migracao/` existem só na máquina e estão no `.gitignore`: a primeira é material de
 apresentação, a segunda é dado real de cliente.
 
@@ -648,7 +649,7 @@ para o sistema rodar fora desta máquina.
 | Peça | Estado |
 |---|---|
 | Site | `https://camarim-demo.vercel.app`, deploy a cada push em `main` |
-| Banco | Neon, **migrations até a 0014** aplicadas, com `rls.sql`, `acesso.sql`, `constraints.sql` e `auditoria.sql` |
+| Banco | Neon, **migrations até a 0015** aplicadas, com `rls.sql`, `acesso.sql`, `constraints.sql` e `auditoria.sql` |
 | E-mail | Resend com subdomínio verificado da empresa do dono do produto; `RESEND_API_KEY` e `EMAIL_REMETENTE` na Vercel. Entrega provada para `delivered@resend.dev` — os modais "Em breve" de e-mail sumiram |
 | Imagens | Vercel Blob `camarim-blob` (GRU1), OIDC com `BLOBCAMARIM_STORE_ID`. Envio, recompressão e exclusão provados no site publicado |
 | Sentry | não ligado (sem DSN) |
@@ -701,10 +702,15 @@ sozinha não vai encontrá-los:
 | **Cadastro rápido sem sair da tela**: local no formulário do evento, categoria no "Adicionar" das grades, pessoa na célula | `cadastros/formulario-de-{local,categoria,pessoa}.tsx`, `grades/adicionar-por-categoria.tsx` |
 | **Perguntas do primeiro acesso em modal obrigatório** | `organizacao/primeiras-perguntas.tsx`, montado por `layout/casca.tsx` |
 | **Trocar a própria senha** em Configurações | `organizacao/alterar-senha.tsx` |
-| **Trocar o próprio nome** em Configurações (o e-mail é o login e não se troca) | `organizacao/seu-nome.tsx`, regra em `lib/nome-da-pessoa.ts`, barrada também no gancho do Better Auth (`lib/auth.ts`) |
+| **Trocar o próprio nome** em Configurações | `organizacao/seu-nome.tsx`, regra em `lib/nome-da-pessoa.ts`, barrada também no gancho do Better Auth (`lib/auth.ts`) |
 | **Termos de uso e política de privacidade** por extenso (2026-11-19), com aceite de versão nova em modal obrigatório | `components/legal/`, dados variáveis em `lib/termos.ts`, `organizacao/aceite-dos-termos.tsx`, ver abaixo |
 | **Sair da organização** (quem não é dono) e **reenviar convite** | `lib/sair-da-organizacao.ts`, `api/equipe/sair`, `organizacao/equipe.tsx`, DESAFIOS.md 1.49 |
 | **Referência só para a mesma organização**: chave composta `(coluna, organizacao_id)` em toda referência entre tabelas de dados, e o service conferindo pessoa e local | `db/sql/constraints.sql` (fim), DESAFIOS.md 1.49 |
+| **Registro de atividade anonimiza quem foi excluído** (pessoa apagada ou anonimizada, comprador de venda externa) | gatilhos `zz_anonimizar*` em `db/sql/auditoria.sql`, DESAFIOS.md 1.50 |
+| **Registro de acesso por seis meses** (Marco Civil, art. 15) e limpeza de sessão e tentativa expiradas, no login | `registro_de_acesso` (migration 0015), `lib/registro-de-acesso.ts`, `lib/limpeza.ts` |
+| **Exportar a organização inteira** (.zip com planilhas e `dados.json`), só o dono; a zona de perigo oferece antes de excluir | `relatorios/service/exportacao-da-organizacao.service.ts`, `lib/zip.ts`, `api/organizacao/exportar` |
+| **Tornar dono e deixar de ser dono**; o dono sai se houver outro dono | `organizacao.service.{tornarDono,deixarDeSerDono}`, `organizacao/equipe.tsx` |
+| **Excluir a própria conta** (regra do dono único no gancho `beforeDelete`) e **trocar o próprio e-mail** (aprova no atual, confirma no novo) | `lib/exclusao-de-conta.ts`, `organizacao/{excluir-conta,trocar-email}.tsx`, DESAFIOS.md 1.50 |
 | **Marca nova** (kit "porta entreaberta") no sistema todo | `layout/marca.tsx`, `docs/marca/` |
 | **Modal "Em breve"** nas funções que dependem de e-mail ou de armazenamento, quando o ambiente não os tem | `lib/email-disponivel.ts`, `lib/armazenamento.ts`, `ui/modal-em-breve.tsx` |
 | **Registro de atividade** (só o dono vê), escrito por gatilho do banco | `modules/auditoria`, `db/sql/auditoria.sql`, migration 0012, DESAFIOS.md 1.44 |

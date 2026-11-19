@@ -23,9 +23,8 @@ banco — em produção, migration no Neon PRIMEIRO, push depois (CLAUDE.md seç
 
 - [ ] **Trocar a senha do `neondb_owner`** no painel do Neon e atualizar o `.env.neon.local`. Ela
       apareceu numa conversa de desenvolvimento.
-- [ ] **Autorizar o `db:migrate` no Neon** que aplica as chaves compostas (item 2.1). Sem
-      migration nova do Drizzle: só refaz `constraints.sql`. Se houver alguma referência cruzada
-      antiga no banco, ele para e avisa — nada é apagado.
+- [x] **Autorizar o `db:migrate` no Neon** das chaves compostas. Rodado em 2026-11-19, sem
+      nenhuma referência cruzada barrando.
 - [ ] **Preencher os dados da empresa** em `src/lib/termos.ts`, objeto `RESPONSAVEL`: razão social,
       CNPJ, endereço, e-mail de privacidade e cidade do foro. **E subir `VERSAO_DOS_TERMOS`** no
       mesmo commit. Isso tira as lacunas das páginas e liga o modal que pede o aceite a quem já tem
@@ -34,9 +33,9 @@ banco — em produção, migration no Neon PRIMEIRO, push depois (CLAUDE.md seç
       do titular que a LGPD exige; os termos e a política já apontam para ele. [R]
 - [ ] **Revisão dos termos e da política por um advogado.** Estão escritos a partir do que o código
       faz; o advogado ajusta a forma. [R]
-- [ ] **Prazo do registro de atividade.** Sugestão: guardar enquanto a organização existir (como
-      hoje) e anonimizar o dado pessoal de quem foi excluído (item 2.1). Alternativa: apagar o que
-      tiver mais de 5 anos. [R]
+- [ ] **Prazo do registro de atividade.** A anonimização de quem foi excluído já está feita
+      (item 2.1). Falta decidir: guardar enquanto a organização existir (como hoje) ou apagar o
+      que tiver mais de 5 anos. [R]
 
 ### 1.2 A VPS — passo a passo em `DEPLOY-VPS.md`, seções 3 e 6
 
@@ -63,6 +62,11 @@ banco — em produção, migration no Neon PRIMEIRO, push depois (CLAUDE.md seç
 - [ ] **Sentry**: ligar? Se sim, entra na lista de fornecedores e na política **antes**. [R]
 - [ ] **Deploy automático na VPS** a cada push (o Actions entra por SSH)? Hoje seria manual.
 - [ ] **Preço e planos** — a landing está sem preço por decisão de 2026-11-11.
+- [ ] **Tabela de pagamento** (`MODELAGEM-DO-BANCO.md`, item 3.1): pagamento numa tabela própria,
+      com vários pagamentos por custo, antes de construir o custo fixo pago mês a mês. Recomendo
+      que sim; destrava o item 2.2 sem duplicar conceito.
+- [ ] **Módulo de Estoque** (`ESTOQUE.md`): as quatro perguntas da seção 8 — dinheiro só
+      informativo, que grupos de item, um estoque ou por lugar, quem registra a sobra.
 
 ---
 
@@ -75,17 +79,15 @@ banco — em produção, migration no Neon PRIMEIRO, push depois (CLAUDE.md seç
       2026-11-19, com teste de isolamento. [R] (P)
 - [x] **Chave estrangeira composta** `(coluna, organizacao_id)` em TODA referência entre tabelas
       de dados (pessoa, local, categoria, canal, evento, campanha), como defesa no banco do item
-      acima. Entregue em 2026-11-19 em `constraints.sql` — **em produção, só vale depois de rodar
-      `db:migrate` no Neon** (o código não depende dela; pode ir antes ou depois do push).
+      acima. Entregue em 2026-11-19 em `constraints.sql`, e aplicada no Neon no mesmo dia.
       DESAFIOS.md 1.49. [R] (M)
-- [ ] **Anonimizar o registro de atividade ao excluir pessoa.** Hoje a ficha inteira (nome,
-      telefone, Pix) fica no registro, que ninguém altera, e desfaz a anonimização. Função
-      `security definer` que troca os campos pessoais por "(anonimizado)" nos registros daquela
-      pessoa; o mesmo para o comprador de venda externa excluída. Teste de integração. [R] (M)
-      [migration]
-- [ ] **Registros de acesso por 6 meses** (Marco Civil, art. 15): usuário, IP e data/hora de cada
-      entrada, gravados no gancho de sessão e apagados aos 6 meses. Depois, atualizar a linha
-      "Acesso e segurança" da política com o prazo exato. [R] (P) [migration]
+- [x] **Anonimizar o registro de atividade ao excluir pessoa** — também a pessoa com custo, que é
+      anonimizada em vez de apagada, e o comprador de venda externa excluída. Gatilho
+      `zz_anonimizar` em `auditoria.sql`, com teste de integração. Entregue em 2026-11-19.
+      DESAFIOS.md 1.50. [R] (M)
+- [x] **Registros de acesso por 6 meses** (Marco Civil, art. 15): `registro_de_acesso`, migration
+      0015, gravado no gancho de sessão e apagado aos 6 meses. A política diz o prazo. Entregue
+      em 2026-11-19. [R] (P)
 - [x] **Ajuda nos campos de dado pessoal**: na chave Pix, "prefira e-mail ou chave aleatória" (a
       chave costuma ser o CPF); nas observações, "não anote documento nem dado sensível".
       Entregue em 2026-11-19. [R] (P)
@@ -93,20 +95,28 @@ banco — em produção, migration no Neon PRIMEIRO, push depois (CLAUDE.md seç
 ### 2.2 Próxima rodada de produto
 
 - [ ] **Custo fixo com pagamento por mês, na fila de Contas a pagar.** Aluguel e contador não têm
-      "pago em novembro" e não aparecem na fila. Tabela `pagamento_recorrente` (uma linha por
-      competência); a fila junta os dois tipos. Ler DESAFIOS.md 1.30 antes: o dinheiro novo entra
-      em todas as somas. [R] (M) [migration]
-- [ ] **Exportar a organização inteira** (cadastros, eventos, custos, receitas) num arquivo só.
-      Portabilidade da LGPD e saída limpa do cliente; hoje só há CSV por evento. [R] (M)
-- [ ] **Excluir a organização oferece exportar antes**, depende do item acima. [R] (P)
-- [ ] **Excluir a própria conta.** Dono único de organização com outros membros precisa passar a
-      posse antes. [R] (M)
-- [x] **Sair de uma organização** (membro que não é dono), em Configurações. Entregue em
+      "pago em novembro" e não aparecem na fila. **Espera a decisão da tabela de pagamento**
+      (1.3, e `MODELAGEM-DO-BANCO.md` 3.1): com ela, a competência do mês é só mais um dono de
+      pagamento, e a fila lê uma tabela só. Ler DESAFIOS.md 1.30 antes. [R] (M) [migration]
+- [x] **Exportar a organização inteira**: .zip com uma planilha por assunto e um `dados.json`
+      (centavos exatos), em Configurações → Segurança e dados. Só o dono. Entregue em
+      2026-11-19. [R] (M)
+- [x] **Excluir a organização oferece exportar antes**, no modal da zona de perigo. Entregue em
       2026-11-19. [R] (P)
-- [ ] **Transferir a posse / segundo dono.** Se o único dono sair da empresa, ninguém mais convida,
-      remove ou exclui. [R] (M)
-- [ ] **Trocar o próprio e-mail**, com confirmação no endereço novo (`changeEmail` do Better
-      Auth). [R] (M)
+- [x] **Excluir a própria conta**, com a senha. Dono único com equipe é recusado (também pela
+      API); sozinho numa organização, ela vai junto, com aviso pelo nome e oferta de exportar.
+      `lib/exclusao-de-conta.ts`. Entregue em 2026-11-19. [R] (M)
+- [x] **Sair de uma organização** (membro que não é dono), em Configurações. Entregue em
+      2026-11-19; desde a mesma data, o dono também sai se houver outro dono. [R] (P)
+- [x] **Transferir a posse**: "Tornar dono" no menu do membro e "Deixar de ser dono" para quem
+      tem outro dono ao lado. Entregue em 2026-11-19. [R] (M)
+- [x] **Trocar o próprio e-mail**: o endereço atual aprova, o novo confirma (`changeEmail` do
+      Better Auth). Entregue em 2026-11-19; sem e-mail no ambiente, abre o "Em breve". [R] (M)
+- [ ] **Migration de limpeza do banco** (`MODELAGEM-DO-BANCO.md` 3.2, 3.4 e 3.6): tirar
+      `comprovante_url` e `percentual_imposto`, percentual em bps inteiro, três índices de chave
+      estrangeira. [R] (P) [migration]
+- [ ] **Módulo de Estoque, fase A** — depois das quatro decisões de `ESTOQUE.md`, seção 8. (M)
+      [migration]
 - [x] **Login abre a última organização usada**, não a primeira. Entregue em 2026-11-19. [F] (P)
 - [x] **Mensagem clara para "muitas tentativas"** nas telas de entrada. Entregue em 2026-11-19.
       [F] (P)
@@ -121,8 +131,9 @@ banco — em produção, migration no Neon PRIMEIRO, push depois (CLAUDE.md seç
 - [x] **Reenviar convite** sem cancelar e convidar de novo. Entregue em 2026-11-19. [R] (P)
 - [ ] **Convite duplicado**: índice único parcial `(organization_id, email) where status =
       'pending'`. [R] (P) [migration]
-- [ ] **Limpeza diária** de sessões expiradas, `rate_limit`, `verification` e convites vencidos. Na
-      VPS, no mesmo cron do backup. [R] (P)
+- [x] **Limpeza** de sessões expiradas, `rate_limit` e `verification`: a cada login, no mesmo
+      gancho do registro de acesso (`lib/limpeza.ts`), sem cron. Convites vencidos ainda ficam.
+      Entregue em 2026-11-19. [R] (P)
 - [ ] **Ver e encerrar sessões abertas** em Configurações. [R] (M)
 - [ ] **Excluir evento rascunho** — se a decisão 1.3 for sim. [R] (P)
 - [ ] **Ctrl+K com mais alvos**: pessoas, categorias e locais pelo nome, e ações. [F] (M)
