@@ -216,7 +216,10 @@ Ele também falha se aparecer um repository novo sem cobertura.
 - `id` uuid com `gen_random_uuid()`. Toda tabela de dados tem `organizacao_id`, `criado_em`,
   `atualizado_em`; toda editável tem `criado_por` e `atualizado_por`.
 - Dinheiro: `bigint`, sufixo `_centavos` obrigatório.
-- Percentual: `numeric(5,2)` — chega como string ('10.00') e vira bps por `bpsDePercentual`.
+- Percentual: `integer` em pontos-base, sufixo `_bps` obrigatório (10% = 1000), desde a migration
+  0016. `bpsDePercentual` sobrou só para a ENTRADA do formulário e para ler o histórico antigo do
+  registro de atividade, onde `percentual` e `percentual_taxa` ainda aparecem como `10.00`.
+- Lista fechada nova: `text` + CHECK, não `enum` do Postgres (`MODELAGEM-DO-BANCO.md` 3.3).
 - Datas com hora: `timestamptz` em UTC. Dia civil: `date`, string `'AAAA-MM-DD'`, nunca `Date`.
 - No TypeScript as chaves são camelCase; `casing: 'snake_case'` faz o mapeamento.
 
@@ -649,7 +652,7 @@ para o sistema rodar fora desta máquina.
 | Peça | Estado |
 |---|---|
 | Site | `https://camarim-demo.vercel.app`, deploy a cada push em `main` |
-| Banco | Neon, **migrations até a 0015** aplicadas, com `rls.sql`, `acesso.sql`, `constraints.sql` e `auditoria.sql` |
+| Banco | Neon, **migrations até a 0017** aplicadas, com `rls.sql`, `acesso.sql`, `constraints.sql` e `auditoria.sql` |
 | E-mail | Resend com subdomínio verificado da empresa do dono do produto; `RESEND_API_KEY` e `EMAIL_REMETENTE` na Vercel. Entrega provada para `delivered@resend.dev` — os modais "Em breve" de e-mail sumiram |
 | Imagens | Vercel Blob `camarim-blob` (GRU1), OIDC com `BLOBCAMARIM_STORE_ID`. Envio, recompressão e exclusão provados no site publicado |
 | Sentry | não ligado (sem DSN) |
@@ -660,6 +663,12 @@ consulta tabela e coluna que só existem depois dela; na ordem inversa, toda tel
 migration rodar. A ordem certa não quebra nada: o código antigo ignora o que é novo no banco.
 A credencial de DDL do Neon fica em `.env.neon.local` (fora do git):
 `set -a; . ./.env.neon.local; set +a; npm run db:migrate`.
+
+**Migration que REMOVE ou renomeia coluna é o caso inverso e vai em DOIS passos** (0016 e 0017):
+primeiro acrescenta, copia e mantém um gatilho-ponte; sobe o código e confirma em `/api/saude`
+(`versao` é o commit publicado); só então remove. Na mesma migration, o código antigo quebraria
+até o deploy terminar. Backup antes (`pg_dump`) e ensaio numa cópia restaurada. O dump do Neon traz
+`SET (pg_attver=...)`, que Postgres comum recusa: filtre essas linhas ao restaurar.
 
 **Termos e política descrevem o que o código FAZ.** Mudou o que se guarda, por quanto tempo ou
 com quem se compartilha (fornecedor novo, Sentry ligado, a VPS)? O texto em `components/legal/`
@@ -721,9 +730,9 @@ sozinha não vai encontrá-los:
 **Não há imposto no sistema**, por decisão do dono do produto (2026-11-12): um percentual sobre a
 receita bruta inteira errava mais do que acertava — ingresso de plataforma já chega líquido, e o
 imposto costuma valer só para algumas receitas. Resultado = receita − custos, margem = resultado
-÷ receita, ponto de equilíbrio sem o termo do imposto. A coluna `evento.percentual_imposto`
-**continua no banco** com o que foi digitado, e nada a lê nem a escreve. Quando voltar, volta
-**por receita**, não por evento — e entra em `calculos.ts` primeiro.
+÷ receita, ponto de equilíbrio sem o termo do imposto. A coluna `evento.percentual_imposto` saiu
+na migration 0017 (o que estava digitado ficou no backup de 2026-11-22, em `migracao/backups/`).
+Quando voltar, volta **por receita**, não por evento — e entra em `calculos.ts` primeiro.
 
 **Toda escolha de cadastro tem a saída "cadastrar novo" ao lado**: quem cria a primeira festa
 de uma conta nova não tem local, categoria nem pessoa, e mandar para Cadastros no meio do
@@ -737,7 +746,7 @@ do cabeçalho cria direto nela.
 
 **Pagamento parcial** é `valor_pago_centavos` com status binário: "Parcial" é DERIVADO (pendente
 com pago > 0) e "em aberto" é devido − pago em toda soma de pendência. **O comprovante é só a
-forma:** o nome do arquivo é gravado, a URL fica nula — upload continua fora do escopo
+forma:** só o nome do arquivo é gravado — upload continua fora do escopo
 (DESAFIOS.md 1.38). **A taxa do canal é informativa**: não entra no resultado (DESAFIOS.md 1.37).
 
 **Fora de escopo por decisão, não por esquecimento:** modal para adicionar custo (o dono do
