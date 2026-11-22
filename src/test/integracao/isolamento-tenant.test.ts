@@ -37,6 +37,7 @@ import * as repoRecorrentes from '@/modules/recorrentes/repository/recorrente.re
 import * as repoCronograma from '@/modules/cronograma/repository/cronograma.repo'
 import * as repoAuditoria from '@/modules/auditoria/repository/auditoria.repo'
 import * as repoAcessos from '@/modules/organizacao/repository/acesso.repo'
+import * as repoEstoque from '@/modules/estoque/repository/estoque.repo'
 import { dadosAnonimizados } from '@/modules/pessoas/domain/pessoa'
 import { registrarAcesso } from '@/lib/registro-de-acesso'
 
@@ -1144,6 +1145,201 @@ describe('acesso por evento', () => {
 })
 
 /**
+ * Estoque (docs/ESTOQUE.md): item e livro de movimentos. O saldo é a soma do
+ * livro, pela função `saldos_de_estoque()`, porque o membro restrito enxerga só
+ * as linhas dos eventos dele e a soma do que ele vê daria um número errado.
+ */
+describe('estoque', () => {
+  let itemA: string
+  let itemB: string
+  let restritoId: string
+  let festaProibidaId: string
+  const comoA = <T>(executar: Parameters<typeof comOrg<T>>[1]) =>
+    comOrg<T>({ organizacaoId: a.organizacaoId, usuarioId: a.usuarioId }, executar)
+  const comoR = <T>(executar: Parameters<typeof comOrg<T>>[1]) =>
+    comOrg<T>({ organizacaoId: a.organizacaoId, usuarioId: restritoId }, executar)
+  const movimento = (
+    itemId: string,
+    tipo: 'compra' | 'sobra' | 'uso' | 'perda' | 'ajuste',
+    quantidade: number,
+    eventoId: string | null = null,
+  ) => ({ itemId, tipo, quantidade, eventoId, dia: '2026-09-12', observacao: null, criadoPor: a.usuarioId })
+
+  beforeAll(async () => {
+    restritoId = await criarUsuario('estoque-restrito')
+    await semEscopo((banco) =>
+      banco.insert(esquema.member).values({ organizationId: a.organizacaoId, userId: restritoId, role: 'member' }),
+    )
+    itemA = await comoA(async (tx) => {
+      const id = await repoEstoque.inserirItem(a.organizacaoId, tx, {
+        nome: 'Vodca A',
+        grupo: 'bebida',
+        unidade: 'garrafa',
+        custoReferenciaCentavos: 8_990,
+        estoqueMinimo: 5,
+        criadoPor: a.usuarioId,
+      })
+      await repoEstoque.inserirMovimento(a.organizacaoId, tx, movimento(id, 'compra', 20))
+      await repoEstoque.inserirMovimento(a.organizacaoId, tx, movimento(id, 'uso', -6, a.eventoId))
+      festaProibidaId = await repoEventos.inserir(a.organizacaoId, tx, {
+        nome: 'Festa fora do acesso',
+        localId: a.localId,
+        dataInicio: new Date('2026-11-11T22:00:00Z'),
+        dataFim: new Date('2026-11-12T05:00:00Z'),
+        capacidade: 100,
+        criadoPor: a.usuarioId,
+      })
+      await repoAcessos.restringir(a.organizacaoId, tx, restritoId, a.usuarioId)
+      await repoAcessos.definirAcesso(a.organizacaoId, tx, {
+        eventoId: a.eventoId,
+        usuarioId: restritoId,
+        papel: 'editor',
+        autorId: a.usuarioId,
+      })
+      return id
+    })
+    itemB = await comOrg({ organizacaoId: b.organizacaoId, usuarioId: b.usuarioId }, (tx) =>
+      repoEstoque.inserirItem(b.organizacaoId, tx, {
+        nome: 'Vodca B',
+        grupo: 'bebida',
+        unidade: 'garrafa',
+        custoReferenciaCentavos: null,
+        estoqueMinimo: null,
+        criadoPor: b.usuarioId,
+      }),
+    )
+  })
+
+  afterAll(async () => {
+    await comoA(async (tx) => {
+      await tx.delete(esquema.movimentoEstoque).where(eq(esquema.movimentoEstoque.organizacaoId, a.organizacaoId))
+      await repoAcessos.liberarTudo(a.organizacaoId, tx, restritoId)
+    })
+    await semEscopo((banco) => banco.execute(sql`delete from "user" where id = ${restritoId}::uuid`))
+  })
+
+  it('a organização B não lê item, saldo nem movimento da A', async () => {
+    const itens = await comOrg(b.organizacaoId, (tx) => repoEstoque.listarItens(b.organizacaoId, tx))
+    expect(itens.map((item) => item.id)).toEqual([itemB])
+
+    const forcado = await comOrg(b.organizacaoId, (tx) => repoEstoque.itemPorId(a.organizacaoId, tx, itemA))
+    expect(forcado).toBeNull()
+    const livro = await comOrg(b.organizacaoId, (tx) =>
+      repoEstoque.movimentosDoItem(a.organizacaoId, tx, itemA),
+    )
+    expect(livro).toHaveLength(0)
+    const saldos = await comOrg(b.organizacaoId, (tx) =>
+      tx.execute(sql`select item_id from public.saldos_de_estoque()`),
+    )
+    expect(saldos.rows.map((linha) => linha.item_id)).not.toContain(itemA)
+  })
+
+  it('o saldo é a soma do livro', async () => {
+    const item = await comoA((tx) => repoEstoque.itemPorId(a.organizacaoId, tx, itemA))
+    expect(item?.saldo).toBe(14)
+  })
+
+  it('movimento não cita item nem evento de outra organização', async () => {
+    const comItemAlheio = await comOrg({ organizacaoId: b.organizacaoId, usuarioId: b.usuarioId }, (tx) =>
+      repoEstoque.inserirMovimento(b.organizacaoId, tx, { ...movimento(itemA, 'compra', 1), criadoPor: b.usuarioId }),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(comItemAlheio)).toBe('23503')
+
+    const comEventoAlheio = await comOrg({ organizacaoId: b.organizacaoId, usuarioId: b.usuarioId }, (tx) =>
+      repoEstoque.inserirMovimento(b.organizacaoId, tx, {
+        ...movimento(itemB, 'sobra', 1, a.eventoId),
+        criadoPor: b.usuarioId,
+      }),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(comEventoAlheio)).toBe('23503')
+  })
+
+  it('o banco recusa o sinal errado e festa em movimento que não é da folha', async () => {
+    for (const errado of [
+      movimento(itemA, 'compra', -1),
+      movimento(itemA, 'uso', 1),
+      movimento(itemA, 'ajuste', 0),
+      movimento(itemA, 'compra', 1, a.eventoId),
+    ]) {
+      const erro = await comoA((tx) => repoEstoque.inserirMovimento(a.organizacaoId, tx, errado)).catch(
+        (capturado: unknown) => capturado,
+      )
+      expect(codigoDoErro(erro)).toBe('23514')
+    }
+  })
+
+  it('a folha tem uma linha por item e tipo em cada festa', async () => {
+    const erro = await comoA((tx) =>
+      repoEstoque.inserirMovimento(a.organizacaoId, tx, movimento(itemA, 'uso', -1, a.eventoId)),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(erro)).toBe('23505')
+  })
+
+  it('item com histórico não se apaga por fora do service', async () => {
+    const erro = await comoA((tx) => repoEstoque.excluirItem(a.organizacaoId, tx, itemA)).catch(
+      (capturado: unknown) => capturado,
+    )
+    expect(codigoDoErro(erro)).toBe('23503')
+  })
+
+  it('o restrito vê o saldo inteiro e só as linhas da festa dele', async () => {
+    const [item] = await comoR((tx) => repoEstoque.listarItens(a.organizacaoId, tx))
+    expect(item?.saldo).toBe(14)
+    const livro = await comoR((tx) => repoEstoque.movimentosDoItem(a.organizacaoId, tx, itemA))
+    expect(livro.map((linha) => linha.tipo)).toEqual(['uso'])
+  })
+
+  it('o editor restrito grava na própria festa e em nenhum outro lugar', async () => {
+    await comoR((tx) =>
+      repoEstoque.inserirMovimento(a.organizacaoId, tx, {
+        ...movimento(itemA, 'sobra', 2, a.eventoId),
+        criadoPor: restritoId,
+      }),
+    )
+    for (const proibido of [
+      movimento(itemA, 'sobra', 1, festaProibidaId),
+      movimento(itemA, 'compra', 1),
+    ]) {
+      const erro = await comoR((tx) =>
+        repoEstoque.inserirMovimento(a.organizacaoId, tx, { ...proibido, criadoPor: restritoId }),
+      ).catch((capturado: unknown) => capturado)
+      expect(codigoDoErro(erro)).toBe('42501')
+    }
+    const editarCadastro = await comoR((tx) =>
+      repoEstoque.atualizarItem(a.organizacaoId, tx, itemA, { nome: 'hackeado', atualizadoPor: restritoId }),
+    )
+    expect(editarCadastro).toBe(false)
+  })
+
+  it('excluir a organização leva item e livro juntos', async () => {
+    const orgId = await semEscopo(async (banco) => {
+      const [org] = await banco
+        .insert(esquema.organization)
+        .values({ name: `Org estoque ${sufixo}`, slug: `org-estoque-${sufixo}` })
+        .returning({ id: esquema.organization.id })
+      if (!org) throw new Error('não criou organização')
+      return org.id
+    })
+    await comOrg(orgId, async (tx) => {
+      const id = await repoEstoque.inserirItem(orgId, tx, {
+        nome: 'Cerveja',
+        grupo: 'bebida',
+        unidade: 'lata',
+        custoReferenciaCentavos: null,
+        estoqueMinimo: null,
+        criadoPor: a.usuarioId,
+      })
+      await repoEstoque.inserirMovimento(orgId, tx, movimento(id, 'compra', 3))
+    })
+    await semEscopo((banco) => banco.execute(sql`delete from organization where id = ${orgId}::uuid`))
+    const restaram = await semEscopo((banco) =>
+      banco.execute(sql`select 1 from organization where id = ${orgId}::uuid`),
+    )
+    expect(restaram.rows).toHaveLength(0)
+  })
+})
+
+/**
  * Guarda-corpo do próprio teste.
  *
  * Sem isto, um módulo novo entra no projeto com repository descoberto e o CI
@@ -1163,6 +1359,7 @@ describe('cobertura', () => {
     'locais/repository/local.repo.ts',
     'auditoria/repository/auditoria.repo.ts',
     'organizacao/repository/acesso.repo.ts',
+    'estoque/repository/estoque.repo.ts',
   ]
 
   it('todo repository do projeto está coberto por este teste', () => {

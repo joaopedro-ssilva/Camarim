@@ -142,6 +142,7 @@ export const getContextoOrg = cache(async (): Promise<ContextoOrg> => {
         mostrarPontoDeEquilibrio: perfilOrganizacao.mostrarPontoDeEquilibrio,
         mostrarComparativo: perfilOrganizacao.mostrarComparativo,
         mostrarMensal: perfilOrganizacao.mostrarMensal,
+        mostrarEstoque: perfilOrganizacao.mostrarEstoque,
         mostrarPessoaNoCusto: perfilOrganizacao.mostrarPessoaNoCusto,
         onboardingEm: perfilOrganizacao.onboardingEm,
       })

@@ -37,6 +37,8 @@ import {
   ROTULO_STATUS_PAGAMENTO,
   ROTULO_TIPO_VALOR,
 } from '@/modules/custos/schema'
+import { ROTULO_GRUPO, ROTULO_MOVIMENTO, ROTULO_UNIDADE } from '@/modules/estoque/schema'
+import * as servicoDeEstoque from '@/modules/estoque/service/estoque.service'
 import { ROTULO_STATUS } from '@/modules/eventos/schema'
 import { ROTULO_TIPO } from '@/modules/pessoas/schema'
 import { ROTULO_CENARIO_RECEITA } from '@/modules/receitas/schema'
@@ -79,14 +81,16 @@ export async function exportarOrganizacao(): Promise<ZipExportado> {
   const contexto = await contextoComPermissao('exportar_organizacao')
   const fuso = contexto.timezone
 
-  const [eventos, pessoas, categorias, locais, canais, recorrentes] = await Promise.all([
+  const [eventos, pessoas, categorias, locais, canais, recorrentes, estoque] = await Promise.all([
     servicoDeEventos.listar({ incluirArquivados: true }),
     servicoDePessoas.listar({ incluirInativas: true }),
     servicoDeCategorias.listar({ incluirInativas: true }),
     servicoDeLocais.listar({ incluirInativos: true }),
     servicoDeCanais.listar({ incluirInativos: true }),
     servicoDeRecorrentes.listar({ incluirInativos: true }),
+    servicoDeEstoque.paraExportacao(),
   ])
+  const nomeDoItem = new Map(estoque.itens.map((item) => [item.id, item]))
 
   // Um evento por vez: cada leitura abre a própria transação, e uma organização
   // com duzentas festas não precisa de seiscentas conexões ao mesmo tempo.
@@ -246,6 +250,30 @@ export async function exportarOrganizacao(): Promise<ZipExportado> {
         ['Observação', (p) => p.observacao],
       ]),
     },
+    {
+      nome: 'estoque.csv',
+      conteudo: planilha(estoque.itens, [
+        ['Item', (i) => i.nome],
+        ['Grupo', (i) => ROTULO_GRUPO[i.grupo]],
+        ['Saldo', (i) => i.saldo],
+        ['Unidade', (i) => ROTULO_UNIDADE[i.unidade].um],
+        ['Mínimo', (i) => i.estoqueMinimo],
+        ['Preço de referência', (i) => dinheiro(i.custoReferenciaCentavos)],
+        ['Ativo', (i) => simNao(i.ativo)],
+      ]),
+    },
+    {
+      nome: 'movimentos-de-estoque.csv',
+      conteudo: planilha(estoque.movimentos, [
+        ['Dia', (m) => dataParaCsv(m.dia)],
+        ['Item', (m) => nomeDoItem.get(m.itemId)?.nome],
+        ['Movimento', (m) => ROTULO_MOVIMENTO[m.tipo]],
+        ['Quantidade', (m) => m.quantidade],
+        ['Festa', (m) => m.eventoNome],
+        ['Observação', (m) => m.observacao],
+        ['Quem lançou', (m) => m.autorNome],
+      ]),
+    },
   ]
 
   const nomeDaOrganizacao = contexto.nomeFantasia ?? contexto.nomeOrganizacao
@@ -263,6 +291,7 @@ export async function exportarOrganizacao(): Promise<ZipExportado> {
     locais,
     canais,
     custosFixos: recorrentes,
+    estoque,
     eventos: detalhes.map((d) => ({
       ...eventoDigitado(d.evento),
       custos: d.custos,
@@ -275,7 +304,8 @@ export async function exportarOrganizacao(): Promise<ZipExportado> {
     `Dados de ${nomeDaOrganizacao}, exportados em ${dataParaCsv(hoje)}.`,
     '',
     'As planilhas (.csv) abrem com duplo clique no Excel ou no Google Planilhas:',
-    'eventos, custos, receitas, custos fixos, pessoas, categorias, locais, canais e divulgação.',
+    'eventos, custos, receitas, custos fixos, pessoas, categorias, locais, canais, divulgação',
+    'e estoque (o saldo de cada item e todos os movimentos).',
     'Valores em reais, no formato 1.234,56.',
     '',
     'O arquivo dados.json tem tudo, junto, para outro sistema importar.',

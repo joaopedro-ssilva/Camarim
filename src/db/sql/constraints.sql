@@ -89,6 +89,8 @@ alter table public.campanha drop constraint if exists campanha_evento_da_organiz
 alter table public.post_planejado drop constraint if exists post_planejado_campanha_da_organizacao;
 alter table public.post_planejado drop constraint if exists post_planejado_canal_da_organizacao;
 alter table public.custo_recorrente drop constraint if exists custo_recorrente_categoria_da_organizacao;
+alter table public.movimento_estoque drop constraint if exists movimento_estoque_item_da_organizacao;
+alter table public.movimento_estoque drop constraint if exists movimento_estoque_evento_da_organizacao;
 
 
 -- Liberação de acesso aponta para evento DA MESMA organização. A chave
@@ -168,3 +170,54 @@ alter table public.post_planejado add constraint post_planejado_canal_da_organiz
 
 alter table public.custo_recorrente add constraint custo_recorrente_categoria_da_organizacao
   foreign key (categoria_id, organizacao_id) references public.categoria (id, organizacao_id);
+
+-- ---------------------------------------------------------------------------
+-- Estoque (migration 0018, docs/ESTOQUE.md). Listas fechadas em text + CHECK.
+-- ---------------------------------------------------------------------------
+alter table public.item_estoque drop constraint if exists item_estoque_grupo_valido;
+alter table public.item_estoque add constraint item_estoque_grupo_valido
+  check (grupo in ('bebida', 'descartavel', 'outro'));
+
+alter table public.item_estoque drop constraint if exists item_estoque_unidade_valida;
+alter table public.item_estoque add constraint item_estoque_unidade_valida
+  check (unidade in ('garrafa', 'lata', 'fardo', 'caixa', 'pacote', 'unidade'));
+
+alter table public.item_estoque drop constraint if exists item_estoque_numeros_validos;
+alter table public.item_estoque add constraint item_estoque_numeros_validos
+  check (
+    (custo_referencia_centavos is null or custo_referencia_centavos >= 0)
+    and (estoque_minimo is null or estoque_minimo >= 0)
+  );
+
+alter table public.item_estoque drop constraint if exists item_estoque_id_organizacao_unico;
+alter table public.item_estoque add constraint item_estoque_id_organizacao_unico
+  unique (id, organizacao_id);
+
+-- O sinal é parte do tipo: entrada soma, saída subtrai, contagem vai para os dois
+-- lados. É o que impede uma "compra" de tirar garrafa do saldo por bug de tela.
+alter table public.movimento_estoque drop constraint if exists movimento_estoque_tipo_e_sinal;
+alter table public.movimento_estoque add constraint movimento_estoque_tipo_e_sinal
+  check (
+    (tipo in ('compra', 'sobra') and quantidade > 0)
+    or (tipo in ('uso', 'perda') and quantidade < 0)
+    or (tipo = 'ajuste' and quantidade <> 0)
+  );
+
+-- Festa só em `uso` e `sobra`. Sem exigir o contrário: se um dia o evento for
+-- excluído, o `set null` abaixo guarda o movimento, e o saldo não muda.
+alter table public.movimento_estoque drop constraint if exists movimento_estoque_evento_so_na_folha;
+alter table public.movimento_estoque add constraint movimento_estoque_evento_so_na_folha
+  check (evento_id is null or tipo in ('uso', 'sobra'));
+
+-- A folha da festa tem UMA linha por item e tipo: salvar de novo corrige a linha
+-- em vez de somar outra por cima.
+create unique index if not exists movimento_estoque_folha_unica
+  on public.movimento_estoque (organizacao_id, evento_id, item_id, tipo)
+  where evento_id is not null;
+
+alter table public.movimento_estoque add constraint movimento_estoque_item_da_organizacao
+  foreign key (item_id, organizacao_id) references public.item_estoque (id, organizacao_id)
+  deferrable initially deferred;
+alter table public.movimento_estoque add constraint movimento_estoque_evento_da_organizacao
+  foreign key (evento_id, organizacao_id) references public.evento (id, organizacao_id)
+  on delete set null (evento_id);

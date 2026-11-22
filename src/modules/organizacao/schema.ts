@@ -126,6 +126,11 @@ export const ROTULO_AJUSTE: Record<
     consequencia:
       'Esconde a tela Mensal e os custos recorrentes — aluguel, contador, salário. Desligue se você não tem custo que corre fora das festas.',
   },
+  mostrarEstoque: {
+    titulo: 'Estoque',
+    consequencia:
+      'Esconde a tela Estoque e a folha de sobras do evento. Desligue se não guarda bebida de uma festa para a outra. O que foi lançado fica guardado.',
+  },
   mostrarPessoaNoCusto: {
     titulo: 'Pessoa na linha de custo',
     consequencia:

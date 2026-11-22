@@ -179,6 +179,13 @@ describe('formatarValor', () => {
     expect(formatarValor('canal_post', 'percentual_taxa', '10.00', opcoes)).toBe('10,00%')
   })
 
+  it('estoque fala a língua do estoque', () => {
+    expect(formatarValor('movimento_estoque', 'tipo', 'sobra', opcoes)).toBe('Sobra de festa')
+    expect(formatarValor('canal_post', 'tipo', 'venda', opcoes)).not.toBe('venda')
+    expect(formatarValor('item_estoque', 'grupo', 'descartavel', opcoes)).toBe('Descartável')
+    expect(formatarValor('item_estoque', 'unidade', 'garrafa', opcoes)).toBe('garrafa')
+  })
+
   it('coluna em pontos-base (desde a migration 0016): 1000 é 10%', () => {
     expect(formatarValor('canal_post', 'taxa_bps', 1000, opcoes)).toBe('10,00%')
     expect(formatarValor('custo_evento', 'percentual_bps', 750, opcoes)).toBe('7,50%')

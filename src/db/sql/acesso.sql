@@ -109,8 +109,25 @@ as $fn$
     )
 $fn$;
 
+-- O saldo de cada item, somado do livro inteiro (docs/ESTOQUE.md). `security
+-- definer` porque o membro restrito só enxerga os movimentos dos SEUS eventos, e
+-- a soma das linhas visíveis daria um saldo errado na folha de sobras. Devolve só
+-- o total por item, e só da organização desta transação: nenhuma linha do livro.
+create or replace function public.saldos_de_estoque()
+returns table (item_id uuid, saldo bigint, ultimo_dia date)
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $fn$
+  select m.item_id, sum(m.quantidade)::bigint, max(m.dia)
+  from public.movimento_estoque m
+  where m.organizacao_id = nullif(current_setting('app.organizacao_id', true), '')::uuid
+  group by m.item_id
+$fn$;
+
 -- O EXECUTE fica com todo mundo, de propósito: a policy roda a função com o
--- papel de quem consulta, e as quatro só respondem sobre a própria transação
+-- papel de quem consulta, e todas só respondem sobre a própria transação
 -- (quem sou eu, nesta organização). Não há o que vazar chamando-as à mão.
 
 -- ---------------------------------------------------------------------------
@@ -126,12 +143,15 @@ declare
     'custo_evento', 'public.papel_no_evento(evento_id)',
     'receita_evento', 'public.papel_no_evento(evento_id)',
     'campanha', 'public.papel_no_evento(evento_id)',
-    'post_planejado', 'public.papel_na_campanha(campanha_id)'
+    'post_planejado', 'public.papel_na_campanha(campanha_id)',
+    -- Movimento sem festa (compra, perda, contagem) dá papel nulo: o restrito
+    -- não vê nem grava. Na folha do evento dele, vale o papel naquele evento.
+    'movimento_estoque', 'public.papel_no_evento(evento_id)'
   );
   -- Cadastros e perfil: o membro restrito LÊ (escolhe a categoria do custo, vê
   -- o nome do local) e não escreve.
   so_leitura constant text[] := array[
-    'categoria', 'pessoa', 'local', 'canal_post', 'perfil_organizacao'
+    'categoria', 'pessoa', 'local', 'canal_post', 'perfil_organizacao', 'item_estoque'
   ];
   -- Fora da varredura: têm regra própria logo abaixo.
   proprias constant text[] := array['acesso_a_evento', 'membro_restrito', 'registro_de_alteracao'];

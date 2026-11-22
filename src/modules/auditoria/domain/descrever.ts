@@ -26,6 +26,12 @@ import {
 import { ROTULO_NATUREZA, ROTULO_USO } from '@/modules/categorias/schema'
 import { ROTULO_TIPO_CANAL } from '@/modules/canais/schema'
 import { ROTULO_TIPO } from '@/modules/pessoas/schema'
+import {
+  ROTULO_GRUPO,
+  ROTULO_MOVIMENTO,
+  ROTULO_UNIDADE,
+  type Unidade,
+} from '@/modules/estoque/schema'
 import { ROTULO_AJUSTE, ROTULO_FUSO, ROTULO_PAPEL_NO_EVENTO } from '@/modules/organizacao/schema'
 import type { AcaoRegistrada } from '../schema'
 
@@ -65,6 +71,8 @@ const COISA: Record<string, string> = {
   campanha: 'a campanha',
   post_planejado: 'o post',
   custo_recorrente: 'a conta fixa',
+  item_estoque: 'o item de estoque',
+  movimento_estoque: 'o estoque de',
 }
 
 const VERBO: Record<AcaoRegistrada, string> = {
@@ -122,6 +130,12 @@ const CAMPO: Record<string, string> = {
   // o histórico gravado antes dela.
   percentual_bps: 'Percentual',
   taxa_bps: 'Taxa',
+  grupo: 'Grupo',
+  unidade: 'Unidade',
+  custo_referencia_centavos: 'Preço de referência',
+  estoque_minimo: 'Estoque mínimo',
+  quantidade: 'Quantidade',
+  dia: 'Dia',
   titulo: 'Título',
   data_hora: 'Data e hora',
   dia_vencimento: 'Dia do vencimento',
@@ -143,6 +157,7 @@ const ESCONDIDOS = new Set([
   'id',
   'evento_id',
   'campanha_id',
+  'item_id',
   'comprovante_url',
   'percentual_imposto',
   'organization_id',
@@ -225,7 +240,13 @@ export function formatarValor(
   if (campo === 'forma_pagamento') return deMapa(ROTULO_FORMA_PAGAMENTO, valor)
   if (campo === 'natureza') return deMapa(ROTULO_NATUREZA, valor)
   if (campo === 'uso') return deMapa(ROTULO_USO, valor)
-  if (campo === 'tipo') return deMapa(ROTULO_TIPO_CANAL, valor)
+  if (campo === 'tipo') {
+    return deMapa(tabela === 'movimento_estoque' ? ROTULO_MOVIMENTO : ROTULO_TIPO_CANAL, valor)
+  }
+  if (campo === 'grupo') return deMapa(ROTULO_GRUPO, valor)
+  if (campo === 'unidade' && typeof valor === 'string' && valor in ROTULO_UNIDADE) {
+    return ROTULO_UNIDADE[valor as Unidade].um
+  }
   if (campo === 'timezone') return deMapa(ROTULO_FUSO, valor)
   if (campo === 'role') {
     return typeof valor === 'string' && ehPapelValido(valor) ? ROTULO_PAPEL[valor] : String(valor)
@@ -262,6 +283,7 @@ function camposDeResumo(tabela: string, linha: Record<string, unknown>): string[
   if (tabela === 'member' && linha.role) campos.push('role')
   if (tabela === 'invitation' && linha.role) campos.push('role')
   if (tabela === 'acesso_a_evento' && linha.papel) campos.push('papel')
+  if (tabela === 'movimento_estoque') campos.push('tipo', 'quantidade')
   return campos
 }
 

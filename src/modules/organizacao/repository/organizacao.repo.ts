@@ -33,6 +33,7 @@ export async function obterPerfil(
       mostrarPontoDeEquilibrio: perfilOrganizacao.mostrarPontoDeEquilibrio,
       mostrarComparativo: perfilOrganizacao.mostrarComparativo,
       mostrarMensal: perfilOrganizacao.mostrarMensal,
+      mostrarEstoque: perfilOrganizacao.mostrarEstoque,
       mostrarPessoaNoCusto: perfilOrganizacao.mostrarPessoaNoCusto,
       onboardingEm: perfilOrganizacao.onboardingEm,
     })

@@ -28,6 +28,7 @@ export const NOMES_DE_AJUSTE = [
   'mostrarPontoDeEquilibrio',
   'mostrarComparativo',
   'mostrarMensal',
+  'mostrarEstoque',
   'mostrarPessoaNoCusto',
 ] as const
 
@@ -54,6 +55,7 @@ export const AJUSTES_PADRAO: AjustesDeTela = {
   mostrarPontoDeEquilibrio: true,
   mostrarComparativo: true,
   mostrarMensal: true,
+  mostrarEstoque: true,
   mostrarPessoaNoCusto: true,
 }
 

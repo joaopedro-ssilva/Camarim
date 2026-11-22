@@ -140,6 +140,9 @@ begin
   -- Liberação de acesso fala de uma PESSOA: o rótulo é o nome dela.
   if tg_table_name in ('acesso_a_evento', 'membro_restrito') then
     select name into v_rotulo from "user" where id = (completo->>'usuario_id')::uuid;
+  elsif tg_table_name = 'movimento_estoque' then
+    -- O movimento não tem nome: quem o identifica no histórico é o item.
+    select nome into v_rotulo from item_estoque where id = (completo->>'item_id')::uuid;
   else
     v_rotulo := coalesce(completo->>'nome', completo->>'descricao', completo->>'titulo');
   end if;

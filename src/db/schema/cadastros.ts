@@ -73,6 +73,7 @@ export const perfilOrganizacao = pgTable('perfil_organizacao', {
   mostrarPontoDeEquilibrio: boolean('mostrar_ponto_de_equilibrio').notNull().default(true),
   mostrarComparativo: boolean('mostrar_comparativo').notNull().default(true),
   mostrarMensal: boolean('mostrar_mensal').notNull().default(true),
+  mostrarEstoque: boolean('mostrar_estoque').notNull().default(true),
   /** A coluna Pessoa na grade de custos. Vazia em bebida, estrutura e taxas. */
   mostrarPessoaNoCusto: boolean('mostrar_pessoa_no_custo').notNull().default(true),
 

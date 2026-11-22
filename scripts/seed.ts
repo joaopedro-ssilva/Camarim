@@ -21,7 +21,7 @@
  */
 import './env'
 import { bancoEhLocal } from './env'
-import { eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 
 if (!bancoEhLocal() && process.env.CONFIRMAR_SEED !== 'sim') {
   console.error(
@@ -37,7 +37,7 @@ const { db, pool } = await import('../src/db/index')
 const { comOrg, semEscopo } = await import('../src/db/escopo')
 const esquema = await import('../src/db/schema')
 const { auth } = await import('../src/lib/auth')
-const { localParaUtc, somarDias, hojeISO } = await import('../src/lib/dates')
+const { dataISODeInstante, localParaUtc, somarDias, hojeISO } = await import('../src/lib/dates')
 const { bpsDePercentual } = await import('../src/lib/money')
 
 const EMAIL = 'demo@camarim.local'
@@ -515,6 +515,8 @@ async function principal(): Promise<void> {
       // Filhos antes dos pais, e cadastros por último: custo, receita e post
       // seguram categoria, pessoa, local e canal com `restrict`. Tudo dentro da
       // mesma transação do seed — se a carga nova falhar, a antiga volta.
+      await tx.delete(esquema.movimentoEstoque).where(eq(esquema.movimentoEstoque.organizacaoId, organizacaoId))
+      await tx.delete(esquema.itemEstoque).where(eq(esquema.itemEstoque.organizacaoId, organizacaoId))
       await tx.delete(esquema.postPlanejado).where(eq(esquema.postPlanejado.organizacaoId, organizacaoId))
       await tx.delete(esquema.campanha).where(eq(esquema.campanha.organizacaoId, organizacaoId))
       await tx.delete(esquema.custoEvento).where(eq(esquema.custoEvento.organizacaoId, organizacaoId))
@@ -791,6 +793,69 @@ async function principal(): Promise<void> {
     }
 
     console.log(`→ ${RECORRENTES.length} custos recorrentes`)
+
+    // ---- estoque -----------------------------------------------------------
+    // Um item abaixo do mínimo e um sem estoque, para as três situações da tela
+    // existirem, e a folha da festa realizada mais recente preenchida.
+    const [ultimaRealizada] = await tx
+      .select({ id: esquema.evento.id, dataInicio: esquema.evento.dataInicio })
+      .from(esquema.evento)
+      .where(and(eq(esquema.evento.organizacaoId, organizacaoId), eq(esquema.evento.status, 'realizado')))
+      .orderBy(desc(esquema.evento.dataInicio))
+      .limit(1)
+    const diaDaFesta = ultimaRealizada
+      ? dataISODeInstante(ultimaRealizada.dataInicio, TIMEZONE)
+      : somarDias(hoje, -14)
+    const ITENS_DE_ESTOQUE = [
+      { nome: 'Vodca 1L', grupo: 'bebida', unidade: 'garrafa', preco: 62.9, minimo: 6, comprou: 24, levou: 18, sobrou: 5 },
+      { nome: 'Gin 750ml', grupo: 'bebida', unidade: 'garrafa', preco: 79.9, minimo: 4, comprou: 8, levou: 8, sobrou: 1 },
+      { nome: 'Cerveja lata 350ml', grupo: 'bebida', unidade: 'fardo', preco: 42, minimo: 5, comprou: 30, levou: 22, sobrou: 3 },
+      { nome: 'Energético 250ml', grupo: 'bebida', unidade: 'caixa', preco: 96, minimo: null, comprou: 6, levou: 6, sobrou: 0 },
+      { nome: 'Copo descartável 400ml', grupo: 'descartavel', unidade: 'pacote', preco: 18.5, minimo: 10, comprou: 40, levou: 12, sobrou: 2 },
+      { nome: 'Pulseira de acesso', grupo: 'outro', unidade: 'pacote', preco: null, minimo: null, comprou: 5, levou: 0, sobrou: 0 },
+    ] as const
+    for (const dados of ITENS_DE_ESTOQUE) {
+      const [item] = await tx
+        .insert(esquema.itemEstoque)
+        .values({
+          organizacaoId,
+          nome: dados.nome,
+          grupo: dados.grupo,
+          unidade: dados.unidade,
+          custoReferenciaCentavos: dados.preco === null ? null : reais(dados.preco),
+          estoqueMinimo: dados.minimo,
+          criadoPor: usuarioId,
+          atualizadoPor: usuarioId,
+        })
+        .returning({ id: esquema.itemEstoque.id })
+      if (!item) throw new Error(`não consegui criar o item "${dados.nome}"`)
+      const base = { organizacaoId, itemId: item.id, criadoPor: usuarioId, atualizadoPor: usuarioId }
+      await tx.insert(esquema.movimentoEstoque).values({
+        ...base,
+        tipo: 'compra',
+        quantidade: dados.comprou,
+        dia: somarDias(diaDaFesta, -3),
+      })
+      if (ultimaRealizada && dados.levou > 0) {
+        await tx.insert(esquema.movimentoEstoque).values({
+          ...base,
+          tipo: 'uso',
+          quantidade: -dados.levou,
+          eventoId: ultimaRealizada.id,
+          dia: diaDaFesta,
+        })
+      }
+      if (ultimaRealizada && dados.sobrou > 0) {
+        await tx.insert(esquema.movimentoEstoque).values({
+          ...base,
+          tipo: 'sobra',
+          quantidade: dados.sobrou,
+          eventoId: ultimaRealizada.id,
+          dia: diaDaFesta,
+        })
+      }
+    }
+    console.log(`→ ${ITENS_DE_ESTOQUE.length} itens de estoque`)
   })
 
   console.log('\n✓ seed pronto')
