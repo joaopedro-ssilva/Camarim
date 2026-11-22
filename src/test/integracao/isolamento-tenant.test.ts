@@ -1311,6 +1311,54 @@ describe('estoque', () => {
     expect(editarCadastro).toBe(false)
   })
 
+  it('o editor restrito paga conta da festa dele, e nem a de outra festa nem custo fixo', async () => {
+    const pagamentoDe = (custoId: string) => ({
+      valorCentavos: 1_000,
+      dia: '2026-09-10',
+      forma: 'pix' as const,
+      comprovanteNome: null,
+      quita: false,
+      criadoPor: restritoId,
+    })
+    const custoProibido = await comoA((tx) =>
+      repoCustos.inserir(a.organizacaoId, tx, {
+        eventoId: festaProibidaId,
+        categoriaId: a.categoriaCustoId,
+        pessoaId: null,
+        descricao: 'conta de outra festa',
+        tipoValor: 'fixo',
+        valorOrcadoCentavos: 5_000,
+        percentualBps: 0,
+        ordem: 0,
+        criadoPor: a.usuarioId,
+      }),
+    )
+
+    await comoR((tx) =>
+      repoCustos.inserirPagamento(a.organizacaoId, tx, a.custoId, pagamentoDe(a.custoId)),
+    )
+    const naOutraFesta = await comoR((tx) =>
+      repoCustos.inserirPagamento(a.organizacaoId, tx, custoProibido, pagamentoDe(custoProibido)),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(naOutraFesta)).toBe('42501')
+
+    const noFixo = await comoR((tx) =>
+      tx.insert(esquema.pagamento).values({
+        organizacaoId: a.organizacaoId,
+        custoRecorrenteId: a.recorrenteId,
+        competencia: '2026-09-01',
+        valorCentavos: 1_000,
+        dia: '2026-09-10',
+      }),
+    ).catch((capturado: unknown) => capturado)
+    expect(codigoDoErro(noFixo)).toBe('42501')
+
+    await comoA(async (tx) => {
+      await tx.delete(esquema.pagamento).where(eq(esquema.pagamento.custoEventoId, a.custoId))
+      await repoCustos.excluir(a.organizacaoId, tx, custoProibido)
+    })
+  })
+
   it('excluir a organização leva item e livro juntos', async () => {
     const orgId = await semEscopo(async (banco) => {
       const [org] = await banco
@@ -1336,6 +1384,134 @@ describe('estoque', () => {
       banco.execute(sql`select 1 from organization where id = ${orgId}::uuid`),
     )
     expect(restaram.rows).toHaveLength(0)
+  })
+})
+
+describe('livro de pagamentos', () => {
+  const dados = (valorCentavos: number, forma: 'pix' | 'dinheiro', quita = false) => ({
+    valorCentavos,
+    dia: '2026-09-10',
+    forma,
+    comprovanteNome: null,
+    quita,
+    criadoPor: a.usuarioId,
+  })
+
+  async function custoNovo(descricao: string) {
+    return comOrg(a.organizacaoId, (tx) =>
+      repoCustos.inserir(a.organizacaoId, tx, {
+        eventoId: a.eventoId,
+        categoriaId: a.categoriaCustoId,
+        pessoaId: null,
+        descricao,
+        tipoValor: 'fixo',
+        valorOrcadoCentavos: 100_000,
+        percentualBps: 0,
+        ordem: 99,
+        criadoPor: a.usuarioId,
+      }),
+    )
+  }
+
+  const erroDe = (promessa: Promise<unknown>) =>
+    promessa.then(
+      () => null,
+      (erro: unknown) => {
+        const causa = (erro as { cause?: { code?: string }; code?: string })
+        return causa.cause?.code ?? causa.code ?? 'sem código'
+      },
+    )
+
+  it('dois pagamentos ficam os dois, e a linha do custo resume a soma e a última forma', async () => {
+    const custoId = await custoNovo('sinal e resto')
+    const linha = await comOrg(a.organizacaoId, async (tx) => {
+      await repoCustos.inserirPagamento(a.organizacaoId, tx, custoId, dados(40_000, 'pix'))
+      await repoCustos.inserirPagamento(a.organizacaoId, tx, custoId, {
+        ...dados(60_000, 'dinheiro', true),
+        dia: '2026-09-12',
+      })
+      return repoCustos.porId(a.organizacaoId, tx, custoId)
+    })
+    expect(linha?.pagamentos.map((item) => item.valorCentavos)).toEqual([40_000, 60_000])
+    expect(linha?.valorPagoCentavos).toBe(100_000)
+    expect(linha?.formaPagamento).toBe('dinheiro')
+
+    const depois = await comOrg(a.organizacaoId, async (tx) => {
+      await repoCustos.excluirQuitacao(a.organizacaoId, tx, custoId)
+      return repoCustos.porId(a.organizacaoId, tx, custoId)
+    })
+    expect(depois?.valorPagoCentavos).toBe(40_000)
+    expect(depois?.formaPagamento).toBe('pix')
+    await comOrg(a.organizacaoId, (tx) => repoCustos.excluir(a.organizacaoId, tx, custoId))
+  })
+
+  it('uma conta se encerra uma vez só', async () => {
+    const custoId = await custoNovo('quita duas vezes')
+    await comOrg(a.organizacaoId, (tx) =>
+      repoCustos.inserirPagamento(a.organizacaoId, tx, custoId, dados(100_000, 'pix', true)),
+    )
+    const codigo = await erroDe(
+      comOrg(a.organizacaoId, (tx) =>
+        repoCustos.inserirPagamento(a.organizacaoId, tx, custoId, dados(100_000, 'pix', true)),
+      ),
+    )
+    expect(codigo).toBe('23505')
+    await comOrg(a.organizacaoId, (tx) => repoCustos.excluir(a.organizacaoId, tx, custoId))
+  })
+
+  it('a organização B não lê nem aponta para a conta da A', async () => {
+    const custoId = await custoNovo('conta da A')
+    await comOrg(a.organizacaoId, (tx) =>
+      repoCustos.inserirPagamento(a.organizacaoId, tx, custoId, dados(10_000, 'pix')),
+    )
+    const vistos = await comOrg(b.organizacaoId, (tx) => tx.select().from(esquema.pagamento))
+    expect(vistos.filter((linha) => linha.custoEventoId === custoId)).toHaveLength(0)
+
+    const codigo = await erroDe(
+      comOrg(b.organizacaoId, (tx) =>
+        repoCustos.inserirPagamento(b.organizacaoId, tx, custoId, {
+          ...dados(10_000, 'pix'),
+          criadoPor: b.usuarioId,
+        }),
+      ),
+    )
+    expect(codigo).toBe('23503')
+    await comOrg(a.organizacaoId, (tx) => repoCustos.excluir(a.organizacaoId, tx, custoId))
+  })
+
+  it('o banco recusa conta sem dono, com dois donos e valor zero em custo de evento', async () => {
+    const custoId = await custoNovo('checagens')
+    const base = {
+      organizacaoId: a.organizacaoId,
+      valorCentavos: 100,
+      dia: '2026-09-10',
+    }
+    for (const errado of [
+      base,
+      { ...base, custoEventoId: custoId, custoRecorrenteId: a.recorrenteId, competencia: '2026-09-01' },
+      { ...base, custoRecorrenteId: a.recorrenteId, competencia: '2026-09-15' },
+      { ...base, custoEventoId: custoId, valorCentavos: 0, quita: true },
+    ]) {
+      const codigo = await erroDe(
+        comOrg(a.organizacaoId, (tx) => tx.insert(esquema.pagamento).values(errado)),
+      )
+      expect(codigo).toBe('23514')
+    }
+    await comOrg(a.organizacaoId, (tx) => repoCustos.excluir(a.organizacaoId, tx, custoId))
+  })
+
+  it('a ponte transforma a escrita do código antigo em lançamento', async () => {
+    const custoId = await custoNovo('código antigo')
+    const linha = await comOrg(a.organizacaoId, async (tx) => {
+      await tx
+        .update(esquema.custoEvento)
+        .set({ valorPagoCentavos: 30_000, formaPagamento: 'pix' })
+        .where(eq(esquema.custoEvento.id, custoId))
+      return repoCustos.porId(a.organizacaoId, tx, custoId)
+    })
+    expect(linha?.pagamentos.map((item) => item.valorCentavos)).toEqual([30_000])
+    expect(linha?.valorPagoCentavos).toBe(30_000)
+    await comOrg(a.organizacaoId, (tx) => repoCustos.excluir(a.organizacaoId, tx, custoId))
   })
 })
 

@@ -5,6 +5,7 @@ import { bpsDePercentual } from '@/lib/money'
 import { contextoComPermissao, getContextoOrg } from '@/lib/tenant'
 import * as servicoDeCategorias from '@/modules/categorias/service/categoria.service'
 import * as servicoDePessoas from '@/modules/pessoas/service/pessoa.service'
+import { pagamentoQuita, restanteDaConta } from '../domain/pagamento'
 import * as repositorio from '../repository/custo.repo'
 import {
   atualizarCusto,
@@ -125,24 +126,37 @@ export async function atualizar(
 
     const novoStatus = entrada.statusPagamento ?? atual.statusPagamento
     if (entrada.statusPagamento !== undefined || entrada.dataPagamento !== undefined) {
+      await repositorio.travar(contexto.organizacaoId, tx, id)
       if (novoStatus === 'pago') {
+        const dia = entrada.dataPagamento ?? atual.dataPagamento ?? hojeISO(contexto.timezone)
         alteracoes.statusPagamento = 'pago'
-        alteracoes.dataPagamento =
-          entrada.dataPagamento ?? atual.dataPagamento ?? hojeISO(contexto.timezone)
-        // Pagar em um clique quita o devido inteiro. Percentual não tem devido
-        // digitado — o valor dele sai da receita, calculada no cliente.
-        if (atual.statusPagamento !== 'pago' && atual.tipoValor === 'fixo') {
-          alteracoes.valorPagoCentavos = atual.valorRealizadoCentavos ?? atual.valorOrcadoCentavos
+        alteracoes.dataPagamento = dia
+
+        if (atual.statusPagamento !== 'pago') {
+          // Pagar em um clique quita o que FALTA, e os parciais continuam no
+          // livro. Percentual não tem devido aqui: o valor sai da receita,
+          // calculada no cliente, então só a situação muda.
+          const restante = restanteDaConta(atual, atual.valorPagoCentavos ?? 0)
+          if (restante !== null && restante > 0) {
+            await repositorio.inserirPagamento(contexto.organizacaoId, tx, id, {
+              valorCentavos: restante,
+              dia,
+              forma: null,
+              comprovanteNome: null,
+              quita: true,
+              criadoPor: contexto.usuarioId,
+            })
+          }
+        } else {
+          await repositorio.moverQuitacao(contexto.organizacaoId, tx, id, dia, contexto.usuarioId)
         }
       } else {
         alteracoes.statusPagamento = 'pendente'
         alteracoes.dataPagamento = null
-        // Voltar para "em aberto" desfaz o pagamento: quem desmarca está
-        // corrigindo um clique errado, não registrando um estorno parcial.
+        // Voltar para "em aberto" desfaz o ÚLTIMO passo: quem desmarca está
+        // corrigindo o clique que quitou, e o sinal pago na terça continua pago.
         if (atual.statusPagamento === 'pago') {
-          alteracoes.valorPagoCentavos = null
-          alteracoes.formaPagamento = null
-          alteracoes.comprovanteNome = null
+          await repositorio.excluirQuitacao(contexto.organizacaoId, tx, id)
         }
       }
     }
@@ -174,10 +188,10 @@ export async function marcarComoPago(
 /**
  * Registrar pagamento: valor, data, forma e comprovante.
  *
- * O valor SOMA ao que já foi pago. Se quita (a tela disse que sim, ou o total
- * de um custo fixo alcançou o devido), a conta vira `pago` com a data
- * informada; senão continua em aberto com o parcial guardado — "o restante
- * continua em aberto nesta mesma conta".
+ * Cada chamada é uma LINHA nova no livro: metade no Pix na terça e metade em
+ * dinheiro na festa ficam as duas, com data e forma próprias. Se quita (a tela
+ * disse que sim, ou o total de um custo fixo alcançou o devido), a conta vira
+ * `pago`; senão continua em aberto com o restante.
  *
  * O comprovante é PRÉ-ESTRUTURA: só o nome do arquivo é gravado, porque upload
  * está fora do MVP. Ver `custos/comprovante.ts`.
@@ -190,22 +204,29 @@ export async function registrarPagamento(
   const entrada = contratoRegistrarPagamento.parse(entradaBruta)
 
   return comOrg(contexto, async (tx) => {
+    if (!(await repositorio.travar(contexto.organizacaoId, tx, id))) throw naoEncontrado('custo')
     const atual = await repositorio.porId(contexto.organizacaoId, tx, id)
     if (!atual) throw naoEncontrado('custo')
     if (atual.statusPagamento === 'pago') {
       throw regraDeNegocio('esta conta já está paga; volte-a para em aberto antes de pagar de novo')
     }
 
-    const pagoAntes = atual.valorPagoCentavos ?? 0
-    const pagoAgora = pagoAntes + entrada.valorCentavos
-    const devido =
-      atual.tipoValor === 'fixo' ? (atual.valorRealizadoCentavos ?? atual.valorOrcadoCentavos) : null
-    const quita = entrada.quitar || (devido !== null && pagoAgora >= devido)
+    const quita = pagamentoQuita(
+      atual,
+      atual.valorPagoCentavos ?? 0,
+      entrada.valorCentavos,
+      entrada.quitar,
+    )
+    await repositorio.inserirPagamento(contexto.organizacaoId, tx, id, {
+      valorCentavos: entrada.valorCentavos,
+      dia: entrada.dataPagamento,
+      forma: entrada.formaPagamento,
+      comprovanteNome: entrada.comprovanteNome,
+      quita,
+      criadoPor: contexto.usuarioId,
+    })
 
     const alterou = await repositorio.atualizar(contexto.organizacaoId, tx, id, {
-      valorPagoCentavos: pagoAgora,
-      formaPagamento: entrada.formaPagamento,
-      comprovanteNome: entrada.comprovanteNome ?? atual.comprovanteNome,
       ...(quita
         ? { statusPagamento: 'pago' as const, dataPagamento: entrada.dataPagamento }
         : {}),
@@ -214,6 +235,35 @@ export async function registrarPagamento(
     if (!alterou) throw naoEncontrado('custo')
 
     const atualizado = await repositorio.porId(contexto.organizacaoId, tx, id)
+    if (!atualizado) throw naoEncontrado('custo')
+    return atualizado
+  })
+}
+
+/**
+ * Apaga UM lançamento do livro (digitou errado, o Pix voltou). Conta que estava
+ * quitada reabre: sem aquele dinheiro, ela não está mais paga por inteiro.
+ */
+export async function excluirPagamento(pagamentoId: string): Promise<CustoVisivel> {
+  const contexto = await contextoComPermissao('editar_evento')
+
+  return comOrg(contexto, async (tx) => {
+    const custoId = await repositorio.custoDoPagamento(contexto.organizacaoId, tx, pagamentoId)
+    if (!custoId) throw naoEncontrado('pagamento')
+    if (!(await repositorio.travar(contexto.organizacaoId, tx, custoId))) {
+      throw naoEncontrado('custo')
+    }
+
+    const removeu = await repositorio.excluirPagamento(contexto.organizacaoId, tx, pagamentoId)
+    if (!removeu) throw naoEncontrado('pagamento')
+    await repositorio.reabrirLancamentos(contexto.organizacaoId, tx, custoId, contexto.usuarioId)
+    await repositorio.atualizar(contexto.organizacaoId, tx, custoId, {
+      statusPagamento: 'pendente',
+      dataPagamento: null,
+      atualizadoPor: contexto.usuarioId,
+    })
+
+    const atualizado = await repositorio.porId(contexto.organizacaoId, tx, custoId)
     if (!atualizado) throw naoEncontrado('custo')
     return atualizado
   })

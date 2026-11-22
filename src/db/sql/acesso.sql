@@ -91,6 +91,21 @@ as $fn$
   end
 $fn$;
 
+-- pagamento chega ao evento pelo custo. Pagamento de custo FIXO não tem custo de
+-- evento, dá papel nulo e fica fora do alcance do restrito, como o próprio Mensal.
+create or replace function public.papel_no_custo(p_custo uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $fn$
+  select case
+    when not public.usuario_restrito() then 'editor'
+    else (select public.papel_no_evento(c.evento_id) from public.custo_evento c where c.id = p_custo)
+  end
+$fn$;
+
 -- Quem pode mexer em quem vê o quê: só o dono (ou o sistema, sem autor).
 create or replace function public.pode_gerir_acessos()
 returns boolean
@@ -146,7 +161,8 @@ declare
     'post_planejado', 'public.papel_na_campanha(campanha_id)',
     -- Movimento sem festa (compra, perda, contagem) dá papel nulo: o restrito
     -- não vê nem grava. Na folha do evento dele, vale o papel naquele evento.
-    'movimento_estoque', 'public.papel_no_evento(evento_id)'
+    'movimento_estoque', 'public.papel_no_evento(evento_id)',
+    'pagamento', 'public.papel_no_custo(custo_evento_id)'
   );
   -- Cadastros e perfil: o membro restrito LÊ (escolhe a categoria do custo, vê
   -- o nome do local) e não escreve.

@@ -73,6 +73,7 @@ const COISA: Record<string, string> = {
   custo_recorrente: 'a conta fixa',
   item_estoque: 'o item de estoque',
   movimento_estoque: 'o estoque de',
+  pagamento: 'o pagamento de',
 }
 
 const VERBO: Record<AcaoRegistrada, string> = {
@@ -136,6 +137,10 @@ const CAMPO: Record<string, string> = {
   estoque_minimo: 'Estoque mínimo',
   quantidade: 'Quantidade',
   dia: 'Dia',
+  forma: 'Forma de pagamento',
+  competencia: 'Mês',
+  quita: 'Encerrou a conta',
+  pagar_desde: 'Cobrar a partir de',
   titulo: 'Título',
   data_hora: 'Data e hora',
   dia_vencimento: 'Dia do vencimento',
@@ -158,6 +163,8 @@ const ESCONDIDOS = new Set([
   'evento_id',
   'campanha_id',
   'item_id',
+  'custo_evento_id',
+  'custo_recorrente_id',
   'comprovante_url',
   'percentual_imposto',
   'organization_id',
@@ -237,7 +244,7 @@ export function formatarValor(
   }
   if (campo === 'status_pagamento') return deMapa(ROTULO_STATUS_PAGAMENTO, valor)
   if (campo === 'tipo_valor') return deMapa(ROTULO_TIPO_VALOR, valor)
-  if (campo === 'forma_pagamento') return deMapa(ROTULO_FORMA_PAGAMENTO, valor)
+  if (campo === 'forma_pagamento' || campo === 'forma') return deMapa(ROTULO_FORMA_PAGAMENTO, valor)
   if (campo === 'natureza') return deMapa(ROTULO_NATUREZA, valor)
   if (campo === 'uso') return deMapa(ROTULO_USO, valor)
   if (campo === 'tipo') {

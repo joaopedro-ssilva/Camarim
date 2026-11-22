@@ -50,7 +50,7 @@ export function ContasAPagar({
   timezone: string
   podeEditar: boolean
 }) {
-  const { custos, editar, registrarPagamento } = useCustosDoEvento(eventoId, inicial)
+  const { custos, editar, registrarPagamento, removerPagamento } = useCustosDoEvento(eventoId, inicial)
   const hoje = hojeISO(timezone)
   const [visao, setVisao] = usePreferencia<Visao>('evento.contas', 'abertas', ['abertas', 'pagas', 'todas'])
   const [soDaCategoria, setSoDaCategoria] = useState<string>('todas')
@@ -265,6 +265,9 @@ export function ContasAPagar({
                         registrarPagamento.mutate({ id: custo.id, pagamento })
                         setPagando(null)
                       }}
+                      aoRemoverPagamento={(pagamentoId) =>
+                        removerPagamento.mutate({ custoId: custo.id, pagamentoId })
+                      }
                     />
                   ),
                 )}

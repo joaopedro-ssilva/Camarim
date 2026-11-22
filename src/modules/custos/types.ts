@@ -9,6 +9,17 @@ import type { FormaPagamento, StatusPagamento, TipoValorCusto } from './schema'
  * juntos para a grade não precisar de um segundo pedido só para escrever a
  * linha na tela.
  */
+/** Uma vez em que dinheiro saiu do caixa para esta conta. */
+export interface PagamentoVisivel {
+  id: string
+  valorCentavos: number
+  /** Dia civil, 'AAAA-MM-DD'. */
+  dia: string
+  forma: FormaPagamento | null
+  /** Este pagamento encerrou a conta. */
+  quita: boolean
+}
+
 export interface CustoVisivel {
   id: string
   eventoId: string
@@ -26,12 +37,15 @@ export interface CustoVisivel {
   statusPagamento: StatusPagamento
   dataVencimento: string | null
   dataPagamento: string | null
-  /** O que já saiu do caixa. Numa conta pendente, é o pagamento parcial. */
+  /** Soma de `pagamentos`, mantida pelo banco. Numa conta pendente, é o parcial. */
   valorPagoCentavos: number | null
+  /** A forma do pagamento mais recente. */
   formaPagamento: FormaPagamento | null
   /** Nome do comprovante anexado (pré-estrutura: o arquivo ainda não sobe). */
   comprovanteNome: string | null
   ordem: number
+  /** O livro desta conta, do mais antigo ao mais novo. */
+  pagamentos: PagamentoVisivel[]
 }
 
 /** Linha de contas a pagar: o custo mais o evento a que pertence. */

@@ -695,7 +695,7 @@ async function principal(): Promise<void> {
               ? reais(custo.parcial)
               : null
 
-        await tx.insert(esquema.custoEvento).values({
+        const [custoCriado] = await tx.insert(esquema.custoEvento).values({
           organizacaoId,
           eventoId: criado.id,
           categoriaId: buscar(categorias, `custo:${custo.categoria}`, 'categoria'),
@@ -710,13 +710,27 @@ async function principal(): Promise<void> {
           statusPagamento: quitado ? 'pago' : 'pendente',
           dataVencimento: somarDias(dia, custo.vence ?? 3),
           dataPagamento: quitado ? somarDias(dia, custo.pagoEm ?? 2) : null,
-          valorPagoCentavos: valorPago,
-          formaPagamento: custo.pago ?? (custo.parcial !== undefined ? 'pix' : null),
-          comprovanteNome: custo.comprovante ?? null,
+          // Forma e percentual pago sem lançamento: o gatilho do livro só escreve
+          // quando há pagamento, e o custo percentual quitado não tem valor.
+          formaPagamento: custo.pago ?? null,
           ordem: indice,
           criadoPor: usuarioId,
           atualizadoPor: usuarioId,
-        })
+        }).returning({ id: esquema.custoEvento.id })
+        if (custoCriado && valorPago !== null && valorPago > 0) {
+          // O dinheiro entra pelo livro; `valor_pago_centavos` é o resumo dele.
+          await tx.insert(esquema.pagamento).values({
+            organizacaoId,
+            custoEventoId: custoCriado.id,
+            valorCentavos: valorPago,
+            dia: quitado ? somarDias(dia, custo.pagoEm ?? 2) : somarDias(dia, -2),
+            forma: custo.pago ?? 'pix',
+            comprovanteNome: custo.comprovante ?? null,
+            quita: quitado,
+            criadoPor: usuarioId,
+            atualizadoPor: usuarioId,
+          })
+        }
         custosCriados += 1
       }
 

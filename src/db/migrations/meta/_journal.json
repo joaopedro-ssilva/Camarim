@@ -134,6 +134,13 @@
       "when": 1795326951802,
       "tag": "0018_estoque",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795370082986,
+      "tag": "0019_pagamento",
+      "breakpoints": true
     }
   ]
 }

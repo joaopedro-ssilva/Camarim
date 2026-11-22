@@ -21,7 +21,7 @@ import {
   ROTULO_FORMA_PAGAMENTO,
   type FormaPagamento,
 } from '@/modules/custos/schema'
-import type { CustoVisivel } from '@/modules/custos/types'
+import type { CustoVisivel, PagamentoVisivel } from '@/modules/custos/types'
 
 /**
  * A linha de uma conta, o painel de pagamento e a conta de quanto esta em
@@ -46,6 +46,25 @@ export interface Pagamento {
   quitar: boolean
 }
 
+/**
+ * O que a linha precisa saber de uma conta. Um custo de evento encaixa inteiro; um
+ * mês de custo fixo monta só isto, e as duas passam pela mesma linha e pelo mesmo
+ * painel de pagamento.
+ */
+export type ContaNaLinha = Pick<
+  CustoVisivel,
+  | 'descricao'
+  | 'tipoValor'
+  | 'percentualBps'
+  | 'valorPagoCentavos'
+  | 'categoriaNome'
+  | 'categoriaCor'
+  | 'pessoaNome'
+  | 'dataVencimento'
+  | 'formaPagamento'
+  | 'pagamentos'
+>
+
 export function LinhaEmAberto({
   custo,
   valor,
@@ -56,9 +75,11 @@ export function LinhaEmAberto({
   aberta,
   aoAbrir,
   aoConfirmar,
+  aoRemoverPagamento,
+  aoDispensar,
   evento,
 }: {
-  custo: CustoVisivel
+  custo: ContaNaLinha
   valor: number
   hoje: string
   podeEditar: boolean
@@ -67,6 +88,10 @@ export function LinhaEmAberto({
   aberta: boolean
   aoAbrir: () => void
   aoConfirmar: (pagamento: Pagamento) => void
+  /** Tira um lançamento do livro desta conta. */
+  aoRemoverPagamento?: (pagamentoId: string) => void
+  /** Só no mês de custo fixo: "não houve este mês", sem sair dinheiro. */
+  aoDispensar?: () => void
   /**
    * De que evento e esta conta. Vazio na aba do evento, onde a resposta e o
    * titulo da pagina; preenchido na fila da organizacao, que e a tela inteira
@@ -152,12 +177,21 @@ export function LinhaEmAberto({
           devido={valor}
           hoje={hoje}
           formaAnterior={custo.formaPagamento}
+          pagamentos={custo.pagamentos}
+          aoRemoverPagamento={aoRemoverPagamento}
+          aoDispensar={aoDispensar}
           aoCancelar={aoAbrir}
           aoConfirmar={aoConfirmar}
         />
       ) : null}
     </li>
   )
+}
+
+/** "R$ 600,00 no Pix em 12/11": uma linha do livro, em português. */
+function textoDoPagamento(pagamento: PagamentoVisivel): string {
+  const forma = pagamento.forma ? ` · ${ROTULO_FORMA_PAGAMENTO[pagamento.forma]}` : ''
+  return `${formatarBRL(pagamento.valorCentavos)}${forma} · ${formatarDataCurta(pagamento.dia)}`
 }
 
 /**
@@ -177,12 +211,18 @@ function RegistrarPagamento({
   devido,
   hoje,
   formaAnterior,
+  pagamentos,
+  aoRemoverPagamento,
+  aoDispensar,
   aoCancelar,
   aoConfirmar,
 }: {
   devido: number
   hoje: string
   formaAnterior: FormaPagamento | null
+  pagamentos: PagamentoVisivel[]
+  aoRemoverPagamento?: ((pagamentoId: string) => void) | undefined
+  aoDispensar?: (() => void) | undefined
   aoCancelar: () => void
   aoConfirmar: (pagamento: Pagamento) => void
 }) {
@@ -222,6 +262,29 @@ function RegistrarPagamento({
         <span className="text-sm font-semibold text-tinta-forte">Registrar pagamento</span>
         <span className="text-xs text-tinta3">sai do caixa com a data que você escolher</span>
       </div>
+
+      {pagamentos.length > 0 ? (
+        <div className="mb-4 border-b border-linha-sutil pb-3">
+          <span className="rotulo !text-2xs">Já pago</span>
+          <ul className="mt-1.5 flex flex-col gap-1">
+            {pagamentos.map((pagamento) => (
+              <li key={pagamento.id} className="flex items-center justify-between gap-3 text-xs">
+                <span className="num text-tinta2">{textoDoPagamento(pagamento)}</span>
+                {aoRemoverPagamento && !pagamento.id.startsWith('otimista') ? (
+                  <button
+                    type="button"
+                    onClick={() => aoRemoverPagamento(pagamento.id)}
+                    aria-label={`Remover pagamento de ${formatarBRL(pagamento.valorCentavos)}`}
+                    className="alvo-de-toque font-medium text-tinta3 underline decoration-dotted underline-offset-2 hover:text-critico"
+                  >
+                    Remover
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 @3xl:grid-cols-3">
         <Campo rotulo="Valor pago" erro={erro}>
@@ -281,7 +344,12 @@ function RegistrarPagamento({
             'Pagou só uma parte? Ajuste o valor — o restante continua em aberto nesta mesma conta.'
           )}
         </p>
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-2">
+          {aoDispensar ? (
+            <Botao variante="fantasma" onClick={aoDispensar} title="Tira este mês da fila sem registrar saída de dinheiro">
+              Não houve este mês
+            </Botao>
+          ) : null}
           <Botao variante="fantasma" onClick={aoCancelar}>
             Cancelar
           </Botao>
@@ -321,9 +389,17 @@ export function LinhaPaga({
         <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-tinta3">
           <PontoDeCategoria nome={custo.categoriaNome} cor={custo.categoriaCor} />
           {custo.categoriaNome}
-          {custo.formaPagamento ? ` · ${ROTULO_FORMA_PAGAMENTO[custo.formaPagamento]}` : null}
+          {custo.pagamentos.length <= 1 && custo.formaPagamento
+            ? ` · ${ROTULO_FORMA_PAGAMENTO[custo.formaPagamento]}`
+            : null}
           {evento}
         </span>
+        {/* Mais de um lançamento: quanto, como e quando, sem precisar abrir nada. */}
+        {custo.pagamentos.length > 1 ? (
+          <span className="num mt-0.5 block text-2xs text-tinta3">
+            {custo.pagamentos.map(textoDoPagamento).join('  +  ')}
+          </span>
+        ) : null}
       </div>
 
       <label className="flex items-center gap-2">

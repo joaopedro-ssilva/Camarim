@@ -3,8 +3,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAvisos } from '@/components/ui/avisos'
 import { useMemo } from 'react'
-import { atualizar, buscar, criar, mensagemDoErro, substituir } from '@/lib/http'
+import { atualizar, buscar, criar, mensagemDoErro, remover, substituir } from '@/lib/http'
+import { somarLista } from '@/lib/money'
 import { chaves } from '@/lib/query'
+import { restanteDaConta } from '@/modules/custos/domain/pagamento'
 import type { EntradaAtualizarCusto, EntradaRegistrarPagamento } from '@/modules/custos/schema'
 import { useExclusaoComDesfazer, usePendentesDeExclusao } from './exclusao-adiada'
 import type { CustoVisivel } from '@/modules/custos/types'
@@ -86,6 +88,16 @@ export function useCustosDoEvento(eventoId: string, inicial: CustoVisivel[]) {
             valorPagoCentavos: pago,
             formaPagamento: pagamento.formaPagamento ?? null,
             comprovanteNome: pagamento.comprovanteNome ?? linha.comprovanteNome,
+            pagamentos: [
+              ...linha.pagamentos,
+              {
+                id: `otimista-${linha.pagamentos.length}`,
+                valorCentavos: pagamento.valorCentavos,
+                dia: pagamento.dataPagamento,
+                forma: pagamento.formaPagamento ?? null,
+                quita: pagamento.quitar,
+              },
+            ],
             ...(pagamento.quitar
               ? { statusPagamento: 'pago' as const, dataPagamento: pagamento.dataPagamento }
               : {}),
@@ -102,6 +114,33 @@ export function useCustosDoEvento(eventoId: string, inicial: CustoVisivel[]) {
       clienteDeQuery.setQueryData<CustoVisivel[]>(chave, (atual) =>
         (atual ?? []).map((linha) => (linha.id === linhaSalva.id ? linhaSalva : linha)),
       )
+      clienteDeQuery.invalidateQueries({ queryKey: chaves.pendencias() })
+    },
+  })
+
+  /** Tira um lançamento do livro. A conta volta para em aberto com o que sobrou. */
+  const removerPagamento = useMutation({
+    mutationFn: ({ pagamentoId }: { custoId: string; pagamentoId: string }) =>
+      remover<CustoVisivel>(`/api/custos/pagamentos/${pagamentoId}`),
+    onMutate: async ({ custoId, pagamentoId }) => {
+      await clienteDeQuery.cancelQueries({ queryKey: chave })
+      const anterior = clienteDeQuery.getQueryData<CustoVisivel[]>(chave)
+      clienteDeQuery.setQueryData<CustoVisivel[]>(chave, (atual) =>
+        (atual ?? []).map((linha) =>
+          linha.id === custoId ? semPagamento(linha, (item) => item.id === pagamentoId) : linha,
+        ),
+      )
+      return { anterior }
+    },
+    onError: (erro, _variaveis, contexto) => {
+      if (contexto?.anterior) clienteDeQuery.setQueryData(chave, contexto.anterior)
+      avisos.falhou('não consegui remover o pagamento', mensagemDoErro(erro))
+    },
+    onSuccess: (linhaSalva) => {
+      clienteDeQuery.setQueryData<CustoVisivel[]>(chave, (atual) =>
+        (atual ?? []).map((linha) => (linha.id === linhaSalva.id ? linhaSalva : linha)),
+      )
+      clienteDeQuery.invalidateQueries({ queryKey: chaves.pendencias() })
     },
   })
 
@@ -157,7 +196,36 @@ export function useCustosDoEvento(eventoId: string, inicial: CustoVisivel[]) {
     reordenarLocalmente(reordenados)
   }
 
-  return { custos, editar, registrarPagamento, adicionar, excluir, reordenarLocalmente, mover }
+  return {
+    custos,
+    editar,
+    registrarPagamento,
+    removerPagamento,
+    adicionar,
+    excluir,
+    reordenarLocalmente,
+    mover,
+  }
+}
+
+/** A linha sem os lançamentos escolhidos, e de volta a "em aberto". */
+function semPagamento(
+  linha: CustoVisivel,
+  sai: (pagamento: CustoVisivel['pagamentos'][number]) => boolean,
+): CustoVisivel {
+  const pagamentos = linha.pagamentos
+    .filter((pagamento) => !sai(pagamento))
+    .map((pagamento) => ({ ...pagamento, quita: false }))
+  return {
+    ...linha,
+    pagamentos,
+    statusPagamento: 'pendente',
+    dataPagamento: null,
+    valorPagoCentavos: pagamentos.length
+      ? somarLista(pagamentos.map((pagamento) => pagamento.valorCentavos))
+      : null,
+    formaPagamento: pagamentos.at(-1)?.forma ?? null,
+  }
 }
 
 /**
@@ -200,15 +268,31 @@ function aplicarLocalmente(linha: CustoVisivel, mudanca: EntradaAtualizarCusto):
       mudanca.statusPagamento === 'pago'
         ? (mudanca.dataPagamento ?? linha.dataPagamento ?? hojeAproximado())
         : null
-    // Mesma coerência do service: pagar quita o devido, desmarcar desfaz.
+    // Mesma coerência do service: pagar quita o que falta, desmarcar tira só o
+    // lançamento que quitou. Os parciais continuam no livro.
     if (mudanca.statusPagamento === 'pago' && linha.statusPagamento !== 'pago') {
-      if (linha.tipoValor === 'fixo') {
-        nova.valorPagoCentavos = linha.valorRealizadoCentavos ?? linha.valorOrcadoCentavos
+      const restante = restanteDaConta(linha, linha.valorPagoCentavos ?? 0)
+      if (restante !== null && restante > 0) {
+        nova.valorPagoCentavos = (linha.valorPagoCentavos ?? 0) + restante
+        nova.pagamentos = [
+          ...linha.pagamentos,
+          {
+            id: `otimista-${linha.pagamentos.length}`,
+            valorCentavos: restante,
+            dia: nova.dataPagamento ?? hojeAproximado(),
+            forma: null,
+            quita: true,
+          },
+        ]
       }
     } else if (mudanca.statusPagamento === 'pendente' && linha.statusPagamento === 'pago') {
-      nova.valorPagoCentavos = null
-      nova.formaPagamento = null
-      nova.comprovanteNome = null
+      const { pagamentos, valorPagoCentavos, formaPagamento } = semPagamento(
+        linha,
+        (pagamento) => pagamento.quita,
+      )
+      nova.pagamentos = pagamentos
+      nova.valorPagoCentavos = valorPagoCentavos
+      nova.formaPagamento = formaPagamento
     }
   } else if (mudanca.dataPagamento !== undefined && linha.statusPagamento === 'pago') {
     nova.dataPagamento = mudanca.dataPagamento

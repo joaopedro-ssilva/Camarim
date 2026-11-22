@@ -105,6 +105,12 @@ begin
     v_acao := 'alterou';
     velha := to_jsonb(old) - ignoradas;
     nova := completo - ignoradas;
+    -- O resumo do livro de pagamentos: quem conta o que saiu do caixa é a linha
+    -- de `pagamento`, e anotar os dois repetiria cada pagamento no histórico.
+    if tg_table_name = 'custo_evento' then
+      velha := velha - array['valor_pago_centavos', 'forma_pagamento', 'comprovante_nome'];
+      nova := nova - array['valor_pago_centavos', 'forma_pagamento', 'comprovante_nome'];
+    end if;
     v_antes := '{}'::jsonb;
     v_depois := '{}'::jsonb;
     for chave in select jsonb_object_keys(nova) loop
@@ -130,6 +136,8 @@ begin
     v_evento := (completo->>'evento_id')::uuid;
   elsif tg_table_name = 'post_planejado' then
     select evento_id into v_evento from campanha where id = (completo->>'campanha_id')::uuid;
+  elsif tg_table_name = 'pagamento' then
+    select evento_id into v_evento from custo_evento where id = (completo->>'custo_evento_id')::uuid;
   end if;
   if tg_table_name = 'evento' then
     v_evento_nome := completo->>'nome';
@@ -143,6 +151,12 @@ begin
   elsif tg_table_name = 'movimento_estoque' then
     -- O movimento não tem nome: quem o identifica no histórico é o item.
     select nome into v_rotulo from item_estoque where id = (completo->>'item_id')::uuid;
+  elsif tg_table_name = 'pagamento' then
+    -- Idem: quem o identifica é a conta. Na cascata de exclusão ela já se foi.
+    select coalesce(
+      (select descricao from custo_evento where id = (completo->>'custo_evento_id')::uuid),
+      (select descricao from custo_recorrente where id = (completo->>'custo_recorrente_id')::uuid)
+    ) into v_rotulo;
   else
     v_rotulo := coalesce(completo->>'nome', completo->>'descricao', completo->>'titulo');
   end if;

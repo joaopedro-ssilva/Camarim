@@ -221,3 +221,141 @@ alter table public.movimento_estoque add constraint movimento_estoque_item_da_or
 alter table public.movimento_estoque add constraint movimento_estoque_evento_da_organizacao
   foreign key (evento_id, organizacao_id) references public.evento (id, organizacao_id)
   on delete set null (evento_id);
+
+-- ---------------------------------------------------------------------------
+-- Livro de pagamentos (migration 0019). A conta é um custo de evento OU um mês
+-- de custo fixo, nunca os dois e nunca nenhum.
+-- ---------------------------------------------------------------------------
+alter table public.pagamento drop constraint if exists pagamento_um_dono;
+alter table public.pagamento add constraint pagamento_um_dono
+  check (
+    (custo_evento_id is not null and custo_recorrente_id is null and competencia is null)
+    or (
+      custo_evento_id is null
+      and custo_recorrente_id is not null
+      and competencia is not null
+      and extract(day from competencia) = 1
+    )
+  );
+
+-- Zero é "dispensei este mês" do custo fixo, e nada além disso.
+alter table public.pagamento drop constraint if exists pagamento_valor_valido;
+alter table public.pagamento add constraint pagamento_valor_valido
+  check (valor_centavos > 0 or (valor_centavos = 0 and quita and custo_recorrente_id is not null));
+
+alter table public.pagamento drop constraint if exists pagamento_forma_valida;
+alter table public.pagamento add constraint pagamento_forma_valida
+  check (forma is null or forma in ('pix', 'transferencia', 'dinheiro', 'cartao', 'boleto'));
+
+-- Uma conta se encerra uma vez: dois cliques no mesmo "Pagar" não quitam duas.
+create unique index if not exists pagamento_custo_quita_unico
+  on public.pagamento (custo_evento_id) where quita and custo_evento_id is not null;
+create unique index if not exists pagamento_competencia_quita_unica
+  on public.pagamento (custo_recorrente_id, competencia) where quita and custo_recorrente_id is not null;
+
+alter table public.pagamento drop constraint if exists pagamento_custo_da_organizacao;
+alter table public.pagamento drop constraint if exists pagamento_recorrente_da_organizacao;
+alter table public.custo_evento drop constraint if exists custo_evento_id_organizacao_unico;
+alter table public.custo_evento add constraint custo_evento_id_organizacao_unico
+  unique (id, organizacao_id);
+alter table public.custo_recorrente drop constraint if exists custo_recorrente_id_organizacao_unico;
+alter table public.custo_recorrente add constraint custo_recorrente_id_organizacao_unico
+  unique (id, organizacao_id);
+
+alter table public.pagamento add constraint pagamento_custo_da_organizacao
+  foreign key (custo_evento_id, organizacao_id) references public.custo_evento (id, organizacao_id)
+  on delete cascade;
+-- Sem cascata: apagar o custo fixo apagaria o histórico do que saiu do caixa. O
+-- service desativa quem tem pagamento. Adiada para a exclusão da ORGANIZAÇÃO, que
+-- leva os dois lados no mesmo comando, não esbarrar nela.
+alter table public.pagamento add constraint pagamento_recorrente_da_organizacao
+  foreign key (custo_recorrente_id, organizacao_id)
+  references public.custo_recorrente (id, organizacao_id)
+  deferrable initially deferred;
+
+-- O resumo em `custo_evento`: a soma, a última forma e o último comprovante.
+-- Situação e data de quitação continuam sendo gravadas pelo service, porque num
+-- custo percentual o devido depende da receita e a soma não diz se quitou.
+create or replace function public.resumir_pagamentos()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $fn$
+declare
+  v_custo uuid;
+begin
+  if tg_op = 'DELETE' then
+    v_custo := old.custo_evento_id;
+  else
+    v_custo := new.custo_evento_id;
+  end if;
+  if v_custo is null then
+    return null;
+  end if;
+
+  update custo_evento c
+  set valor_pago_centavos = r.total,
+      forma_pagamento = r.forma,
+      comprovante_nome = r.comprovante
+  from (
+    select
+      sum(p.valor_centavos)::bigint as total,
+      (array_agg(p.forma order by p.dia desc, p.criado_em desc))[1] as forma,
+      (array_agg(p.comprovante_nome order by p.dia desc, p.criado_em desc)
+        filter (where p.comprovante_nome is not null))[1] as comprovante
+    from pagamento p
+    where p.custo_evento_id = v_custo
+  ) r
+  where c.id = v_custo
+    and (c.valor_pago_centavos, c.forma_pagamento, c.comprovante_nome)
+      is distinct from (r.total, r.forma, r.comprovante);
+  return null;
+end
+$fn$;
+
+drop trigger if exists resumir_pagamentos on public.pagamento;
+create trigger resumir_pagamentos after insert or update or delete on public.pagamento
+  for each row execute function public.resumir_pagamentos();
+
+-- PONTE, só para a virada: o código ANTERIOR à 0019 escreve direto na linha do
+-- custo. Entre a migration e o deploy, o que ele gravar vira lançamento no livro.
+-- `pg_trigger_depth() = 0` ignora a escrita do próprio resumo acima. Sai depois
+-- do deploy confirmado (docs/ROADMAP.md, seção 1.4).
+create or replace function public.ponte_pagamento_antigo()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $fn$
+declare
+  v_lancado bigint;
+  v_diferenca bigint;
+begin
+  if new.valor_pago_centavos is null then
+    delete from pagamento where custo_evento_id = new.id;
+    return null;
+  end if;
+
+  select coalesce(sum(valor_centavos), 0) into v_lancado
+  from pagamento where custo_evento_id = new.id;
+  v_diferenca := new.valor_pago_centavos - v_lancado;
+
+  if v_diferenca > 0 then
+    insert into pagamento (
+      organizacao_id, custo_evento_id, valor_centavos, dia, forma, comprovante_nome, quita,
+      criado_por, atualizado_por
+    ) values (
+      new.organizacao_id, new.id, v_diferenca,
+      coalesce(new.data_pagamento, (now() at time zone 'America/Sao_Paulo')::date),
+      new.forma_pagamento, new.comprovante_nome, new.status_pagamento = 'pago',
+      new.atualizado_por, new.atualizado_por
+    );
+  end if;
+  return null;
+end
+$fn$;
+
+drop trigger if exists ponte_pagamento_antigo on public.custo_evento;
+create trigger ponte_pagamento_antigo after update of valor_pago_centavos on public.custo_evento
+  for each row
+  when (pg_trigger_depth() = 0 and new.valor_pago_centavos is distinct from old.valor_pago_centavos)
+  execute function public.ponte_pagamento_antigo();
