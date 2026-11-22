@@ -82,7 +82,7 @@ const GRUPOS: Grupo[] = [
     destinos: [
       { href: '/dashboard', rotulo: 'Início', Icone: IconeCasa, tecla: 'I' },
       { href: '/eventos', rotulo: 'Eventos', Icone: IconeCalendario, tecla: 'E' },
-      { href: '/a-pagar', rotulo: 'Contas a pagar', Icone: IconeRecibo, tecla: 'P', ajuste: 'mostrarContasAPagar' },
+      { href: '/a-pagar', rotulo: 'Contas', Icone: IconeRecibo, tecla: 'P', ajuste: 'mostrarContasAPagar' },
       { href: '/comparativo', rotulo: 'Comparativo', Icone: IconeComparativo, tecla: 'C', ajuste: 'mostrarComparativo' },
       { href: '/mensal', rotulo: 'Mensal', Icone: IconeMensal, tecla: 'M', ajuste: 'mostrarMensal' },
       { href: '/estoque', rotulo: 'Estoque', Icone: IconeCaixa, tecla: 'S', ajuste: 'mostrarEstoque' },

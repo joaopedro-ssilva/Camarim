@@ -185,7 +185,7 @@ function ModalDeExclusao({
       <div className="flex flex-col gap-4">
         <ul className="flex list-disc flex-col gap-1 pl-4 text-sm leading-relaxed text-tinta2">
           <li>
-            Saem {plural(evento.totalDeCustos, 'custo', 'custos')},{' '}
+            Vão junto: {plural(evento.totalDeCustos, 'custo', 'custos')},{' '}
             {plural(evento.totalDeReceitas, 'receita', 'receitas')}, os pagamentos e a divulgação.
           </li>
           <li>O que a festa moveu no estoque continua no saldo.</li>
