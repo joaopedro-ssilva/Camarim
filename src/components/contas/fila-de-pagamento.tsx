@@ -116,12 +116,6 @@ function porData(a: LinhaDaFila, b: LinhaDaFila): number {
  * categoria trocaria a urgência pela ordem alfabética dos grupos. A categoria
  * e o evento entram como FILTRO, que responde "quanto devo para Atração?" sem
  * desmanchar a ordem.
- *
- * Diferença honesta em relação à aba do evento: **custo percentual aparece com
- * zero em aberto.** O valor dele depende da receita do evento a que pertence, e
- * esta tela atravessa eventos — carregar a receita de todos para resolver uma
- * minoria das linhas custaria a tela inteira. A aba do evento, que tem a
- * receita à mão, mostra o número certo. O rodapé diz isso quando há alguma.
  */
 export function FilaDePagamento({
   inicial,
@@ -214,7 +208,6 @@ export function FilaDePagamento({
   const totalVisivel = somarLista(visiveis.map((conta) => conta.valorEmAberto))
   const selecionadasValidas = visiveis.filter((conta) => selecionadas.has(conta.chave))
   const totalSelecionado = somarLista(selecionadasValidas.map((conta) => conta.valorEmAberto))
-  const percentuaisVisiveis = visiveis.filter((conta) => conta.conta.tipoValor === 'percentual').length
 
   function alternarSelecao(chave: string) {
     setSelecionadas((atuais) => {
@@ -503,15 +496,6 @@ export function FilaDePagamento({
           })
         )}
         <BotaoMaisLinhas restantes={emLotes.restantes} aoClicar={emLotes.mostrarMais} />
-
-        {percentuaisVisiveis > 0 ? (
-          <p className="border-t border-linha-sutil px-5 py-4 text-xs leading-relaxed text-tinta3">
-            {plural(percentuaisVisiveis, 'conta é percentual', 'contas são percentuais')} da receita
-            e {percentuaisVisiveis === 1 ? 'aparece' : 'aparecem'} sem valor aqui: ele depende da
-            receita da festa, e esta tela atravessa festas. O número exato está na aba Contas a
-            pagar do evento.
-          </p>
-        ) : null}
       </section>
     </Rota>
   )

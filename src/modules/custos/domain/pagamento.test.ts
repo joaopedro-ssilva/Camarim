@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { devidoDaConta, pagamentoQuita, restanteDaConta } from './pagamento'
+import { devidoDaConta, devidoDoPercentual, pagamentoQuita, restanteDaConta } from './pagamento'
 
 const fixo = { tipoValor: 'fixo' as const, valorOrcadoCentavos: 100_000, valorRealizadoCentavos: null }
 const percentual = { tipoValor: 'percentual' as const, valorOrcadoCentavos: 0, valorRealizadoCentavos: null }
@@ -16,6 +16,20 @@ describe('devidoDaConta', () => {
 
   it('percentual não tem devido no servidor', () => {
     expect(devidoDaConta(percentual)).toBeNull()
+  })
+})
+
+describe('devidoDoPercentual', () => {
+  it('usa a receita realizada quando há apuração', () => {
+    expect(devidoDoPercentual(1000, 200_000, 500_000)).toBe(20_000)
+  })
+
+  it('antes da apuração, usa a prevista', () => {
+    expect(devidoDoPercentual(1000, 0, 500_000)).toBe(50_000)
+  })
+
+  it('sem receita nenhuma, não deve nada', () => {
+    expect(devidoDoPercentual(1000, 0, 0)).toBe(0)
   })
 })
 

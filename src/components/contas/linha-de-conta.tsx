@@ -8,14 +8,9 @@ import { IconeCalendario, IconeConfere } from '@/components/ui/icones'
 import { PontoDeCategoria } from '@/components/ui/identidade'
 import { Selecao } from '@/components/ui/selecao'
 import { distanciaEmDias, formatarDataCurta } from '@/lib/dates'
-import {
-  aplicarBps,
-  centavosDeTexto,
-  formatarBRL,
-  formatarPercentual,
-  textoDeCentavos,
-} from '@/lib/money'
+import { centavosDeTexto, formatarBRL, formatarPercentual, textoDeCentavos } from '@/lib/money'
 import { cn } from '@/lib/ui'
+import { devidoDoPercentual } from '@/modules/custos/domain/pagamento'
 import {
   FORMAS_PAGAMENTO,
   ROTULO_FORMA_PAGAMENTO,
@@ -453,8 +448,8 @@ export function calcularValorEmAberto(
   receitaBrutaOrcada: number,
 ): number {
   if (custo.tipoValor === 'percentual') {
-    const base = receitaBrutaRealizada > 0 ? receitaBrutaRealizada : receitaBrutaOrcada
-    return Math.max(0, aplicarBps(base, custo.percentualBps) - (custo.valorPagoCentavos ?? 0))
+    const devido = devidoDoPercentual(custo.percentualBps, receitaBrutaRealizada, receitaBrutaOrcada)
+    return Math.max(0, devido - (custo.valorPagoCentavos ?? 0))
   }
   // Pagamento parcial desconta: "o restante continua em aberto nesta mesma conta".
   return Math.max(

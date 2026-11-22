@@ -102,6 +102,16 @@ export async function atualizar(
   })
 }
 
+/** Receita de cada evento, para quem precisa da base do custo percentual. */
+export async function totaisPorEvento(
+  eventoIds: string[],
+): Promise<Map<string, { previsto: number; realizado: number }>> {
+  const contexto = await getContextoOrg()
+  return comOrg(contexto, (tx) =>
+    repositorio.totaisDosEventos(contexto.organizacaoId, tx, eventoIds),
+  )
+}
+
 /** O dinheiro que a produtora espera, na ordem de quando deve cair. */
 export async function listarAReceber(): Promise<ContaAReceber[]> {
   const contexto = await getContextoOrg()

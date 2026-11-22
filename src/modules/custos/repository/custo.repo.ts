@@ -295,8 +295,8 @@ export async function pendencias(
       eventoCor: linha.eventoCor,
       eventoStatus: linha.eventoStatus,
       eventoDataInicio: linha.eventoDataInicio,
-      // Custo percentual só ganha valor quando há receita; a tela de contas a
-      // pagar recebe esse número já resolvido pelo service.
+      // Custo percentual sai zerado daqui: quem resolve é o service, com a
+      // receita de cada festa, que é de outro módulo.
       // Pagamento parcial desconta do devido: "o restante continua em aberto".
       valorEmAbertoCentavos:
         visivel.tipoValor === 'fixo'

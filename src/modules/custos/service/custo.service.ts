@@ -5,7 +5,8 @@ import { bpsDePercentual } from '@/lib/money'
 import { contextoComPermissao, getContextoOrg } from '@/lib/tenant'
 import * as servicoDeCategorias from '@/modules/categorias/service/categoria.service'
 import * as servicoDePessoas from '@/modules/pessoas/service/pessoa.service'
-import { pagamentoQuita, restanteDaConta } from '../domain/pagamento'
+import * as servicoDeReceitas from '@/modules/receitas/service/receita.service'
+import { devidoDoPercentual, pagamentoQuita, restanteDaConta } from '../domain/pagamento'
 import * as repositorio from '../repository/custo.repo'
 import {
   atualizarCusto,
@@ -34,9 +35,25 @@ export async function listarDoEvento(eventoId: string): Promise<CustoVisivel[]> 
  */
 export async function listarPendencias(eventoId?: string): Promise<PendenciaVisivel[]> {
   const contexto = await getContextoOrg()
-  return comOrg(contexto, (tx) =>
+  const pendencias = await comOrg(contexto, (tx) =>
     repositorio.pendencias(contexto.organizacaoId, tx, eventoId),
   )
+
+  /*
+   * O custo percentual vinha com zero em aberto, e o total do Início e da fila
+   * saía menor do que a dívida real. A base é a receita da festa de cada um.
+   */
+  const percentuais = pendencias.filter((conta) => conta.tipoValor === 'percentual')
+  if (percentuais.length === 0) return pendencias
+  const receitas = await servicoDeReceitas.totaisPorEvento([
+    ...new Set(percentuais.map((conta) => conta.eventoId)),
+  ])
+  return pendencias.map((conta) => {
+    if (conta.tipoValor !== 'percentual') return conta
+    const base = receitas.get(conta.eventoId)
+    const devido = devidoDoPercentual(conta.percentualBps, base?.realizado ?? 0, base?.previsto ?? 0)
+    return { ...conta, valorEmAbertoCentavos: Math.max(0, devido - (conta.valorPagoCentavos ?? 0)) }
+  })
 }
 
 export async function criar(entradaBruta: EntradaCriarCusto): Promise<CustoVisivel> {
@@ -92,6 +109,23 @@ export async function atualizar(
   }
   if (entrada.pessoaId) await servicoDePessoas.exigirDaOrganizacao(entrada.pessoaId)
 
+  /*
+   * Quitar um custo percentual precisa da receita da festa, e o serviço de
+   * receitas abre a própria transação: lê antes, fora desta.
+   */
+  let devidoPercentual: number | null = null
+  if (entrada.statusPagamento === 'pago') {
+    const antes = await comOrg(contexto, (tx) => repositorio.porId(contexto.organizacaoId, tx, id))
+    if (antes?.tipoValor === 'percentual') {
+      const base = (await servicoDeReceitas.totaisPorEvento([antes.eventoId])).get(antes.eventoId)
+      devidoPercentual = devidoDoPercentual(
+        antes.percentualBps,
+        base?.realizado ?? 0,
+        base?.previsto ?? 0,
+      )
+    }
+  }
+
   return comOrg(contexto, async (tx) => {
     const atual = await repositorio.porId(contexto.organizacaoId, tx, id)
     if (!atual) throw naoEncontrado('custo')
@@ -134,9 +168,11 @@ export async function atualizar(
 
         if (atual.statusPagamento !== 'pago') {
           // Pagar em um clique quita o que FALTA, e os parciais continuam no
-          // livro. Percentual não tem devido aqui: o valor sai da receita,
-          // calculada no cliente, então só a situação muda.
-          const restante = restanteDaConta(atual, atual.valorPagoCentavos ?? 0)
+          // livro. No percentual, o devido é o da receita da festa.
+          const restante =
+            atual.tipoValor === 'percentual'
+              ? Math.max(0, (devidoPercentual ?? 0) - (atual.valorPagoCentavos ?? 0))
+              : restanteDaConta(atual, atual.valorPagoCentavos ?? 0)
           if (restante !== null && restante > 0) {
             await repositorio.inserirPagamento(contexto.organizacaoId, tx, id, {
               valorCentavos: restante,

@@ -229,6 +229,33 @@ export async function contarIdsDoEvento(
   return linhas[0]?.total ?? 0
 }
 
+/** Receita prevista e realizada de cada evento: a base do custo percentual. */
+export async function totaisDosEventos(
+  organizacaoId: string,
+  executor: Executor,
+  eventoIds: string[],
+): Promise<Map<string, { previsto: number; realizado: number }>> {
+  const totais = new Map<string, { previsto: number; realizado: number }>()
+  if (eventoIds.length === 0) return totais
+
+  const linhas = await executor
+    .select({
+      eventoId: receitaEvento.eventoId,
+      previsto: sql<string>`coalesce(sum(${receitaEvento.valorPrevistoCentavos}), 0)`,
+      realizado: sql<string>`coalesce(sum(${receitaEvento.valorRealizadoCentavos}), 0)`,
+    })
+    .from(receitaEvento)
+    .where(
+      and(eq(receitaEvento.organizacaoId, organizacaoId), inArray(receitaEvento.eventoId, eventoIds)),
+    )
+    .groupBy(receitaEvento.eventoId)
+
+  for (const linha of linhas) {
+    totais.set(linha.eventoId, { previsto: Number(linha.previsto), realizado: Number(linha.realizado) })
+  }
+  return totais
+}
+
 /**
  * Recebido por canal de venda, dos eventos que começam no intervalo.
  *

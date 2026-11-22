@@ -2,6 +2,7 @@
  * Regras puras do pagamento de uma conta. Sem I/O: o service decide com elas e a
  * tela mostra com elas, para o otimista nunca discordar do servidor.
  */
+import { aplicarBps } from '@/lib/money'
 
 export interface ContaParaPagar {
   tipoValor: 'fixo' | 'percentual'
@@ -16,6 +17,18 @@ export interface ContaParaPagar {
 export function devidoDaConta(conta: ContaParaPagar): number | null {
   if (conta.tipoValor !== 'fixo') return null
   return conta.valorRealizadoCentavos ?? conta.valorOrcadoCentavos
+}
+
+/**
+ * Quanto vale um custo percentual: sobre a receita realizada assim que houver
+ * apuração, e sobre a prevista antes disso.
+ */
+export function devidoDoPercentual(
+  percentualBps: number,
+  receitaRealizada: number,
+  receitaPrevista: number,
+): number {
+  return aplicarBps(receitaRealizada > 0 ? receitaRealizada : receitaPrevista, percentualBps)
 }
 
 /** O que falta para quitar, nunca negativo. null quando o devido é desconhecido. */
