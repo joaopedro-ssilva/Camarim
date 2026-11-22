@@ -6,12 +6,18 @@ import { useRouter } from 'next/navigation'
 import { useMemo, useState, type ComponentType } from 'react'
 import { useAtalho } from '@/components/ui/atalho'
 import { EmblemaDeEvento } from '@/components/ui/identidade'
-import { IconeMais } from '@/components/ui/icones'
+import { IconeCaixa, IconeEtiqueta, IconeLocal, IconeMais, IconePessoas } from '@/components/ui/icones'
 import { formatarDataCurta } from '@/lib/dates'
 import { buscar } from '@/lib/http'
 import { chaves } from '@/lib/query'
 import { cn } from '@/lib/ui'
 import { reidratarEvento, type EventoNaListaSerializado } from '@/modules/eventos/wire'
+import { comUnidade } from '@/modules/estoque/domain/estoque'
+import type { ItemVisivel } from '@/modules/estoque/types'
+import type { CategoriaVisivel } from '@/modules/categorias/types'
+import type { LocalVisivel } from '@/modules/locais/types'
+import { ROTULO_TIPO } from '@/modules/pessoas/schema'
+import type { PessoaVisivel } from '@/modules/pessoas/types'
 
 export interface DestinoDaPaleta {
   href: string
@@ -33,8 +39,9 @@ function normalizar(texto: string): string {
 }
 
 /**
- * Ctrl+K (⌘K no Mac): ir a qualquer tela ou evento pelo nome, sem tirar a mão
- * do teclado. Abre de qualquer lugar, inclusive digitando (ui/atalho.tsx).
+ * Ctrl+K (⌘K no Mac): ir a qualquer tela, evento, pessoa, categoria, local ou item
+ * de estoque pelo nome, sem tirar a mão do teclado. Abre de qualquer lugar,
+ * inclusive digitando (ui/atalho.tsx).
  *
  * Lista o que a pessoa ENXERGA: os destinos vêm da mesma navegação filtrada da
  * casca (ajustes e restrição já aplicados) e os eventos, da API — que o banco já
@@ -65,6 +72,33 @@ export function PaletaDeComandos({
     queryKey: chaves.eventos(),
     queryFn: async () => (await buscar<EventoNaListaSerializado[]>('/api/eventos')).map(reidratarEvento),
     enabled: aberta,
+  })
+
+  /*
+   * Cadastros e estoque só se buscam para quem tem a tela na navegação: o membro
+   * restrito não a tem, e a paleta não pode sugerir um destino que dá 404. Só
+   * ao abrir, e com as mesmas chaves das telas: quem já passou por lá não busca.
+   */
+  const temDestino = (href: string) => destinos.some((destino) => destino.href === href)
+  const { data: pessoas } = useQuery({
+    queryKey: chaves.pessoas(),
+    queryFn: () => buscar<PessoaVisivel[]>('/api/pessoas'),
+    enabled: aberta && temDestino('/cadastros/pessoas'),
+  })
+  const { data: categorias } = useQuery({
+    queryKey: chaves.categorias(),
+    queryFn: () => buscar<CategoriaVisivel[]>('/api/categorias?incluirInativas=true'),
+    enabled: aberta && temDestino('/cadastros/categorias'),
+  })
+  const { data: locais } = useQuery({
+    queryKey: ['locais', 'todos'],
+    queryFn: () => buscar<LocalVisivel[]>('/api/locais?incluirInativos=true'),
+    enabled: aberta && temDestino('/cadastros/locais'),
+  })
+  const { data: itensDeEstoque } = useQuery({
+    queryKey: chaves.estoque(),
+    queryFn: () => buscar<ItemVisivel[]>('/api/estoque/itens?incluirInativos=true'),
+    enabled: aberta && temDestino('/estoque'),
   })
 
   function ir(href: string) {
@@ -104,9 +138,42 @@ export function PaletaDeComandos({
       })
       if (lista.length > 40) break
     }
+
+    // Com a caixa vazia, a lista fica nas telas e nos eventos: cadastro só aparece
+    // quando se procura por ele, senão empurraria o que mais se usa para baixo.
+    if (termos.length > 0) {
+      const cadastro = (
+        tipo: string,
+        rotulo: string,
+        apoio: string,
+        href: string,
+        Icone: ComponentType<{ className?: string }>,
+        id: string,
+      ) => {
+        if (lista.length > 60 || !casa(`${rotulo} ${apoio}`)) return
+        lista.push({ id: `${tipo}-${id}`, rotulo, apoio, icone: <Icone className="size-4" />, ir: () => ir(href) })
+      }
+      for (const pessoa of pessoas ?? []) {
+        if (!pessoa.ativo) continue
+        const tipos = pessoa.tipos.map((tipo) => ROTULO_TIPO[tipo]).join(', ')
+        cadastro('pessoa', pessoa.nome, tipos ? `Pessoa · ${tipos}` : 'Pessoa', '/cadastros/pessoas', IconePessoas, pessoa.id)
+      }
+      for (const categoria of categorias ?? []) {
+        if (!categoria.ativo) continue
+        cadastro('categoria', categoria.nome, `Categoria de ${categoria.natureza}`, '/cadastros/categorias', IconeEtiqueta, categoria.id)
+      }
+      for (const local of locais ?? []) {
+        if (!local.ativo) continue
+        cadastro('local', local.nome, local.endereco ? `Local · ${local.endereco}` : 'Local', '/cadastros/locais', IconeLocal, local.id)
+      }
+      for (const item of itensDeEstoque ?? []) {
+        if (!item.ativo) continue
+        cadastro('estoque', item.nome, `Estoque · ${comUnidade(item.saldo, item.unidade)}`, '/estoque', IconeCaixa, item.id)
+      }
+    }
     return lista
     // eslint-disable-next-line react-hooks/exhaustive-deps -- \`ir\` só usa router e setAberta, estáveis.
-  }, [busca, destinos, eventos, podeCriarEvento, timezone])
+  }, [busca, destinos, eventos, pessoas, categorias, locais, itensDeEstoque, podeCriarEvento, timezone])
 
   const atual = Math.min(indice, Math.max(0, itens.length - 1))
 
