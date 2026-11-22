@@ -5,6 +5,7 @@
  * usuário lê no campo é literalmente a mesma que a rota devolveria.
  */
 import { z } from 'zod'
+import { formaPagamento } from '@/modules/custos/schema'
 
 const dataCivil = z
   .string()
@@ -58,6 +59,30 @@ export const filtroRecorrentes = z.object({
     .transform((valor) => valor === true || valor === 'true'),
 })
 
+/** Primeiro dia do mês: é assim que uma competência é escrita. */
+const competencia = z.string().regex(/^\d{4}-\d{2}-01$/, 'mês inválido')
+
+/**
+ * Pagar um mês de custo fixo. `dispensar` é "não houve este mês": encerra a conta
+ * sem dinheiro, e por isso dispensa valor e data.
+ */
+export const pagarCompetencia = z.discriminatedUnion('dispensar', [
+  z.object({ dispensar: z.literal(true), competencia }),
+  z.object({
+    dispensar: z.literal(false).default(false),
+    competencia,
+    valorCentavos: z
+      .number()
+      .int('valor em centavos precisa ser inteiro')
+      .min(1, 'o valor pago precisa ser maior que zero')
+      .max(1_000_000_000_000, 'valor fora da faixa'),
+    dataPagamento: dataCivil,
+    formaPagamento: formaPagamento.nullish().transform((valor) => valor ?? null),
+    quitar: z.boolean(),
+  }),
+])
+
+export type EntradaPagarCompetencia = z.input<typeof pagarCompetencia>
 export type EntradaCriarCustoRecorrente = z.infer<typeof criarCustoRecorrente>
 export type EntradaAtualizarCustoRecorrente = z.infer<typeof atualizarCustoRecorrente>
 export type FiltroRecorrentes = z.infer<typeof filtroRecorrentes>

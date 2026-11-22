@@ -11,7 +11,13 @@ import { IconeReticencias, Menu } from '@/components/ui/menu'
 import { BarraDeVidro, DivisorDeBarra } from '@/components/ui/segmentado'
 import { useAvisos } from '@/components/ui/avisos'
 import { useExclusaoComDesfazer, usePendentesDeExclusao } from '@/components/grades/exclusao-adiada'
-import { atualizar as requisitarAtualizacao, buscar, mensagemDoErro } from '@/lib/http'
+import {
+  atualizar as requisitarAtualizacao,
+  buscar,
+  criar as requisitarCriacao,
+  mensagemDoErro,
+  remover as requisitarRemocao,
+} from '@/lib/http'
 import {
   diferencaEmDias,
   formatarDataCurta,
@@ -19,6 +25,7 @@ import {
   formatarMesCurto,
   hojeISO,
   partesNoTimezone,
+  primeiroDiaDoMes,
 } from '@/lib/dates'
 import { CLASSES_DA_COR, corDeIdentidade } from '@/lib/cores'
 import { formatarValorCompacto, razaoEmBps, somarLista, formatarPercentual } from '@/lib/money'
@@ -27,8 +34,10 @@ import { cn, plural } from '@/lib/ui'
 import type { CategoriaVisivel } from '@/modules/categorias/types'
 import type { EventoNaLista } from '@/modules/eventos/types'
 import { apurarMes } from '@/modules/relatorios/domain/calculos'
+import { situacaoDoMes } from '@/modules/recorrentes/domain/competencia'
 import { vencimentoNoMes, vigenteNoMes } from '@/modules/recorrentes/domain/recorrente'
-import type { CustoRecorrenteVisivel } from '@/modules/recorrentes/types'
+import type { EntradaPagarCompetencia } from '@/modules/recorrentes/schema'
+import type { CustoRecorrenteVisivel, PagamentoDeMes } from '@/modules/recorrentes/types'
 import { FormularioDeRecorrente } from './formulario-de-recorrente'
 
 export interface MesDaJanela {
@@ -50,6 +59,7 @@ export interface MesDaJanela {
 export function ApuracaoMensal({
   eventos,
   recorrentesIniciais,
+  pagamentosIniciais,
   categorias,
   meses,
   mesCorrente,
@@ -58,6 +68,7 @@ export function ApuracaoMensal({
 }: {
   eventos: EventoNaLista[]
   recorrentesIniciais: CustoRecorrenteVisivel[]
+  pagamentosIniciais: PagamentoDeMes[]
   categorias: CategoriaVisivel[]
   /** Janela de doze meses, do mais antigo ao corrente. */
   meses: MesDaJanela[]
@@ -82,6 +93,73 @@ export function ApuracaoMensal({
     () => todosOsRecorrentes.filter((custo) => !pendentes.has(custo.id)),
     [todosOsRecorrentes, pendentes],
   )
+
+  const { data: pagamentos = pagamentosIniciais } = useQuery({
+    queryKey: chaves.pagamentosFixos(),
+    queryFn: () => buscar<PagamentoDeMes[]>('/api/recorrentes/pagamentos'),
+    initialData: pagamentosIniciais,
+  })
+  const lancamentosPorMes = useMemo(() => {
+    const mapa = new Map<string, PagamentoDeMes[]>()
+    for (const item of pagamentos) {
+      const chave = `${item.custoRecorrenteId}:${item.competencia}`
+      mapa.set(chave, [...(mapa.get(chave) ?? []), item])
+    }
+    return mapa
+  }, [pagamentos])
+
+  /** Encerra o mês pelo que falta, ou o dispensa. Otimista, e avisa a fila. */
+  const encerrarMes = useMutation({
+    mutationFn: ({ custoId, entrada }: { custoId: string; entrada: EntradaPagarCompetencia }) =>
+      requisitarCriacao(`/api/recorrentes/${custoId}/pagamentos`, entrada),
+    onMutate: async ({ custoId, entrada }) => {
+      await clienteDeQuery.cancelQueries({ queryKey: chaves.pagamentosFixos() })
+      const anterior = clienteDeQuery.getQueryData<PagamentoDeMes[]>(chaves.pagamentosFixos())
+      const pago = entrada.dispensar === true ? null : entrada
+      clienteDeQuery.setQueryData<PagamentoDeMes[]>(chaves.pagamentosFixos(), (lista) => [
+        ...(lista ?? []),
+        {
+          id: `otimista-${custoId}-${entrada.competencia}`,
+          custoRecorrenteId: custoId,
+          competencia: entrada.competencia,
+          valorCentavos: pago?.valorCentavos ?? 0,
+          dia: pago?.dataPagamento ?? hojeISO(timezone),
+          forma: pago?.formaPagamento ?? null,
+          quita: true,
+        },
+      ])
+      return { anterior }
+    },
+    onError: (erro, _entrada, contexto) => {
+      if (contexto?.anterior) clienteDeQuery.setQueryData(chaves.pagamentosFixos(), contexto.anterior)
+      avisos.falhou('Não consegui registrar', mensagemDoErro(erro))
+    },
+    onSettled: () => {
+      clienteDeQuery.invalidateQueries({ queryKey: chaves.pagamentosFixos() })
+      clienteDeQuery.invalidateQueries({ queryKey: chaves.contasFixas() })
+    },
+  })
+
+  /** Reabre o mês: tira o lançamento que o encerrou, e os parciais ficam. */
+  const reabrirMes = useMutation({
+    mutationFn: (pagamentoId: string) => requisitarRemocao(`/api/recorrentes/pagamentos/${pagamentoId}`),
+    onMutate: async (pagamentoId) => {
+      await clienteDeQuery.cancelQueries({ queryKey: chaves.pagamentosFixos() })
+      const anterior = clienteDeQuery.getQueryData<PagamentoDeMes[]>(chaves.pagamentosFixos())
+      clienteDeQuery.setQueryData<PagamentoDeMes[]>(chaves.pagamentosFixos(), (lista) =>
+        (lista ?? []).filter((item) => item.id !== pagamentoId),
+      )
+      return { anterior }
+    },
+    onError: (erro, _id, contexto) => {
+      if (contexto?.anterior) clienteDeQuery.setQueryData(chaves.pagamentosFixos(), contexto.anterior)
+      avisos.falhou('Não consegui desfazer', mensagemDoErro(erro))
+    },
+    onSettled: () => {
+      clienteDeQuery.invalidateQueries({ queryKey: chaves.pagamentosFixos() })
+      clienteDeQuery.invalidateQueries({ queryKey: chaves.contasFixas() })
+    },
+  })
 
   const corDaCategoria = useMemo(() => {
     const mapa = new Map(categorias.map((categoria) => [categoria.id, categoria.cor]))
@@ -276,6 +354,29 @@ export function ApuracaoMensal({
                     mes={atual.mes}
                     timezone={timezone}
                     podeEditar={podeEditar}
+                    lancamentos={
+                      lancamentosPorMes.get(`${custo.id}:${primeiroDiaDoMes(atual.ano, atual.mes)}`) ?? []
+                    }
+                    aoPagar={(valorCentavos) =>
+                      encerrarMes.mutate({
+                        custoId: custo.id,
+                        entrada: {
+                          dispensar: false,
+                          competencia: primeiroDiaDoMes(atual.ano, atual.mes),
+                          valorCentavos,
+                          dataPagamento: hojeISO(timezone),
+                          formaPagamento: null,
+                          quitar: true,
+                        },
+                      })
+                    }
+                    aoDispensar={() =>
+                      encerrarMes.mutate({
+                        custoId: custo.id,
+                        entrada: { dispensar: true, competencia: primeiroDiaDoMes(atual.ano, atual.mes) },
+                      })
+                    }
+                    aoReabrir={(pagamentoId) => reabrirMes.mutate(pagamentoId)}
                     aoEditar={() => {
                       setEmEdicao(custo)
                       setFormularioAberto(true)
@@ -436,6 +537,10 @@ function LinhaDeRecorrente({
   mes,
   timezone,
   podeEditar,
+  lancamentos,
+  aoPagar,
+  aoDispensar,
+  aoReabrir,
   aoEditar,
   aoAlternarStatus,
   aoExcluir,
@@ -445,14 +550,31 @@ function LinhaDeRecorrente({
   mes: number
   timezone: string
   podeEditar: boolean
+  /** O livro deste custo NESTE mês. */
+  lancamentos: PagamentoDeMes[]
+  aoPagar: (valorCentavos: number) => void
+  aoDispensar: () => void
+  aoReabrir: (pagamentoId: string) => void
   aoEditar: () => void
   aoAlternarStatus: () => void
   aoExcluir: () => void
 }) {
   const noMes = vigenteNoMes(custo, ano, mes)
   const vencimento = vencimentoNoMes(custo.diaVencimento, ano, mes)
-  const diasAteVencer = vencimento ? diferencaEmDias(hojeISO(timezone), vencimento) : null
+  const hoje = hojeISO(timezone)
+  const diasAteVencer = vencimento ? diferencaEmDias(hoje, vencimento) : null
   const [anoInicio, mesInicio] = custo.vigenciaInicio.split('-')
+
+  const situacao = situacaoDoMes(custo.valorCentavos, lancamentos)
+  const quitacao = lancamentos.find((item) => item.quita && !item.id.startsWith('otimista'))
+  /*
+   * Mês anterior ao `pagarDesde` sem lançamento não tem situação: ninguém
+   * registrou aquele pagamento, e chamar de "em aberto" seria acusar uma dívida
+   * que não sabemos se existe.
+   */
+  const acompanhado =
+    noMes && (primeiroDiaDoMes(ano, mes) >= custo.pagarDesde || lancamentos.length > 0)
+  const nomeDoMes = formatarMesAno(ano, mes).replace(/ de \d{4}$/, '')
 
   return (
     <tr className={cn('group', !noMes && 'opacity-55')}>
@@ -461,6 +583,19 @@ function LinhaDeRecorrente({
           <span className="text-base font-semibold text-tinta-forte">{custo.descricao}</span>
           {!custo.ativo ? <Etiqueta tom="apagado">Inativo</Etiqueta> : null}
           {custo.ativo && !noMes ? <Etiqueta tom="apagado">Fora da vigência</Etiqueta> : null}
+          {acompanhado ? (
+            situacao.dispensado ? (
+              <Etiqueta tom="apagado">Não houve</Etiqueta>
+            ) : situacao.quitado ? (
+              <Etiqueta tom="realizado">Pago</Etiqueta>
+            ) : situacao.pagoCentavos > 0 ? (
+              <Etiqueta tom="atencao">Pago em parte</Etiqueta>
+            ) : vencimento !== null && vencimento < hoje ? (
+              <Etiqueta tom="negativo">Vencido</Etiqueta>
+            ) : (
+              <Etiqueta tom="atencao">Em aberto</Etiqueta>
+            )
+          ) : null}
         </span>
         <span className="num mt-0.5 block text-xs text-tinta3">
           Desde {mesInicio}/{anoInicio}
@@ -497,6 +632,33 @@ function LinhaDeRecorrente({
             </Botao>
           }
           itens={[
+            ...(noMes && !situacao.quitado
+              ? [
+                  {
+                    rotulo: `Marcar ${nomeDoMes} como pago`,
+                    aoEscolher: () => aoPagar(situacao.emAbertoCentavos),
+                    desabilitado: !podeEditar || situacao.emAbertoCentavos === 0,
+                  },
+                  ...(situacao.pagoCentavos === 0
+                    ? [
+                        {
+                          rotulo: `Não houve em ${nomeDoMes}`,
+                          aoEscolher: aoDispensar,
+                          desabilitado: !podeEditar,
+                        },
+                      ]
+                    : []),
+                ]
+              : []),
+            ...(quitacao
+              ? [
+                  {
+                    rotulo: `Reabrir ${nomeDoMes}`,
+                    aoEscolher: () => aoReabrir(quitacao.id),
+                    desabilitado: !podeEditar,
+                  },
+                ]
+              : []),
             { rotulo: 'Editar', aoEscolher: aoEditar, desabilitado: !podeEditar },
             {
               rotulo: custo.ativo ? 'Desativar' : 'Reativar',

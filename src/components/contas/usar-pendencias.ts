@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAvisos } from '@/components/ui/avisos'
-import { atualizar, buscar, criar, mensagemDoErro } from '@/lib/http'
+import { atualizar, buscar, criar, mensagemDoErro, remover } from '@/lib/http'
 import { chaves } from '@/lib/query'
 import type { EntradaAtualizarCusto, EntradaRegistrarPagamento } from '@/modules/custos/schema'
 import type { PendenciaVisivel } from '@/modules/custos/types'
@@ -105,6 +105,16 @@ export function usePendencias(inicial: PendenciaVisivel[]) {
                 ...linha,
                 valorPagoCentavos: (linha.valorPagoCentavos ?? 0) + pagamento.valorCentavos,
                 formaPagamento: pagamento.formaPagamento ?? null,
+                pagamentos: [
+                  ...linha.pagamentos,
+                  {
+                    id: `otimista-${linha.pagamentos.length}`,
+                    valorCentavos: pagamento.valorCentavos,
+                    dia: pagamento.dataPagamento,
+                    forma: pagamento.formaPagamento ?? null,
+                    quita: false,
+                  },
+                ],
                 valorEmAbertoCentavos: Math.max(
                   0,
                   linha.valorEmAbertoCentavos - pagamento.valorCentavos,
@@ -125,5 +135,40 @@ export function usePendencias(inicial: PendenciaVisivel[]) {
     },
   })
 
-  return { contas, marcar, registrarPagamento }
+  /** Tira um lançamento da conta. O restante em aberto cresce na hora. */
+  const removerPagamento = useMutation({
+    mutationFn: ({ pagamentoId }: { contaId: string; pagamentoId: string }) =>
+      remover(`/api/custos/pagamentos/${pagamentoId}`),
+    onMutate: async ({ contaId, pagamentoId }) => {
+      await clienteDeQuery.cancelQueries({ queryKey: chave })
+      const anterior = clienteDeQuery.getQueryData<PendenciaVisivel[]>(chave)
+      const eventoId = anterior?.find((linha) => linha.id === contaId)?.eventoId
+      clienteDeQuery.setQueryData<PendenciaVisivel[]>(chave, (atual) =>
+        (atual ?? []).map((linha) => {
+          if (linha.id !== contaId) return linha
+          const sai = linha.pagamentos.find((item) => item.id === pagamentoId)?.valorCentavos ?? 0
+          const pagamentos = linha.pagamentos.filter((item) => item.id !== pagamentoId)
+          const pago = (linha.valorPagoCentavos ?? 0) - sai
+          return {
+            ...linha,
+            pagamentos,
+            valorPagoCentavos: pagamentos.length ? pago : null,
+            valorEmAbertoCentavos:
+              linha.tipoValor === 'fixo' ? linha.valorEmAbertoCentavos + sai : 0,
+          }
+        }),
+      )
+      return { anterior, eventoId }
+    },
+    onError: (erro, _variaveis, contexto) => {
+      if (contexto?.anterior) clienteDeQuery.setQueryData(chave, contexto.anterior)
+      avisos.falhou('não consegui remover o pagamento', mensagemDoErro(erro))
+    },
+    onSuccess: (_dados, _variaveis, contexto) => {
+      avisarOEvento(contexto?.eventoId)
+      clienteDeQuery.invalidateQueries({ queryKey: chave })
+    },
+  })
+
+  return { contas, marcar, registrarPagamento, removerPagamento }
 }

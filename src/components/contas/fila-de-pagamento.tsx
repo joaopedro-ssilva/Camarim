@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import { LinhaEmAberto } from '@/components/contas/linha-de-conta'
+import { LinhaEmAberto, type ContaNaLinha, type Pagamento } from '@/components/contas/linha-de-conta'
+import { useContasFixas } from '@/components/contas/usar-contas-fixas'
 import { usePendencias } from '@/components/contas/usar-pendencias'
 import { CabecalhoDePagina, Rota } from '@/components/layout/cabecalho'
 import { Etiqueta, Valor, Vazio, Vidro } from '@/components/ui/basicos'
@@ -13,16 +14,92 @@ import { IconeAlerta, IconeConfere, IconeRecibo } from '@/components/ui/icones'
 import { EmblemaDeEvento } from '@/components/ui/identidade'
 import { BarraDeVidro, ControleSegmentado } from '@/components/ui/segmentado'
 import { FiltroSimples } from '@/components/ui/selecao'
-import { distanciaEmDias, formatarDataCurta } from '@/lib/dates'
+import { distanciaEmDias, formatarDataCurta, formatarMesAno } from '@/lib/dates'
 import { somarLista } from '@/lib/money'
 import { cn, plural } from '@/lib/ui'
 import { usePreferencia } from '@/components/providers/preferencias'
 import type { PendenciaVisivel } from '@/modules/custos/types'
+import type { ContaFixaVisivel } from '@/modules/recorrentes/types'
 
 type Janela = 'vencidas' | 'semana' | 'todas'
 
 /** Quantos dias "esta semana" abrange. Sete, contados de hoje. */
 const DIAS_DA_SEMANA = 7
+
+/** O valor do filtro "Festa" que junta os custos que não são de festa nenhuma. */
+const GRUPO_FIXOS = 'fixos'
+
+/**
+ * Uma linha da fila: conta de festa ou mês de custo fixo. O que a fila ordena,
+ * filtra e soma é igual nas duas, e fica por fora; `origem` diz quem paga como.
+ */
+type LinhaDaFila = {
+  chave: string
+  dataVencimento: string | null
+  valorEmAberto: number
+  categoriaId: string
+  categoriaNome: string
+  /** eventoId, ou `GRUPO_FIXOS`. */
+  grupo: string
+  conta: ContaNaLinha
+} & (
+  | { origem: 'evento'; pendencia: PendenciaVisivel }
+  | { origem: 'fixo'; fixa: ContaFixaVisivel }
+)
+
+function nomeDoMes(competencia: string): string {
+  return formatarMesAno(Number(competencia.slice(0, 4)), Number(competencia.slice(5, 7))).replace(
+    / de \d{4}$/,
+    '',
+  )
+}
+
+function linhaDePendencia(pendencia: PendenciaVisivel): LinhaDaFila {
+  return {
+    origem: 'evento',
+    pendencia,
+    chave: pendencia.id,
+    dataVencimento: pendencia.dataVencimento,
+    valorEmAberto: pendencia.valorEmAbertoCentavos,
+    categoriaId: pendencia.categoriaId,
+    categoriaNome: pendencia.categoriaNome,
+    grupo: pendencia.eventoId,
+    conta: pendencia,
+  }
+}
+
+function linhaDeFixa(fixa: ContaFixaVisivel): LinhaDaFila {
+  return {
+    origem: 'fixo',
+    fixa,
+    chave: fixa.chave,
+    dataVencimento: fixa.dataVencimento,
+    valorEmAberto: fixa.emAbertoCentavos,
+    categoriaId: fixa.categoriaId,
+    categoriaNome: fixa.categoriaNome,
+    grupo: GRUPO_FIXOS,
+    conta: {
+      descricao: `${fixa.descricao} de ${nomeDoMes(fixa.competencia)}`,
+      tipoValor: 'fixo',
+      percentualBps: 0,
+      valorPagoCentavos: fixa.pagoCentavos > 0 ? fixa.pagoCentavos : null,
+      categoriaNome: fixa.categoriaNome,
+      categoriaCor: fixa.categoriaCor,
+      pessoaNome: null,
+      dataVencimento: fixa.dataVencimento,
+      formaPagamento: fixa.pagamentos.at(-1)?.forma ?? null,
+      pagamentos: fixa.pagamentos,
+    },
+  }
+}
+
+/** Por vencimento; sem data vai para o fim, e empate mantém a ordem de chegada. */
+function porData(a: LinhaDaFila, b: LinhaDaFila): number {
+  if (a.dataVencimento === b.dataVencimento) return 0
+  if (!a.dataVencimento) return 1
+  if (!b.dataVencimento) return -1
+  return a.dataVencimento < b.dataVencimento ? -1 : 1
+}
 
 /**
  * A fila de pagamento da organização inteira.
@@ -30,10 +107,8 @@ const DIAS_DA_SEMANA = 7
  * Por que esta tela existe: contas a pagar era só uma ABA DENTRO de um evento.
  * Quem faz seis festas no mês tinha de abrir seis eventos para descobrir o que
  * vence quinta — e a pergunta "o que eu tenho que pagar esta semana" não é uma
- * pergunta sobre um evento, é sobre a produtora.
- *
- * O dado já existia: `/api/custos/pendencias` sempre respondeu sem `eventoId`,
- * e o Início já consumia dela o total e a contagem de vencidas. Faltava a tela.
+ * pergunta sobre um evento, é sobre a produtora. Por isso o aluguel entra aqui,
+ * na mesma ordem do cachê.
  *
  * **A ordem é o vencimento, e isso não é preferência.** Fila de pagamento
  * ordenada por qualquer outra coisa deixa de ser fila. Por isso aqui não há
@@ -50,40 +125,51 @@ const DIAS_DA_SEMANA = 7
  */
 export function FilaDePagamento({
   inicial,
+  fixasIniciais,
   hoje,
   podeEditar,
+  podePagarFixos,
+  alternador,
 }: {
   inicial: PendenciaVisivel[]
+  fixasIniciais: ContaFixaVisivel[]
   /** Dia civil no fuso da organização. Nunca `new Date()` no cliente. */
   hoje: string
   podeEditar: boolean
+  /** Custo fixo é da produtora: `editar_dados`, que o membro restrito não tem. */
+  podePagarFixos: boolean
+  /** O "A pagar / A receber" do topo, quando a tela tem os dois lados. */
+  alternador?: React.ReactNode
 }) {
-  const { contas, marcar, registrarPagamento } = usePendencias(inicial)
+  const { contas: pendencias, marcar, registrarPagamento, removerPagamento } = usePendencias(inicial)
+  const fixas = useContasFixas(fixasIniciais)
   const [janela, setJanela] = usePreferencia<Janela>('contas.janela', 'todas', ['vencidas', 'semana', 'todas'])
   const [doEvento, setDoEvento] = useState('todos')
   const [daCategoria, setDaCategoria] = useState('todas')
   const [selecionadas, setSelecionadas] = useState<Set<string>>(() => new Set())
   const [pagando, setPagando] = useState<string | null>(null)
 
+  const contas = useMemo(
+    () => [...pendencias.map(linhaDePendencia), ...fixas.contas.map(linhaDeFixa)].sort(porData),
+    [pendencias, fixas.contas],
+  )
+
   const limiteDaSemana = useMemo(() => emDias(hoje, DIAS_DA_SEMANA), [hoje])
 
   const vencidas = contas.filter((conta) => estaVencida(conta, hoje))
 
-  /** Eventos e categorias que de fato têm conta em aberto. */
+  /** Festas que de fato têm conta em aberto. */
   const eventos = useMemo(() => {
-    const mapa = new Map<string, { nome: string; cor: string | null; contas: number }>()
-    for (const conta of contas) {
-      const atual = mapa.get(conta.eventoId)
+    const mapa = new Map<string, { nome: string; contas: number }>()
+    for (const linha of contas) {
+      if (linha.origem !== 'evento') continue
+      const atual = mapa.get(linha.grupo)
       if (atual) atual.contas += 1
-      else
-        mapa.set(conta.eventoId, {
-          nome: conta.eventoNome,
-          cor: conta.eventoCor,
-          contas: 1,
-        })
+      else mapa.set(linha.grupo, { nome: linha.pendencia.eventoNome, contas: 1 })
     }
     return [...mapa.entries()].sort((a, b) => a[1].nome.localeCompare(b[1].nome, 'pt-BR'))
   }, [contas])
+  const totalDeFixas = fixas.contas.length
 
   const categorias = useMemo(() => {
     const mapa = new Map<string, string>()
@@ -94,7 +180,7 @@ export function FilaDePagamento({
   const visiveis = useMemo(
     () =>
       contas.filter((conta) => {
-        if (doEvento !== 'todos' && conta.eventoId !== doEvento) return false
+        if (doEvento !== 'todos' && conta.grupo !== doEvento) return false
         if (daCategoria !== 'todas' && conta.categoriaId !== daCategoria) return false
         if (janela === 'vencidas') return estaVencida(conta, hoje)
         if (janela === 'semana') {
@@ -106,9 +192,9 @@ export function FilaDePagamento({
     [contas, doEvento, daCategoria, janela, hoje, limiteDaSemana],
   )
 
-  /** Grupos por data de vencimento, na ordem em que o servidor devolveu. */
+  /** Grupos por data de vencimento, na ordem da fila. */
   const porVencimento = useMemo(() => {
-    const grupos: Array<{ data: string | null; itens: PendenciaVisivel[] }> = []
+    const grupos: Array<{ data: string | null; itens: LinhaDaFila[] }> = []
     for (const conta of visiveis) {
       const ultimo = grupos.at(-1)
       if (ultimo && ultimo.data === conta.dataVencimento) ultimo.itens.push(conta)
@@ -123,50 +209,76 @@ export function FilaDePagamento({
    * e o grupo que ficou pela metade mostra o total dele mesmo assim.
    */
   const emLotes = useMaisLinhas(visiveis)
-  const desenhadas = useMemo(() => new Set(emLotes.visiveis.map((conta) => conta.id)), [emLotes.visiveis])
+  const desenhadas = useMemo(() => new Set(emLotes.visiveis.map((conta) => conta.chave)), [emLotes.visiveis])
 
-  const totalVisivel = somarLista(visiveis.map((conta) => conta.valorEmAbertoCentavos))
-  const selecionadasValidas = visiveis.filter((conta) => selecionadas.has(conta.id))
-  const totalSelecionado = somarLista(
-    selecionadasValidas.map((conta) => conta.valorEmAbertoCentavos),
-  )
-  const percentuaisVisiveis = visiveis.filter((conta) => conta.tipoValor === 'percentual').length
+  const totalVisivel = somarLista(visiveis.map((conta) => conta.valorEmAberto))
+  const selecionadasValidas = visiveis.filter((conta) => selecionadas.has(conta.chave))
+  const totalSelecionado = somarLista(selecionadasValidas.map((conta) => conta.valorEmAberto))
+  const percentuaisVisiveis = visiveis.filter((conta) => conta.conta.tipoValor === 'percentual').length
 
-  function alternarSelecao(id: string) {
+  function alternarSelecao(chave: string) {
     setSelecionadas((atuais) => {
       const proximas = new Set(atuais)
-      if (proximas.has(id)) proximas.delete(id)
-      else proximas.add(id)
+      if (proximas.has(chave)) proximas.delete(chave)
+      else proximas.add(chave)
       return proximas
     })
   }
 
+  function pagarFixa(fixa: ContaFixaVisivel, pagamento: Pagamento) {
+    fixas.pagar.mutate({
+      custoId: fixa.custoRecorrenteId,
+      emAberto: fixa.emAbertoCentavos,
+      entrada: {
+        dispensar: false,
+        competencia: fixa.competencia,
+        valorCentavos: pagamento.valorCentavos,
+        dataPagamento: pagamento.dataPagamento,
+        formaPagamento: pagamento.formaPagamento,
+        quitar: pagamento.quitar,
+      },
+    })
+  }
+
   function pagarSelecionadas() {
-    for (const conta of selecionadasValidas) {
-      marcar.mutate({ id: conta.id, mudanca: { statusPagamento: 'pago' } })
+    for (const linha of selecionadasValidas) {
+      if (linha.origem === 'evento') {
+        marcar.mutate({ id: linha.pendencia.id, mudanca: { statusPagamento: 'pago' } })
+      } else if (podePagarFixos && linha.valorEmAberto > 0) {
+        pagarFixa(linha.fixa, {
+          valorCentavos: linha.valorEmAberto,
+          dataPagamento: hoje,
+          formaPagamento: null,
+          comprovanteNome: null,
+          quitar: true,
+        })
+      }
     }
     setSelecionadas(new Set())
   }
+
+  const apoio =
+    contas.length === 0
+      ? 'Nada em aberto.'
+      : eventos.length === 0
+        ? `${plural(contas.length, 'custo fixo em aberto', 'custos fixos em aberto')}.`
+        : `${plural(contas.length, 'conta em aberto', 'contas em aberto')} em ${plural(
+            eventos.length,
+            'festa',
+            'festas',
+          )}${totalDeFixas > 0 ? ` e ${plural(totalDeFixas, 'custo fixo', 'custos fixos')}` : ''}.`
 
   return (
     <Rota>
       <CabecalhoDePagina
         titulo="Contas a pagar"
-        apoio={
-          contas.length === 0
-            ? 'Nada em aberto em nenhuma festa.'
-            : `${plural(contas.length, 'conta em aberto', 'contas em aberto')} em ${plural(
-                eventos.length,
-                'festa',
-                'festas',
-              )}.`
-        }
+        apoio={apoio}
         acoes={
           <Vidro className="flex items-center gap-6 px-5 py-3">
             <span className="flex flex-col gap-0.5">
               <span className="rotulo !text-2xs">Em aberto</span>
               <Valor
-                centavos={somarLista(contas.map((conta) => conta.valorEmAbertoCentavos))}
+                centavos={somarLista(contas.map((conta) => conta.valorEmAberto))}
                 className="cifra text-lg text-atencao"
               />
             </span>
@@ -186,6 +298,8 @@ export function FilaDePagamento({
         }
       />
 
+      {alternador}
+
       {/*
         Aviso AGREGADO, não um por linha: sete contas vencidas produziriam sete
         faixas e nenhuma seria lida. Ver CLAUDE.md, FaixaDeAviso.
@@ -196,7 +310,7 @@ export function FilaDePagamento({
             {plural(vencidas.length, 'conta venceu', 'contas venceram')} e{' '}
             {vencidas.length === 1 ? 'segue' : 'seguem'} em aberto, no total de{' '}
             <Valor
-              centavos={somarLista(vencidas.map((conta) => conta.valorEmAbertoCentavos))}
+              centavos={somarLista(vencidas.map((conta) => conta.valorEmAberto))}
               className="font-semibold"
             />
             .{' '}
@@ -223,14 +337,17 @@ export function FilaDePagamento({
             { valor: 'vencidas', rotulo: `Vencidas · ${vencidas.length}` },
           ]}
         />
-        {eventos.length > 1 ? (
+        {eventos.length + (totalDeFixas > 0 ? 1 : 0) > 1 ? (
           <FiltroSimples
             rotulo="Festa"
             valor={doEvento}
             aoMudar={setDoEvento}
             className="w-56"
             opcoes={[
-              { valor: 'todos', rotulo: 'Todas as festas' },
+              { valor: 'todos', rotulo: 'Todas as contas' },
+              ...(totalDeFixas > 0
+                ? [{ valor: GRUPO_FIXOS, rotulo: `Custos fixos · ${totalDeFixas}` }]
+                : []),
               ...eventos.map(([id, dados]) => ({
                 valor: id,
                 rotulo: `${dados.nome} · ${dados.contas}`,
@@ -287,14 +404,14 @@ export function FilaDePagamento({
             titulo={contas.length === 0 ? 'Nada a pagar' : 'Nada com estes filtros'}
             descricao={
               contas.length === 0
-                ? 'Toda conta lançada nas festas está paga. O que entrar com data de vencimento aparece aqui, na ordem de quem vence primeiro.'
+                ? 'Toda conta lançada está paga. O que entrar com data de vencimento aparece aqui, na ordem de quem vence primeiro.'
                 : 'Afrouxe o prazo, a festa ou a categoria para ver as outras contas.'
             }
           />
         ) : (
           porVencimento.map((grupo, indice) => {
             const vencido = grupo.data !== null && grupo.data < hoje
-            const itensDesenhados = grupo.itens.filter((conta) => desenhadas.has(conta.id))
+            const itensDesenhados = grupo.itens.filter((conta) => desenhadas.has(conta.chave))
             if (itensDesenhados.length === 0) return null
             return (
               <div key={`${grupo.data ?? 'sem-data'}-${indice}`}>
@@ -314,40 +431,69 @@ export function FilaDePagamento({
                   <span className="text-xs text-tinta3">
                     {plural(grupo.itens.length, 'conta', 'contas')} ·{' '}
                     <Valor
-                      centavos={somarLista(grupo.itens.map((conta) => conta.valorEmAbertoCentavos))}
+                      centavos={somarLista(grupo.itens.map((conta) => conta.valorEmAberto))}
                       className="font-semibold text-tinta-forte"
                     />
                   </span>
                 </div>
                 <ul>
-                  {itensDesenhados.map((conta) => (
+                  {itensDesenhados.map((linha) => (
                     <LinhaEmAberto
-                      key={conta.id}
-                      custo={conta}
-                      valor={conta.valorEmAbertoCentavos}
+                      key={linha.chave}
+                      custo={linha.conta}
+                      valor={linha.valorEmAberto}
                       hoje={hoje}
-                      podeEditar={podeEditar}
-                      selecionada={selecionadas.has(conta.id)}
-                      aoSelecionar={() => alternarSelecao(conta.id)}
-                      aberta={pagando === conta.id}
-                      aoAbrir={() => setPagando(pagando === conta.id ? null : conta.id)}
+                      podeEditar={linha.origem === 'fixo' ? podePagarFixos : podeEditar}
+                      selecionada={selecionadas.has(linha.chave)}
+                      aoSelecionar={() => alternarSelecao(linha.chave)}
+                      aberta={pagando === linha.chave}
+                      aoAbrir={() => setPagando(pagando === linha.chave ? null : linha.chave)}
                       aoConfirmar={(pagamento) => {
-                        registrarPagamento.mutate({ id: conta.id, pagamento })
+                        if (linha.origem === 'evento') {
+                          registrarPagamento.mutate({ id: linha.pendencia.id, pagamento })
+                        } else {
+                          pagarFixa(linha.fixa, pagamento)
+                        }
                         setPagando(null)
                       }}
+                      aoRemoverPagamento={(pagamentoId) => {
+                        if (linha.origem === 'evento') {
+                          removerPagamento.mutate({ contaId: linha.pendencia.id, pagamentoId })
+                        } else {
+                          fixas.removerPagamento.mutate({ contaChave: linha.chave, pagamentoId })
+                        }
+                      }}
+                      {...(linha.origem === 'fixo' && linha.fixa.pagoCentavos === 0
+                        ? {
+                            aoDispensar: () => {
+                              fixas.pagar.mutate({
+                                custoId: linha.fixa.custoRecorrenteId,
+                                emAberto: linha.fixa.emAbertoCentavos,
+                                entrada: { dispensar: true, competencia: linha.fixa.competencia },
+                              })
+                              setPagando(null)
+                            },
+                          }
+                        : {})}
                       evento={
-                        <Link
-                          href={`/eventos/${conta.eventoId}`}
-                          className="inline-flex items-center gap-1.5 text-tinta2 hover:text-tinta"
-                        >
-                          <span aria-hidden>·</span>
-                          <EmblemaDeEvento
-                            nome={conta.eventoNome}
-                            cor={conta.eventoCor}
-                            tamanho="mini"
-                          />
-                          {conta.eventoNome}
-                        </Link>
+                        linha.origem === 'evento' ? (
+                          <Link
+                            href={`/eventos/${linha.pendencia.eventoId}`}
+                            className="inline-flex items-center gap-1.5 text-tinta2 hover:text-tinta"
+                          >
+                            <span aria-hidden>·</span>
+                            <EmblemaDeEvento
+                              nome={linha.pendencia.eventoNome}
+                              cor={linha.pendencia.eventoCor}
+                              tamanho="mini"
+                            />
+                            {linha.pendencia.eventoNome}
+                          </Link>
+                        ) : (
+                          <Link href="/mensal" className="text-tinta2 hover:text-tinta">
+                            · Custo fixo
+                          </Link>
+                        )
                       }
                     />
                   ))}
@@ -372,7 +518,7 @@ export function FilaDePagamento({
 }
 
 /** Vencida = tem data e a data já passou no fuso da organização. */
-function estaVencida(conta: PendenciaVisivel, hoje: string): boolean {
+function estaVencida(conta: LinhaDaFila, hoje: string): boolean {
   return conta.dataVencimento !== null && conta.dataVencimento < hoje
 }
 

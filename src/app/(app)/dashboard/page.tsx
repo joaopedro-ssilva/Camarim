@@ -23,6 +23,7 @@ import { razaoEmBps, somarLista } from '@/lib/money'
 import { podeExecutar } from '@/lib/papeis'
 import { getContextoOrg } from '@/lib/tenant'
 import * as servicoDeCustos from '@/modules/custos/service/custo.service'
+import * as servicoDeRecorrentes from '@/modules/recorrentes/service/recorrente.service'
 import * as servicoDeEventos from '@/modules/eventos/service/evento.service'
 import { calcularPontoDeEquilibrio } from '@/modules/relatorios/domain/calculos'
 import type { EventoNaLista } from '@/modules/eventos/types'
@@ -66,13 +67,16 @@ export default async function PaginaDeInicio() {
    * agora é uma só, e ela ainda alimenta o gráfico de evolução de graça.
    */
   const verEstoque = contexto.ajustes.mostrarEstoque && !contexto.restrito
-  const [doPeriodo, proximos, pendencias, referenciaDeTicket, itensDeEstoque] = await Promise.all([
+  // Custo fixo só conta como "a pagar" onde existe a fila e o Mensal para resolvê-lo.
+  const verFixos = contexto.ajustes.mostrarContasAPagar && contexto.ajustes.mostrarMensal
+  const [doPeriodo, proximos, pendencias, contasFixas, referenciaDeTicket, itensDeEstoque] = await Promise.all([
     servicoDeEventos.paraAgregacao(
       primeiroDiaDoMes(primeiroMes.ano, primeiroMes.mes),
       ultimoDiaDoMes(agora.ano, agora.mes),
     ),
     servicoDeEventos.proximos(4),
     servicoDeCustos.listarPendencias(),
+    verFixos ? servicoDeRecorrentes.contasEmAberto() : Promise.resolve([]),
     servicoDeEventos.ticketMedioDeReferencia(),
     verEstoque ? servicoDeEstoque.listarItens() : Promise.resolve([]),
   ])
@@ -120,6 +124,12 @@ export default async function PaginaDeInicio() {
   const vencidas = pendencias.filter(
     (conta) => conta.dataVencimento !== null && conta.dataVencimento < hoje,
   )
+  const fixasVencidas = contasFixas.filter(
+    (conta) => conta.dataVencimento !== null && conta.dataVencimento < hoje,
+  )
+  const totalEmAberto =
+    somarLista(pendencias.map((conta) => conta.valorEmAbertoCentavos)) +
+    somarLista(contasFixas.map((conta) => conta.emAbertoCentavos))
 
   const proximo = proximos[0] ?? null
   const diasAteProximo = proximo
@@ -180,9 +190,9 @@ export default async function PaginaDeInicio() {
       />
 
       <Indicadores
-        totalEmAberto={somarLista(pendencias.map((conta) => conta.valorEmAbertoCentavos))}
-        contasEmAberto={pendencias.length}
-        contasVencidas={vencidas.length}
+        totalEmAberto={totalEmAberto}
+        contasEmAberto={pendencias.length + contasFixas.length}
+        contasVencidas={vencidas.length + fixasVencidas.length}
         proximo={proximo}
         diasAteProximo={diasAteProximo}
         equilibrio={equilibrio}
@@ -193,9 +203,12 @@ export default async function PaginaDeInicio() {
 
       <AvisosDoInicio
         vencidas={{
-          quantidade: vencidas.length,
-          centavos: somarLista(vencidas.map((conta) => conta.valorEmAbertoCentavos)),
+          quantidade: vencidas.length + fixasVencidas.length,
+          centavos:
+            somarLista(vencidas.map((conta) => conta.valorEmAbertoCentavos)) +
+            somarLista(fixasVencidas.map((conta) => conta.emAbertoCentavos)),
           eventos: eventosComVencida.size,
+          fixos: fixasVencidas.length,
           /*
            * A fila da organizacao, e nao a primeira conta vencida. O aviso
            * agrega N contas de M festas: mandar para UMA delas respondia so

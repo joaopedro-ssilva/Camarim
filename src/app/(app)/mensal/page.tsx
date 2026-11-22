@@ -50,13 +50,14 @@ export default async function PaginaMensal() {
   const meses = ultimosMeses(MESES_NO_HISTORICO, contexto.timezone)
   const primeiroMes = meses[0] ?? { ano: agora.ano, mes: agora.mes }
 
-  const [eventos, recorrentes, categorias] = await Promise.all([
+  const [eventos, recorrentes, categorias, pagamentos] = await Promise.all([
     servicoDeEventos.paraAgregacao(
       primeiroDiaDoMes(primeiroMes.ano, primeiroMes.mes),
       ultimoDiaDoMes(agora.ano, agora.mes),
     ),
     servicoDeRecorrentes.listar({ incluirInativos: true }),
     servicoDeCategorias.listar({ natureza: 'custo' }),
+    servicoDeRecorrentes.listarPagamentos(),
   ])
 
   // Só as categorias que servem ao custo fixo ("Fixo" ou "Evento e fixo").
@@ -67,6 +68,7 @@ export default async function PaginaMensal() {
     <ApuracaoMensal
       eventos={eventos}
       recorrentesIniciais={recorrentes}
+      pagamentosIniciais={pagamentos}
       categorias={paraFixo.length > 0 ? paraFixo : categorias}
       meses={meses}
       mesCorrente={{ ano: agora.ano, mes: agora.mes }}

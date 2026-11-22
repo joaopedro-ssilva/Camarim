@@ -81,7 +81,7 @@ export async function exportarOrganizacao(): Promise<ZipExportado> {
   const contexto = await contextoComPermissao('exportar_organizacao')
   const fuso = contexto.timezone
 
-  const [eventos, pessoas, categorias, locais, canais, recorrentes, estoque] = await Promise.all([
+  const [eventos, pessoas, categorias, locais, canais, recorrentes, estoque, pagamentosFixos] = await Promise.all([
     servicoDeEventos.listar({ incluirArquivados: true }),
     servicoDePessoas.listar({ incluirInativas: true }),
     servicoDeCategorias.listar({ incluirInativas: true }),
@@ -89,8 +89,10 @@ export async function exportarOrganizacao(): Promise<ZipExportado> {
     servicoDeCanais.listar({ incluirInativos: true }),
     servicoDeRecorrentes.listar({ incluirInativos: true }),
     servicoDeEstoque.paraExportacao(),
+    servicoDeRecorrentes.listarPagamentos(),
   ])
   const nomeDoItem = new Map(estoque.itens.map((item) => [item.id, item]))
+  const nomeDoFixo = new Map(recorrentes.map((custo) => [custo.id, custo.descricao]))
 
   // Um evento por vez: cada leitura abre a própria transação, e uma organização
   // com duzentas festas não precisa de seiscentas conexões ao mesmo tempo.
@@ -194,6 +196,37 @@ export async function exportarOrganizacao(): Promise<ZipExportado> {
       ]),
     },
     {
+      // O livro inteiro: é o único lugar que diz quando e como cada parte foi paga.
+      nome: 'pagamentos.csv',
+      conteudo: planilha(
+        [
+          ...custos.flatMap((custo) =>
+            custo.pagamentos.map((pagamento) => ({
+              ...pagamento,
+              conta: custo.descricao,
+              origem: custo.evento.nome,
+              mes: '',
+            })),
+          ),
+          ...pagamentosFixos.map((pagamento) => ({
+            ...pagamento,
+            conta: nomeDoFixo.get(pagamento.custoRecorrenteId) ?? 'custo fixo excluído',
+            origem: 'Custo fixo',
+            mes: pagamento.competencia.slice(0, 7),
+          })),
+        ],
+        [
+          ['Conta', (p) => p.conta],
+          ['Evento ou origem', (p) => p.origem],
+          ['Mês do custo fixo', (p) => p.mes],
+          ['Valor', (p) => valorParaCsv(p.valorCentavos)],
+          ['Dia', (p) => dia(p.dia)],
+          ['Forma', (p) => (p.forma ? ROTULO_FORMA_PAGAMENTO[p.forma] : '')],
+          ['Encerrou a conta', (p) => simNao(p.quita)],
+        ],
+      ),
+    },
+    {
       nome: 'pessoas.csv',
       conteudo: planilha(pessoas, [
         ['Nome', (p) => p.nome],
@@ -291,6 +324,7 @@ export async function exportarOrganizacao(): Promise<ZipExportado> {
     locais,
     canais,
     custosFixos: recorrentes,
+    pagamentosDeCustosFixos: pagamentosFixos,
     estoque,
     eventos: detalhes.map((d) => ({
       ...eventoDigitado(d.evento),

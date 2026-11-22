@@ -1500,6 +1500,64 @@ describe('livro de pagamentos', () => {
     await comOrg(a.organizacaoId, (tx) => repoCustos.excluir(a.organizacaoId, tx, custoId))
   })
 
+  it('custo fixo com pagamento não se apaga, e cada organização vê só o próprio livro', async () => {
+    await comOrg(a.organizacaoId, (tx) =>
+      repoRecorrentes.inserirPagamento(a.organizacaoId, tx, {
+        custoRecorrenteId: a.recorrenteId,
+        competencia: '2026-09-01',
+        valorCentavos: 400_000,
+        dia: '2026-09-10',
+        forma: 'pix',
+        quita: true,
+        criadoPor: a.usuarioId,
+      }),
+    )
+
+    const apagar = await erroDe(
+      comOrg(a.organizacaoId, (tx) => repoRecorrentes.excluir(a.organizacaoId, tx, a.recorrenteId)),
+    )
+    expect(apagar).toBe('23503')
+
+    const daB = await comOrg(b.organizacaoId, (tx) =>
+      repoRecorrentes.pagamentosDosFixos(b.organizacaoId, tx),
+    )
+    expect(daB).toHaveLength(0)
+    const daA = await comOrg(a.organizacaoId, (tx) =>
+      repoRecorrentes.pagamentosDosFixos(a.organizacaoId, tx),
+    )
+    expect(daA.map((linha) => linha.competencia)).toEqual(['2026-09-01'])
+
+    const removeuPelaB = await comOrg(b.organizacaoId, (tx) =>
+      repoRecorrentes.excluirPagamento(b.organizacaoId, tx, daA[0]?.id ?? ''),
+    )
+    expect(removeuPelaB).toBe(false)
+
+    const removeu = await comOrg(a.organizacaoId, (tx) =>
+      repoRecorrentes.excluirPagamento(a.organizacaoId, tx, daA[0]?.id ?? ''),
+    )
+    expect(removeu).toBe(true)
+  })
+
+  it('o mesmo mês de custo fixo se encerra uma vez só', async () => {
+    const dadosDoMes = {
+      custoRecorrenteId: a.recorrenteId,
+      competencia: '2026-10-01',
+      valorCentavos: 400_000,
+      dia: '2026-10-10',
+      forma: null,
+      quita: true,
+      criadoPor: a.usuarioId,
+    }
+    await comOrg(a.organizacaoId, (tx) => repoRecorrentes.inserirPagamento(a.organizacaoId, tx, dadosDoMes))
+    const codigo = await erroDe(
+      comOrg(a.organizacaoId, (tx) => repoRecorrentes.inserirPagamento(a.organizacaoId, tx, dadosDoMes)),
+    )
+    expect(codigo).toBe('23505')
+    await comOrg(a.organizacaoId, (tx) =>
+      tx.delete(esquema.pagamento).where(eq(esquema.pagamento.custoRecorrenteId, a.recorrenteId)),
+    )
+  })
+
   it('a ponte transforma a escrita do código antigo em lançamento', async () => {
     const custoId = await custoNovo('código antigo')
     const linha = await comOrg(a.organizacaoId, async (tx) => {

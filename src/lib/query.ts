@@ -56,6 +56,10 @@ export const chaves = {
   receitasDoEvento: (eventoId: string) => ['receitas', eventoId] as const,
   resumoDoEvento: (eventoId: string) => ['resumo-evento', eventoId] as const,
   recorrentes: () => ['recorrentes'] as const,
+  /** Os meses de custo fixo em aberto, na fila de Contas a pagar. */
+  contasFixas: () => ['contas-fixas'] as const,
+  /** O livro dos custos fixos, no Mensal. Pagar numa tela invalida a outra. */
+  pagamentosFixos: () => ['pagamentos-fixos'] as const,
   cronograma: (eventoId: string) => ['cronograma', eventoId] as const,
   /** O cadastro com o saldo. Toda escrita no estoque invalida esta raiz. */
   estoque: () => ['estoque'] as const,

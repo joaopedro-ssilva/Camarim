@@ -9,22 +9,25 @@
  * `custos/repository` já faz. Nenhum repository de outro módulo é importado, e
  * nada fora de `custo_recorrente` é escrito daqui.
  */
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, isNotNull } from 'drizzle-orm'
 import type { Executor } from '@/db/escopo'
-import { categoria, custoRecorrente } from '@/db/schema'
+import { categoria, custoRecorrente, pagamento } from '@/db/schema'
 import type { DataISO } from '@/lib/dates'
-import type { CustoRecorrenteVisivel } from '../types'
+import type { FormaPagamento } from '@/modules/custos/schema'
+import type { CustoRecorrenteVisivel, PagamentoDeMes } from '../types'
 
 const colunas = {
   id: custoRecorrente.id,
   categoriaId: custoRecorrente.categoriaId,
   categoriaNome: categoria.nome,
+  categoriaCor: categoria.cor,
   descricao: custoRecorrente.descricao,
   valorCentavos: custoRecorrente.valorCentavos,
   diaVencimento: custoRecorrente.diaVencimento,
   vigenciaInicio: custoRecorrente.vigenciaInicio,
   vigenciaFim: custoRecorrente.vigenciaFim,
   ativo: custoRecorrente.ativo,
+  pagarDesde: custoRecorrente.pagarDesde,
 }
 
 /** O `date` do Drizzle chega como string 'AAAA-MM-DD'; o tipo é que precisa saber. */
@@ -32,18 +35,130 @@ function comoVisivel(linha: {
   id: string
   categoriaId: string
   categoriaNome: string
+  categoriaCor: string | null
   descricao: string
   valorCentavos: number
   diaVencimento: number | null
   vigenciaInicio: string
   vigenciaFim: string | null
   ativo: boolean
+  pagarDesde: string
 }): CustoRecorrenteVisivel {
   return {
     ...linha,
     vigenciaInicio: linha.vigenciaInicio as DataISO,
     vigenciaFim: linha.vigenciaFim === null ? null : (linha.vigenciaFim as DataISO),
+    pagarDesde: linha.pagarDesde as DataISO,
   }
+}
+
+/** Todo o livro dos custos fixos da organização, do mais antigo ao mais novo. */
+export async function pagamentosDosFixos(
+  organizacaoId: string,
+  executor: Executor,
+): Promise<PagamentoDeMes[]> {
+  const linhas = await executor
+    .select({
+      id: pagamento.id,
+      custoRecorrenteId: pagamento.custoRecorrenteId,
+      competencia: pagamento.competencia,
+      valorCentavos: pagamento.valorCentavos,
+      dia: pagamento.dia,
+      forma: pagamento.forma,
+      quita: pagamento.quita,
+    })
+    .from(pagamento)
+    .where(and(eq(pagamento.organizacaoId, organizacaoId), isNotNull(pagamento.custoRecorrenteId)))
+    .orderBy(asc(pagamento.dia), asc(pagamento.criadoEm))
+
+  return linhas.flatMap(({ custoRecorrenteId, competencia, forma, ...resto }) =>
+    custoRecorrenteId && competencia
+      ? [{ ...resto, custoRecorrenteId, competencia, forma: forma as FormaPagamento | null }]
+      : [],
+  )
+}
+
+/** Segura o custo até o fim da transação: dois "Pagar" no mesmo mês não somam juntos. */
+export async function travar(
+  organizacaoId: string,
+  executor: Executor,
+  id: string,
+): Promise<boolean> {
+  const linhas = await executor
+    .select({ id: custoRecorrente.id })
+    .from(custoRecorrente)
+    .where(and(eq(custoRecorrente.organizacaoId, organizacaoId), eq(custoRecorrente.id, id)))
+    .for('update')
+  return linhas.length > 0
+}
+
+export async function lancamentosDoMes(
+  organizacaoId: string,
+  executor: Executor,
+  id: string,
+  competencia: string,
+): Promise<Array<{ valorCentavos: number; quita: boolean }>> {
+  return executor
+    .select({ valorCentavos: pagamento.valorCentavos, quita: pagamento.quita })
+    .from(pagamento)
+    .where(
+      and(
+        eq(pagamento.organizacaoId, organizacaoId),
+        eq(pagamento.custoRecorrenteId, id),
+        eq(pagamento.competencia, competencia),
+      ),
+    )
+}
+
+export async function inserirPagamento(
+  organizacaoId: string,
+  executor: Executor,
+  dados: {
+    custoRecorrenteId: string
+    competencia: string
+    valorCentavos: number
+    dia: string
+    forma: FormaPagamento | null
+    quita: boolean
+    criadoPor: string
+  },
+): Promise<void> {
+  const { criadoPor, ...campos } = dados
+  await executor
+    .insert(pagamento)
+    .values({ organizacaoId, ...campos, criadoPor, atualizadoPor: criadoPor })
+}
+
+/** Só apaga lançamento de custo fixo: o de custo de evento tem regra própria. */
+export async function excluirPagamento(
+  organizacaoId: string,
+  executor: Executor,
+  pagamentoId: string,
+): Promise<boolean> {
+  const linhas = await executor
+    .delete(pagamento)
+    .where(
+      and(
+        eq(pagamento.organizacaoId, organizacaoId),
+        eq(pagamento.id, pagamentoId),
+        isNotNull(pagamento.custoRecorrenteId),
+      ),
+    )
+    .returning({ id: pagamento.id })
+  return linhas.length > 0
+}
+
+export async function temPagamentos(
+  organizacaoId: string,
+  executor: Executor,
+  id: string,
+): Promise<boolean> {
+  const linhas = await executor
+    .select({ id: pagamento.id })
+    .from(pagamento)
+    .where(and(eq(pagamento.organizacaoId, organizacaoId), eq(pagamento.custoRecorrenteId, id)))
+    .limit(1)
+  return linhas.length > 0
 }
 
 export async function listar(
@@ -90,6 +205,8 @@ export async function inserir(
     diaVencimento: number | null
     vigenciaInicio: string
     vigenciaFim: string | null
+    /** Sem ele, vale o padrão da coluna: o mês corrente. */
+    pagarDesde?: string
     criadoPor: string
   },
 ): Promise<string> {
@@ -103,6 +220,7 @@ export async function inserir(
       diaVencimento: dados.diaVencimento,
       vigenciaInicio: dados.vigenciaInicio,
       vigenciaFim: dados.vigenciaFim,
+      ...(dados.pagarDesde !== undefined && { pagarDesde: dados.pagarDesde }),
       criadoPor: dados.criadoPor,
       atualizadoPor: dados.criadoPor,
     })

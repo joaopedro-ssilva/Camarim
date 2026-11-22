@@ -17,7 +17,7 @@ export function AvisosDoInicio({
   semApuracao,
   estoque,
 }: {
-  vencidas: { quantidade: number; centavos: number; eventos: number; destino: string }
+  vencidas: { quantidade: number; centavos: number; eventos: number; fixos: number; destino: string }
   semApuracao: { quantidade: number; destino: string }
   /** Itens abaixo do mínimo que a própria produtora definiu. */
   estoque: { quantidade: number; nomes: string[] }
@@ -38,8 +38,11 @@ export function AvisosDoInicio({
             </Link>
           }
         >
-          {formatarBRL(vencidas.centavos)} em atraso, em{' '}
-          {plural(vencidas.eventos, 'evento', 'eventos')}
+          {formatarBRL(vencidas.centavos)} em atraso
+          {vencidas.eventos > 0 ? `, em ${plural(vencidas.eventos, 'evento', 'eventos')}` : ''}
+          {vencidas.fixos > 0
+            ? `${vencidas.eventos > 0 ? ' e' : ','} ${plural(vencidas.fixos, 'custo fixo', 'custos fixos')}`
+            : ''}
         </FaixaDeAviso>
       ) : null}
 

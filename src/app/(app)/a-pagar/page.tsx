@@ -4,6 +4,7 @@ import { hojeISO } from '@/lib/dates'
 import { podeExecutar } from '@/lib/papeis'
 import { getContextoOrg } from '@/lib/tenant'
 import * as servicoDeCustos from '@/modules/custos/service/custo.service'
+import * as servicoDeRecorrentes from '@/modules/recorrentes/service/recorrente.service'
 
 export const runtime = 'nodejs'
 export const metadata = { title: 'Contas a pagar' }
@@ -35,13 +36,22 @@ export default async function PaginaDeContasAPagar() {
    */
   if (!contexto.ajustes.mostrarContasAPagar) notFound()
 
-  const contas = await servicoDeCustos.listarPendencias()
+  /*
+   * Quem desligou o Mensal não tem onde cuidar de custo fixo: cobrar aluguel aqui
+   * seria mostrar uma conta que a pessoa não consegue corrigir nem encerrar.
+   */
+  const [contas, fixas] = await Promise.all([
+    servicoDeCustos.listarPendencias(),
+    contexto.ajustes.mostrarMensal ? servicoDeRecorrentes.contasEmAberto() : Promise.resolve([]),
+  ])
 
   return (
     <FilaDePagamento
       inicial={contas}
+      fixasIniciais={fixas}
       hoje={hojeISO(contexto.timezone)}
-      podeEditar={podeExecutar(contexto, 'editar_dados')}
+      podeEditar={podeExecutar(contexto, 'editar_evento')}
+      podePagarFixos={podeExecutar(contexto, 'editar_dados')}
     />
   )
 }
