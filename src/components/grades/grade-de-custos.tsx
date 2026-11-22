@@ -29,6 +29,7 @@ import { CelulaCalculada, CelulaData, CelulaSelecao, CelulaTexto, CelulaValor } 
 import { useEhCompacto } from './usar-largura'
 import { useCustosDoEvento } from './usar-custos'
 import { MoverParaCategoria } from './mover-para-categoria'
+import { MenuDaLinhaNoToque } from './menu-da-linha-no-toque'
 import { BotaoDeDensidade, useDensidadeDaGrade } from './densidade'
 import { usePreferencia } from '@/components/providers/preferencias'
 import { usePodeCadastrar } from '@/components/providers/permissoes'
@@ -1137,21 +1138,33 @@ function LinhaDeCusto({
                 Pagar
               </button>
             )}
-            {ordemNoGrupo ? (
-              <MoverParaCategoria
-                rotulo={`Mover ${daLinha} para outra categoria`}
-                opcoes={opcoesDeCategoria}
+            {/* Mouse: mover e lixeira à mão, acendendo no hover. */}
+            <span className="contents [@media(hover:none)]:hidden">
+              {ordemNoGrupo ? (
+                <MoverParaCategoria
+                  rotulo={`Mover ${daLinha} para outra categoria`}
+                  opcoes={opcoesDeCategoria}
+                  aoMover={(categoriaId) => aoEditar({ categoriaId })}
+                />
+              ) : null}
+              <button
+                type="button"
+                onClick={aoExcluir}
+                aria-label={`Excluir ${daLinha}`}
+                className="grid size-7 place-items-center rounded-[8px] text-tinta3 hover:bg-critico-suave hover:text-critico"
+              >
+                <IconeLixeira className="size-4" />
+              </button>
+            </span>
+            {/* Toque: os dois num "⋯" (menu-da-linha-no-toque.tsx). */}
+            <span className="hidden [@media(hover:none)]:contents">
+              <MenuDaLinhaNoToque
+                rotulo={daLinha}
+                opcoesDeCategoria={ordemNoGrupo ? opcoesDeCategoria : undefined}
                 aoMover={(categoriaId) => aoEditar({ categoriaId })}
+                aoExcluir={aoExcluir}
               />
-            ) : null}
-            <button
-              type="button"
-              onClick={aoExcluir}
-              aria-label={`Excluir ${daLinha}`}
-              className="grid size-7 place-items-center rounded-[8px] text-tinta3 hover:bg-critico-suave hover:text-critico"
-            >
-              <IconeLixeira className="size-4" />
-            </button>
+            </span>
           </span>
         ) : null}
       </td>

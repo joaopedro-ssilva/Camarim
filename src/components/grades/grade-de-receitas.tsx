@@ -29,6 +29,7 @@ import {
 import { ControleSegmentado } from '@/components/ui/segmentado'
 import { NOME_CATEGORIA_VENDA_EXTERNA } from '@/modules/categorias/schema'
 import { MoverParaCategoria } from './mover-para-categoria'
+import { MenuDaLinhaNoToque } from './menu-da-linha-no-toque'
 import { BotaoDeDensidade, useDensidadeDaGrade } from './densidade'
 import { usePreferencia } from '@/components/providers/preferencias'
 import { useExclusaoComDesfazer, usePendentesDeExclusao } from './exclusao-adiada'
@@ -657,8 +658,9 @@ export function GradeDeReceitas({
                             Receber
                           </Botao>
                         ) : null}
+                        {/* Mouse: mover e lixeira acendem no hover. */}
                         {podeEditar && agrupado ? (
-                          <span className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                          <span className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:hidden">
                             <MoverParaCategoria
                               rotulo={`Mover ${daLinha} para outra categoria`}
                               opcoes={opcoesDeCategoria}
@@ -673,10 +675,23 @@ export function GradeDeReceitas({
                             type="button"
                             onClick={() => excluir(receita.id)}
                             aria-label={`Excluir ${daLinha}`}
-                            className="grid size-7 place-items-center rounded-[8px] text-tinta3 opacity-0 hover:bg-critico-suave hover:text-critico group-hover:opacity-100 focus:opacity-100"
+                            className="grid size-7 place-items-center rounded-[8px] text-tinta3 opacity-0 hover:bg-critico-suave hover:text-critico group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:hidden"
                           >
                             <IconeLixeira className="size-4" />
                           </button>
+                        ) : null}
+                        {/* Toque: os dois num "⋯" (menu-da-linha-no-toque.tsx). */}
+                        {podeEditar ? (
+                          <span className="hidden [@media(hover:none)]:contents">
+                            <MenuDaLinhaNoToque
+                              rotulo={daLinha}
+                              opcoesDeCategoria={agrupado ? opcoesDeCategoria : undefined}
+                              aoMover={(categoriaId) =>
+                                editar.mutate({ id: receita.id, mudanca: { categoriaId } })
+                              }
+                              aoExcluir={() => excluir(receita.id)}
+                            />
+                          </span>
                         ) : null}
                       </span>
                     </td>
