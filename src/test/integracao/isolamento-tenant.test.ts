@@ -1312,7 +1312,7 @@ describe('estoque', () => {
   })
 
   it('o editor restrito paga conta da festa dele, e nem a de outra festa nem custo fixo', async () => {
-    const pagamentoDe = (custoId: string) => ({
+    const umPagamento = () => ({
       valorCentavos: 1_000,
       dia: '2026-09-10',
       forma: 'pix' as const,
@@ -1335,10 +1335,10 @@ describe('estoque', () => {
     )
 
     await comoR((tx) =>
-      repoCustos.inserirPagamento(a.organizacaoId, tx, a.custoId, pagamentoDe(a.custoId)),
+      repoCustos.inserirPagamento(a.organizacaoId, tx, a.custoId, umPagamento()),
     )
     const naOutraFesta = await comoR((tx) =>
-      repoCustos.inserirPagamento(a.organizacaoId, tx, custoProibido, pagamentoDe(custoProibido)),
+      repoCustos.inserirPagamento(a.organizacaoId, tx, custoProibido, umPagamento()),
     ).catch((capturado: unknown) => capturado)
     expect(codigoDoErro(naOutraFesta)).toBe('42501')
 
