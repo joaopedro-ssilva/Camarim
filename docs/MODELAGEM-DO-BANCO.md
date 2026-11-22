@@ -4,6 +4,9 @@
 > `acesso.sql`, `constraints.sql` e `auditoria.sql`). Complementa a seção 2 de
 > `REVISAO-DE-FLUXOS-E-LGPD.md`.
 
+> **Atualização de 2026-11-22:** os itens **3.2, 3.4 e 3.6 foram feitos** (migrations 0016 e 0017) e
+> o Estoque entrou (0018). Continuam abertos o 3.1 (decisão do dono do produto), o 3.3 e o 3.5.
+
 ## 1. O que existe
 
 **23 tabelas.** Oito são do Better Auth (`user`, `session`, `account`, `verification`,

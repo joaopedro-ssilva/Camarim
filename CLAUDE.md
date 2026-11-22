@@ -721,6 +721,8 @@ sozinha não vai encontrá-los:
 | **Tornar dono e deixar de ser dono**; o dono sai se houver outro dono | `organizacao.service.{tornarDono,deixarDeSerDono}`, `organizacao/equipe.tsx` |
 | **Excluir a própria conta** (regra do dono único no gancho `beforeDelete`) e **trocar o próprio e-mail** (aprova no atual, confirma no novo) | `lib/exclusao-de-conta.ts`, `organizacao/{excluir-conta,trocar-email}.tsx`, DESAFIOS.md 1.50 |
 | **Estoque**: livro de movimentos com saldo derivado, folha da festa, mínimo no Início. Quantidade, nunca dinheiro no resultado | `modules/estoque`, `components/estoque`, migration 0018, `docs/ESTOQUE.md` |
+| **Configurações em abas** (Organização, Equipe, Sua conta, Dados e segurança) e **aparelhos conectados**, sem token nem IP no navegador | `organizacao/{abas-de-configuracoes,sessoes-abertas}.tsx`, `lib/sessoes.ts` |
+| **Desfazer** em cadastros, posts e custos fixos; **Ctrl+K** acha pessoa, categoria, local e item de estoque; **ações de linha num "⋯"** no toque | `grades/exclusao-adiada.ts`, `layout/paleta-de-comandos.tsx`, `grades/menu-da-linha-no-toque.tsx` |
 | **Marca nova** (kit "porta entreaberta") no sistema todo | `layout/marca.tsx`, `docs/marca/` |
 | **Modal "Em breve"** nas funções que dependem de e-mail ou de armazenamento, quando o ambiente não os tem | `lib/email-disponivel.ts`, `lib/armazenamento.ts`, `ui/modal-em-breve.tsx` |
 | **Registro de atividade** (só o dono vê), escrito por gatilho do banco | `modules/auditoria`, `db/sql/auditoria.sql`, migration 0012, DESAFIOS.md 1.44 |

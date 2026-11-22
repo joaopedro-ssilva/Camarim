@@ -65,8 +65,10 @@ banco — em produção, migration no Neon PRIMEIRO, push depois (CLAUDE.md seç
 - [ ] **Tabela de pagamento** (`MODELAGEM-DO-BANCO.md`, item 3.1): pagamento numa tabela própria,
       com vários pagamentos por custo, antes de construir o custo fixo pago mês a mês. Recomendo
       que sim; destrava o item 2.2 sem duplicar conceito.
-- [ ] **Módulo de Estoque** (`ESTOQUE.md`): as quatro perguntas da seção 8 — dinheiro só
-      informativo, que grupos de item, um estoque ou por lugar, quem registra a sobra.
+- [ ] **Conferir as decisões do Estoque** (`ESTOQUE.md`, seção 3): o módulo foi construído com as
+      recomendações (dinheiro só informativo, três grupos, um estoque só, editor do evento registra
+      a sobra). Se discordar de alguma, é ajuste pequeno.
+- [ ] **Verificação em duas etapas**: quando entra? Hoje a recomendação é esperar um cliente de porte.
 
 ---
 
@@ -112,11 +114,11 @@ banco — em produção, migration no Neon PRIMEIRO, push depois (CLAUDE.md seç
       tem outro dono ao lado. Entregue em 2026-11-19. [R] (M)
 - [x] **Trocar o próprio e-mail**: o endereço atual aprova, o novo confirma (`changeEmail` do
       Better Auth). Entregue em 2026-11-19; sem e-mail no ambiente, abre o "Em breve". [R] (M)
-- [ ] **Migration de limpeza do banco** (`MODELAGEM-DO-BANCO.md` 3.2, 3.4 e 3.6): tirar
-      `comprovante_url` e `percentual_imposto`, percentual em bps inteiro, três índices de chave
-      estrangeira. [R] (P) [migration]
-- [ ] **Módulo de Estoque, fase A** — depois das quatro decisões de `ESTOQUE.md`, seção 8. (M)
-      [migration]
+- [x] **Limpeza do banco** (`MODELAGEM-DO-BANCO.md` 3.2, 3.4 e 3.6): sem `comprovante_url` e
+      `percentual_imposto`, percentual em bps inteiro, três índices. Migrations 0016 e 0017, em
+      dois passos para não derrubar o código no ar. Entregue em 2026-11-22. [R] (P)
+- [x] **Módulo de Estoque**: cadastro, livro de movimentos, folha da festa, aviso de mínimo.
+      Migration 0018, `ESTOQUE.md`. Entregue em 2026-11-22. (G)
 - [x] **Login abre a última organização usada**, não a primeira. Entregue em 2026-11-19. [F] (P)
 - [x] **Mensagem clara para "muitas tentativas"** nas telas de entrada. Entregue em 2026-11-19.
       [F] (P)
@@ -125,37 +127,37 @@ banco — em produção, migration no Neon PRIMEIRO, push depois (CLAUDE.md seç
 
 ### 2.3 Melhorias, sem urgência
 
-- [ ] **"Desfazer" nas outras exclusões**: cadastros, posts da divulgação, custos fixos. A peça
-      `grades/exclusao-adiada.ts` já é genérica. [F] (M)
-- [ ] **"Salvando…" fora das grades**: um indicador só, na casca, com `useIsMutating`. [F] (P)
+- [x] **"Desfazer" nas outras exclusões**: cadastros, posts e custos fixos. Pessoa com custo segue
+      com confirmação, porque apaga dado pessoal de vez. Entregue em 2026-11-22. [F] (M)
+- [x] **"Salvando…" fora das grades**: um indicador só, na casca. Entregue em 2026-11-22. [F] (P)
 - [x] **Reenviar convite** sem cancelar e convidar de novo. Entregue em 2026-11-19. [R] (P)
-- [ ] **Convite duplicado**: índice único parcial `(organization_id, email) where status =
-      'pending'`. [R] (P) [migration]
+- [x] **Convite duplicado**: índice único parcial, na migration 0016. Entregue em 2026-11-22.
+      [R] (P)
 - [x] **Limpeza** de sessões expiradas, `rate_limit` e `verification`: a cada login, no mesmo
       gancho do registro de acesso (`lib/limpeza.ts`), sem cron. Convites vencidos ainda ficam.
       Entregue em 2026-11-19. [R] (P)
-- [ ] **Ver e encerrar sessões abertas** em Configurações. [R] (M)
+- [x] **Ver e encerrar sessões abertas** em Configurações → Sua conta. Entregue em 2026-11-22. [R] (M)
 - [ ] **Excluir evento rascunho** — se a decisão 1.3 for sim. [R] (P)
-- [ ] **Ctrl+K com mais alvos**: pessoas, categorias e locais pelo nome, e ações. [F] (M)
-- [ ] **Densidade compacta nas tabelas de leitura** (Eventos em Tabela, Comparativo). [F] (P)
-- [ ] **Contas a pagar em lotes** acima de ~120 contas. [F] (P)
-- [ ] **CI mais barato**: auditoria de layout só em PR e na `main`, com cache do build. [F] (P)
-- [ ] **Ações de linha em tablet**: um "⋯" por linha, só no toque. [F] (M)
-- [ ] **Seletor de organização no celular com a logo grande** e o papel em cada conta. [F] (P)
-- [ ] **Teste de toque no CI** (`setTouchEmulationEnabled`). [F] (P)
-- [ ] **Configurações separada por categoria.** A tela juntou informação demais (organização, o
-      que aparece na tela, membros, nome, e-mail, senha, conta, segurança e dados, legal, zona de
-      perigo). Separar em seções navegáveis — por exemplo Organização, Equipe, Sua conta e
-      Segurança e dados —, como abas locais ou subrotas. Pedido do dono do produto em
-      2026-11-19. (M)
+- [x] **Ctrl+K com mais alvos**: pessoas, categorias, locais e itens de estoque pelo nome. Entregue
+      em 2026-11-22. [F] (M)
+- [x] **Densidade compacta nas tabelas de leitura** (Eventos em Tabela, Comparativo, Estoque).
+      Entregue em 2026-11-22. [F] (P)
+- [x] **Contas a pagar em lotes** acima de 120 contas. Entregue em 2026-11-22. [F] (P)
+- [x] **CI mais barato**: só em PR e na `main`, com cache do build. Entregue em 2026-11-22. [F] (P)
+- [x] **Ações de linha em tablet**: um "⋯" por linha, só no toque. Entregue em 2026-11-22. [F] (M)
+- [x] **Seletor de organização no celular com a logo grande** e o papel em cada conta. Entregue
+      em 2026-11-22. [F] (P)
+- [x] **Teste de toque no CI**, na auditoria de layout. Entregue em 2026-11-22. [F] (P)
+- [x] **Configurações separada por categoria**: abas Organização, Equipe, Sua conta, e Dados e
+      segurança. Entregue em 2026-11-22. (M)
 
 ### 2.4 Documentos internos
 
-- [ ] **Roteiro de incidente de segurança**, uma página: quem decide, como avisar a produtora e a
-      ANPD (Resolução CD/ANPD nº 15/2024: 3 dias úteis). [R] (P)
-- [ ] **Registro das operações de tratamento** (LGPD, art. 37), formalizando as tabelas da política
-      e a seção 3.1 da revisão. [R] (P)
-- [ ] **Verificação em duas etapas** — quando houver cliente de porte. [R] (M)
+- [x] **Roteiro de incidente de segurança**: `ROTEIRO-DE-INCIDENTE.md`. Falta preencher os contatos
+      e passar pelo advogado. Entregue em 2026-11-22. [R] (P)
+- [x] **Registro das operações de tratamento** (LGPD, art. 37): `REGISTRO-DE-TRATAMENTO.md`. Falta o
+      advogado. Entregue em 2026-11-22. [R] (P)
+- [ ] **Verificação em duas etapas** — espera a decisão 1.3, quando houver cliente de porte. [R] (M)
 
 ---
 
