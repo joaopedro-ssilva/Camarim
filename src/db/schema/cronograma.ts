@@ -47,7 +47,11 @@ export const postPlanejado = pgTable(
     ...colunasTempo(),
     ...colunasAuditoria(),
   },
-  (t) => [index('post_planejado_org_campanha_idx').on(t.organizacaoId, t.campanhaId, t.dataHora)],
+  (t) => [
+    index('post_planejado_org_campanha_idx').on(t.organizacaoId, t.campanhaId, t.dataHora),
+    // Excluir canal anula `canal_id`: sem índice, varre a tabela inteira.
+    index('post_planejado_canal_idx').on(t.canalId),
+  ],
 )
 
 export type Campanha = typeof campanha.$inferSelect

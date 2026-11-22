@@ -6,12 +6,11 @@
  * existe hoje é o contrato e o lugar de encaixe:
  *
  *  - `custo_evento.comprovante_nome` guarda o nome do arquivo escolhido;
- *  - `custo_evento.comprovante_url` fica null até existir armazenamento;
  *  - a tela aceita o arquivo, valida tipo e tamanho aqui, e grava só o nome.
  *
- * Para ligar o envio de verdade: implementar um armazenamento (Vercel Blob, S3)
- * que devolva a URL, chamar do service de custos dentro de `registrarPagamento`
- * e gravar `comprovante_url`. Nada na tela precisa mudar além de mostrar o link.
+ * Para ligar o envio de verdade: criar a coluna da URL (a antiga, sempre nula,
+ * saiu na limpeza de 2026-11), guardar o arquivo por `lib/armazenamento.ts` e
+ * gravar a URL em `registrarPagamento`. Na tela, só falta mostrar o link.
  */
 
 /** O que o seletor de arquivo aceita. */

@@ -179,6 +179,11 @@ describe('formatarValor', () => {
     expect(formatarValor('canal_post', 'percentual_taxa', '10.00', opcoes)).toBe('10,00%')
   })
 
+  it('coluna em pontos-base (desde a migration 0016): 1000 é 10%', () => {
+    expect(formatarValor('canal_post', 'taxa_bps', 1000, opcoes)).toBe('10,00%')
+    expect(formatarValor('custo_evento', 'percentual_bps', 750, opcoes)).toBe('7,50%')
+  })
+
   it('situação do evento e do post usam rótulos diferentes', () => {
     expect(formatarValor('evento', 'status', 'confirmado', opcoes)).toBe('Confirmado')
     expect(formatarValor('post_planejado', 'status', 'publicado', opcoes)).toBe('Publicado')

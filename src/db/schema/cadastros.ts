@@ -10,7 +10,6 @@ import {
   boolean,
   index,
   integer,
-  numeric,
   pgTable,
   text,
   timestamp,
@@ -214,11 +213,11 @@ export const canalPost = pgTable(
     /** 'venda' | 'divulgacao'. CHECK em constraints.sql. */
     tipo: text('tipo').notNull().default('divulgacao'),
     /**
-     * Taxa ou comissão sobre o que o canal vende. numeric(5,2): '8.00' é 8%.
-     * Estrutura pronta; ainda não entra no resultado do evento (ver
-     * DESAFIOS.md 1.37).
+     * Taxa ou comissão sobre o que o canal vende, em PONTOS-BASE (8% = 800).
+     * Era `percentual_taxa numeric(5,2)` até a migration 0016. Informativa: não
+     * entra no resultado do evento (DESAFIOS.md 1.37).
      */
-    percentualTaxa: numeric('percentual_taxa', { precision: 5, scale: 2 }).notNull().default('0'),
+    taxaBps: integer('taxa_bps').notNull().default(0),
     /*
      * O contato do canal: o @ do perfil ou o número que atende.
      *

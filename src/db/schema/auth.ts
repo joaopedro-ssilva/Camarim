@@ -12,6 +12,7 @@
  * As duas colunas de LGPD em `user` (versão e data de aceite dos termos) são
  * declaradas em `lib/auth.ts` como `user.additionalFields`.
  */
+import { sql } from 'drizzle-orm'
 import {
   bigint,
   boolean,
@@ -147,6 +148,12 @@ export const invitation = pgTable(
   (t) => [
     index('invitation_org_idx').on(t.organizationId),
     index('invitation_email_idx').on(t.email),
+    // Um convite PENDENTE por e-mail e organização. O Better Auth já recusa o
+    // segundo, mas por leitura antes de gravar: dois cliques no mesmo segundo
+    // passavam os dois. Índice não muda a forma da tabela (o aviso acima).
+    uniqueIndex('invitation_pendente_unico')
+      .on(t.organizationId, t.email)
+      .where(sql`status = 'pending'`),
   ],
 )
 

@@ -38,6 +38,7 @@ const { comOrg, semEscopo } = await import('../src/db/escopo')
 const esquema = await import('../src/db/schema')
 const { auth } = await import('../src/lib/auth')
 const { localParaUtc, somarDias, hojeISO } = await import('../src/lib/dates')
+const { bpsDePercentual } = await import('../src/lib/money')
 
 const EMAIL = 'demo@camarim.local'
 const SENHA = 'camarim123'
@@ -574,7 +575,7 @@ async function principal(): Promise<void> {
           organizacaoId,
           nome: dados.nome,
           tipo: 'venda',
-          percentualTaxa: dados.taxa,
+          taxaBps: bpsDePercentual(dados.taxa),
           ordem: indice,
           criadoPor: usuarioId,
           atualizadoPor: usuarioId,
@@ -701,9 +702,9 @@ async function principal(): Promise<void> {
           tipoValor: ehPercentual ? 'percentual' : 'fixo',
           valorOrcadoCentavos: ehPercentual ? 0 : reais(custo.orcado),
           valorRealizadoCentavos: ehPercentual ? null : realizado,
-          // O schema aceita string ou ausência, nunca null: em custo fixo o
-          // campo não existe, e escrever null seria dizer "percentual zero".
-          ...(custo.percentual !== undefined && { percentual: custo.percentual }),
+          // Em custo fixo o campo fica no padrão (zero); o seed escreve '10.00'
+          // por legibilidade e a coluna guarda pontos-base.
+          ...(custo.percentual !== undefined && { percentualBps: bpsDePercentual(custo.percentual) }),
           statusPagamento: quitado ? 'pago' : 'pendente',
           dataVencimento: somarDias(dia, custo.vence ?? 3),
           dataPagamento: quitado ? somarDias(dia, custo.pagoEm ?? 2) : null,

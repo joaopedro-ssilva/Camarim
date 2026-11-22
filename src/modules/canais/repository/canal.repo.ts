@@ -4,7 +4,6 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import type { Executor } from '@/db/escopo'
 import { canalPost, postPlanejado, receitaEvento } from '@/db/schema'
-import { bpsDePercentual, percentualDeBps } from '@/lib/money'
 import type { TipoCanal } from '../schema'
 import type { CanalVisivel } from '../types'
 
@@ -23,7 +22,7 @@ const colunasCruas = {
   id: canalPost.id,
   nome: canalPost.nome,
   tipo: canalPost.tipo,
-  percentualTaxa: canalPost.percentualTaxa,
+  taxaBps: canalPost.taxaBps,
   instagram: canalPost.instagram,
   telefone: canalPost.telefone,
   ordem: canalPost.ordem,
@@ -31,14 +30,13 @@ const colunasCruas = {
   emUso: contagemDeUso,
 }
 
-type LinhaCrua = Omit<CanalVisivel, 'tipo' | 'taxaBps'> & { tipo: string; percentualTaxa: string }
+type LinhaCrua = Omit<CanalVisivel, 'tipo'> & { tipo: string }
 
-function paraVisivel({ percentualTaxa, tipo, ...resto }: LinhaCrua): CanalVisivel {
+function paraVisivel({ tipo, ...resto }: LinhaCrua): CanalVisivel {
   return {
     ...resto,
     // O CHECK do banco garante o conjunto; o cast só devolve o tipo estreito.
     tipo: tipo as TipoCanal,
-    taxaBps: bpsDePercentual(percentualTaxa),
   }
 }
 
@@ -99,7 +97,7 @@ export async function inserir(
       organizacaoId,
       nome: dados.nome,
       tipo: dados.tipo ?? 'divulgacao',
-      percentualTaxa: percentualDeBps(dados.taxaBps ?? 0),
+      taxaBps: dados.taxaBps ?? 0,
       instagram: dados.instagram,
       telefone: dados.telefone,
       ordem: dados.ordem,
@@ -131,7 +129,7 @@ export async function atualizar(
     .set({
       ...(dados.nome !== undefined && { nome: dados.nome }),
       ...(dados.tipo !== undefined && { tipo: dados.tipo }),
-      ...(dados.taxaBps !== undefined && { percentualTaxa: percentualDeBps(dados.taxaBps) }),
+      ...(dados.taxaBps !== undefined && { taxaBps: dados.taxaBps }),
       ...(dados.instagram !== undefined && { instagram: dados.instagram }),
       ...(dados.telefone !== undefined && { telefone: dados.telefone }),
       ...(dados.ativo !== undefined && { ativo: dados.ativo }),

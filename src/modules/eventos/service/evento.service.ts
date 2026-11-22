@@ -11,7 +11,7 @@ import { naoEncontrado, regraDeNegocio } from '@/lib/erros'
 import { podeExecutar } from '@/lib/papeis'
 import { apagarImagem, guardarImagem } from '@/lib/armazenamento'
 import { prepararImagem } from '@/lib/imagem'
-import { bpsDePercentual, somarLista } from '@/lib/money'
+import { somarLista } from '@/lib/money'
 import { contextoComPermissao, getContextoOrg, type ContextoOrg } from '@/lib/tenant'
 import {
   calcularCenario,
@@ -46,7 +46,7 @@ function agruparLinhas(linhas: repositorio.LinhasDoEvento) {
     lista.push({
       tipoValor: linha.tipoValor,
       valorOrcadoCentavos: linha.valorOrcadoCentavos,
-      percentualBps: bpsDePercentual(linha.percentual),
+      percentualBps: linha.percentualBps,
       valorRealizadoCentavos: linha.valorRealizadoCentavos,
     })
     custos.set(linha.eventoId, lista)

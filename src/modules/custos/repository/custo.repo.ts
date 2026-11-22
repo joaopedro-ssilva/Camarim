@@ -4,7 +4,6 @@
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Executor } from '@/db/escopo'
 import { categoria, custoEvento, evento, pessoa } from '@/db/schema'
-import { bpsDePercentual, percentualDeBps } from '@/lib/money'
 import type { FormaPagamento, StatusPagamento, TipoValorCusto } from '../schema'
 import type { CustoVisivel, PendenciaVisivel } from '../types'
 
@@ -19,7 +18,7 @@ const colunas = {
   descricao: custoEvento.descricao,
   tipoValor: custoEvento.tipoValor,
   valorOrcadoCentavos: custoEvento.valorOrcadoCentavos,
-  percentual: custoEvento.percentual,
+  percentualBps: custoEvento.percentualBps,
   valorRealizadoCentavos: custoEvento.valorRealizadoCentavos,
   statusPagamento: custoEvento.statusPagamento,
   dataVencimento: custoEvento.dataVencimento,
@@ -41,7 +40,7 @@ type LinhaCrua = {
   descricao: string
   tipoValor: TipoValorCusto
   valorOrcadoCentavos: number
-  percentual: string
+  percentualBps: number
   valorRealizadoCentavos: number | null
   statusPagamento: StatusPagamento
   dataVencimento: string | null
@@ -53,12 +52,11 @@ type LinhaCrua = {
 }
 
 function paraVisivel(linha: LinhaCrua): CustoVisivel {
-  const { percentual, formaPagamento, ...resto } = linha
+  const { formaPagamento, ...resto } = linha
   return {
     ...resto,
     // O CHECK do banco garante o conjunto; o cast só devolve o tipo estreito.
     formaPagamento: formaPagamento as FormaPagamento | null,
-    percentualBps: bpsDePercentual(percentual),
   }
 }
 
@@ -193,7 +191,7 @@ export async function inserir(
       descricao: dados.descricao,
       tipoValor: dados.tipoValor,
       valorOrcadoCentavos: dados.valorOrcadoCentavos,
-      percentual: percentualDeBps(dados.percentualBps),
+      percentualBps: dados.percentualBps,
       dataVencimento: dados.dataVencimento ?? null,
       ordem: dados.ordem,
       criadoPor: dados.criadoPor,
@@ -228,13 +226,10 @@ export async function atualizar(
   id: string,
   dados: AlteracoesCusto & { atualizadoPor: string },
 ): Promise<boolean> {
-  const { percentualBps, atualizadoPor, ...campos } = dados
+  const { atualizadoPor, ...campos } = dados
   const alteracoes: Record<string, unknown> = { atualizadoPor }
   for (const [chave, valor] of Object.entries(campos)) {
     if (valor !== undefined) alteracoes[chave] = valor
-  }
-  if (percentualBps !== undefined) {
-    alteracoes.percentual = percentualDeBps(percentualBps)
   }
 
   const linhas = await executor

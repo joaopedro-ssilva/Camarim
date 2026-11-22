@@ -12,7 +12,6 @@ import {
   date,
   index,
   integer,
-  numeric,
   pgTable,
   text,
   timestamp,
@@ -59,10 +58,10 @@ export const evento = pgTable(
     dataFim: timestamp('data_fim', { withTimezone: true }).notNull(),
     capacidade: integer('capacidade'),
     status: statusEventoEnum('status').notNull().default('planejado'),
-    /** Sobre a receita bruta. numeric(5,2): '10.00' é 10%. */
-    percentualImposto: numeric('percentual_imposto', { precision: 5, scale: 2 })
-      .notNull()
-      .default('0'),
+    /*
+     * `percentual_imposto` saiu na migration 0016: nada a lia desde 2026-11-12
+     * (sem imposto no sistema), e quando o imposto voltar volta POR RECEITA.
+     */
     /** Preenchidos depois do evento. null = ainda não apurado. */
     publicoPagante: integer('publico_pagante'),
     publicoCortesia: integer('publico_cortesia'),
@@ -106,8 +105,14 @@ export const custoEvento = pgTable(
     valorOrcadoCentavos: bigint('valor_orcado_centavos', { mode: 'number' })
       .notNull()
       .default(0),
-    /** Usado quando tipo_valor = 'percentual'. Incide sobre a receita bruta. */
-    percentual: numeric('percentual', { precision: 5, scale: 2 }).notNull().default('0'),
+    /**
+     * Usado quando tipo_valor = 'percentual'. Incide sobre a receita bruta. Em
+     * PONTOS-BASE inteiros (10% = 1000), como o código já trabalhava — antes da
+     * migration 0016 era `percentual numeric(5,2)` e convertia na fronteira.
+     * Nome novo de propósito: no registro de atividade, `percentual` antigo
+     * (10.00) e bps novo (1000) seriam números indistinguíveis.
+     */
+    percentualBps: integer('percentual_bps').notNull().default(0),
     /** null = ainda não realizado, que é diferente de realizado igual a zero. */
     valorRealizadoCentavos: bigint('valor_realizado_centavos', { mode: 'number' }),
     statusPagamento: statusPagamentoEnum('status_pagamento').notNull().default('pendente'),
@@ -127,11 +132,10 @@ export const custoEvento = pgTable(
     /**
      * Comprovante (PDF ou foto) — PRÉ-ESTRUTURA. Upload de arquivo está fora do
      * MVP (seção 2 da especificação); o design pediu o campo, então a coluna
-     * existe e a tela registra o NOME do arquivo escolhido. `comprovante_url`
-     * fica null até existir armazenamento (ver custos/comprovante.ts).
+     * existe e a tela registra o NOME do arquivo escolhido. A coluna da URL saiu
+     * na migration 0016, sempre nula; se o upload voltar, volta com ela.
      */
     comprovanteNome: text('comprovante_nome'),
-    comprovanteUrl: text('comprovante_url'),
     ordem: integer('ordem').notNull().default(0),
     ...colunasTempo(),
     ...colunasAuditoria(),
@@ -140,6 +144,8 @@ export const custoEvento = pgTable(
     index('custo_evento_evento_idx').on(t.organizacaoId, t.eventoId, t.ordem),
     index('custo_evento_pendente_idx').on(t.organizacaoId, t.statusPagamento, t.dataVencimento),
     index('custo_evento_categoria_idx').on(t.categoriaId),
+    // Chave estrangeira com `set null` sem índice varre a tabela a cada exclusão do pai.
+    index('custo_evento_pessoa_idx').on(t.pessoaId),
   ],
 )
 
@@ -196,6 +202,7 @@ export const receitaEvento = pgTable(
   (t) => [
     index('receita_evento_evento_idx').on(t.organizacaoId, t.eventoId, t.ordem),
     index('receita_evento_categoria_idx').on(t.categoriaId),
+    index('receita_evento_canal_idx').on(t.canalId),
   ],
 )
 

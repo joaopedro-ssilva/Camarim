@@ -19,14 +19,11 @@ alter table public.evento add constraint evento_publico_nao_negativo
     and (capacidade is null or capacidade >= 0)
   );
 
--- Imposto e percentual de custo vivem entre 0 e 100.
-alter table public.evento drop constraint if exists evento_imposto_valido;
-alter table public.evento add constraint evento_imposto_valido
-  check (percentual_imposto >= 0 and percentual_imposto <= 100);
-
+-- Percentual de custo entre 0% e 100%, em pontos-base (migration 0016). O
+-- imposto por evento saiu na 0017, e o CHECK dele com a coluna.
 alter table public.custo_evento drop constraint if exists custo_evento_percentual_valido;
 alter table public.custo_evento add constraint custo_evento_percentual_valido
-  check (percentual >= 0 and percentual <= 100);
+  check (percentual_bps >= 0 and percentual_bps <= 10000);
 
 -- Custo pago precisa de data de pagamento, e pendente não pode ter uma.
 -- É o que mantém a tela de contas a pagar coerente com o relatório.
@@ -59,7 +56,7 @@ alter table public.canal_post add constraint canal_post_tipo_valido
 
 alter table public.canal_post drop constraint if exists canal_post_taxa_valida;
 alter table public.canal_post add constraint canal_post_taxa_valida
-  check (percentual_taxa >= 0 and percentual_taxa <= 100);
+  check (taxa_bps >= 0 and taxa_bps <= 10000);
 
 -- Uso da categoria de custo.
 alter table public.categoria drop constraint if exists categoria_uso_valido;

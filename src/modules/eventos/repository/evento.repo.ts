@@ -177,7 +177,7 @@ export interface LinhasDoEvento {
     eventoId: string
     tipoValor: 'fixo' | 'percentual'
     valorOrcadoCentavos: number
-    percentual: string
+    percentualBps: number
     valorRealizadoCentavos: number | null
     statusPagamento: 'pendente' | 'pago'
     valorPagoCentavos: number | null
@@ -203,7 +203,7 @@ export async function linhasDosEventos(
         eventoId: custoEvento.eventoId,
         tipoValor: custoEvento.tipoValor,
         valorOrcadoCentavos: custoEvento.valorOrcadoCentavos,
-        percentual: custoEvento.percentual,
+        percentualBps: custoEvento.percentualBps,
         valorRealizadoCentavos: custoEvento.valorRealizadoCentavos,
         statusPagamento: custoEvento.statusPagamento,
         valorPagoCentavos: custoEvento.valorPagoCentavos,
@@ -328,13 +328,13 @@ export async function copiarCustos(
   const resultado = await executor.execute(sql`
     insert into ${custoEvento} (
       organizacao_id, evento_id, categoria_id, pessoa_id, descricao, tipo_valor,
-      valor_orcado_centavos, percentual, valor_realizado_centavos,
+      valor_orcado_centavos, percentual_bps, valor_realizado_centavos,
       status_pagamento, data_vencimento, data_pagamento, ordem,
       criado_por, atualizado_por
     )
     select
       ${organizacaoId}::uuid, ${destinoId}::uuid, categoria_id, pessoa_id, descricao, tipo_valor,
-      valor_orcado_centavos, percentual, null,
+      valor_orcado_centavos, percentual_bps, null,
       'pendente', null, null, ordem,
       ${usuarioId}::uuid, ${usuarioId}::uuid
     from ${custoEvento}

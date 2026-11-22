@@ -118,6 +118,10 @@ const CAMPO: Record<string, string> = {
   endereco: 'Endereço',
   tipo: 'Tipo',
   percentual_taxa: 'Taxa',
+  // Desde a migration 0016, em pontos-base. As chaves antigas acima ficam para
+  // o histórico gravado antes dela.
+  percentual_bps: 'Percentual',
+  taxa_bps: 'Taxa',
   titulo: 'Título',
   data_hora: 'Data e hora',
   dia_vencimento: 'Dia do vencimento',
@@ -197,6 +201,11 @@ export function formatarValor(
   if (campo.endsWith('_centavos')) {
     return typeof valor === 'number' ? formatarBRL(valor) : String(valor)
   }
+  // Colunas novas (0016): pontos-base inteiros, 1000 = 10%.
+  if (campo.endsWith('_bps')) {
+    return typeof valor === 'number' ? formatarPercentual(valor) : String(valor)
+  }
+  // Colunas antigas, no histórico de antes da 0016: numeric(5,2), 10.00 = 10%.
   if (campo === 'percentual' || campo === 'percentual_taxa') {
     return formatarPercentual(bpsDePercentual(valor as string | number))
   }
