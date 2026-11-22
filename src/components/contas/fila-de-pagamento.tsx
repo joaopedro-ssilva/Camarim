@@ -8,6 +8,7 @@ import { CabecalhoDePagina, Rota } from '@/components/layout/cabecalho'
 import { Etiqueta, Valor, Vazio, Vidro } from '@/components/ui/basicos'
 import { Botao } from '@/components/ui/botao'
 import { FaixaDeAviso } from '@/components/ui/faixa-de-aviso'
+import { BotaoMaisLinhas, useMaisLinhas } from '@/components/ui/mais-linhas'
 import { IconeAlerta, IconeConfere, IconeRecibo } from '@/components/ui/icones'
 import { EmblemaDeEvento } from '@/components/ui/identidade'
 import { BarraDeVidro, ControleSegmentado } from '@/components/ui/segmentado'
@@ -115,6 +116,14 @@ export function FilaDePagamento({
     }
     return grupos
   }, [visiveis])
+
+  /*
+   * Desenho em lotes de 120 (ui/mais-linhas.tsx). Os grupos, as contagens e as
+   * somas continuam sobre a fila INTEIRA; só as linhas desenhadas são cortadas,
+   * e o grupo que ficou pela metade mostra o total dele mesmo assim.
+   */
+  const emLotes = useMaisLinhas(visiveis)
+  const desenhadas = useMemo(() => new Set(emLotes.visiveis.map((conta) => conta.id)), [emLotes.visiveis])
 
   const totalVisivel = somarLista(visiveis.map((conta) => conta.valorEmAbertoCentavos))
   const selecionadasValidas = visiveis.filter((conta) => selecionadas.has(conta.id))
@@ -285,6 +294,8 @@ export function FilaDePagamento({
         ) : (
           porVencimento.map((grupo, indice) => {
             const vencido = grupo.data !== null && grupo.data < hoje
+            const itensDesenhados = grupo.itens.filter((conta) => desenhadas.has(conta.id))
+            if (itensDesenhados.length === 0) return null
             return (
               <div key={`${grupo.data ?? 'sem-data'}-${indice}`}>
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-linha-sutil bg-white/[0.02] px-5 py-3">
@@ -309,7 +320,7 @@ export function FilaDePagamento({
                   </span>
                 </div>
                 <ul>
-                  {grupo.itens.map((conta) => (
+                  {itensDesenhados.map((conta) => (
                     <LinhaEmAberto
                       key={conta.id}
                       custo={conta}
@@ -345,6 +356,7 @@ export function FilaDePagamento({
             )
           })
         )}
+        <BotaoMaisLinhas restantes={emLotes.restantes} aoClicar={emLotes.mostrarMais} />
 
         {percentuaisVisiveis > 0 ? (
           <p className="border-t border-linha-sutil px-5 py-4 text-xs leading-relaxed text-tinta3">
