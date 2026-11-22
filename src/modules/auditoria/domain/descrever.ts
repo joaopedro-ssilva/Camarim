@@ -141,6 +141,8 @@ const CAMPO: Record<string, string> = {
   competencia: 'Mês',
   quita: 'Encerrou a conta',
   pagar_desde: 'Cobrar a partir de',
+  recebe_em: 'Previsão de recebimento',
+  recebido_em: 'Caiu em',
   titulo: 'Título',
   data_hora: 'Data e hora',
   dia_vencimento: 'Dia do vencimento',

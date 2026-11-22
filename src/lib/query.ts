@@ -54,6 +54,8 @@ export const chaves = {
    */
   pendencias: () => ['pendencias'] as const,
   receitasDoEvento: (eventoId: string) => ['receitas', eventoId] as const,
+  /** A fila "A receber" da organização. */
+  aReceber: () => ['a-receber'] as const,
   resumoDoEvento: (eventoId: string) => ['resumo-evento', eventoId] as const,
   recorrentes: () => ['recorrentes'] as const,
   /** Os meses de custo fixo em aberto, na fila de Contas a pagar. */

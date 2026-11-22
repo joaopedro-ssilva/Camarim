@@ -195,6 +195,15 @@ export const receitaEvento = pgTable(
       .notNull()
       .default(0),
     valorRealizadoCentavos: bigint('valor_realizado_centavos', { mode: 'number' }),
+    /**
+     * Quando o dinheiro deve cair, e quando caiu de verdade.
+     *
+     * Vender não é receber: a plataforma de ingresso repassa em D+30, e o valor
+     * da festa (`valor_realizado_centavos`) já está certo no resultado enquanto o
+     * caixa ainda não viu um real. Sem data = entrou na hora, como sempre foi.
+     */
+    recebeEm: date('recebe_em'),
+    recebidoEm: date('recebido_em'),
     ordem: integer('ordem').notNull().default(0),
     ...colunasTempo(),
     ...colunasAuditoria(),

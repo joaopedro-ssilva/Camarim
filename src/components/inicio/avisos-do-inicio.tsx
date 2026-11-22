@@ -15,17 +15,43 @@ import { plural } from '@/lib/ui'
 export function AvisosDoInicio({
   vencidas,
   semApuracao,
+  recebimentos,
   estoque,
 }: {
   vencidas: { quantidade: number; centavos: number; eventos: number; fixos: number; destino: string }
   semApuracao: { quantidade: number; destino: string }
+  /** Dinheiro que tinha data para cair e não caiu. */
+  recebimentos: { quantidade: number; centavos: number }
   /** Itens abaixo do mínimo que a própria produtora definiu. */
   estoque: { quantidade: number; nomes: string[] }
 }) {
-  if (vencidas.quantidade === 0 && semApuracao.quantidade === 0 && estoque.quantidade === 0) return null
+  if (
+    vencidas.quantidade === 0 &&
+    semApuracao.quantidade === 0 &&
+    recebimentos.quantidade === 0 &&
+    estoque.quantidade === 0
+  ) {
+    return null
+  }
 
   return (
     <div className="grid gap-3.5 @4xl:grid-cols-2">
+      {recebimentos.quantidade > 0 ? (
+        <FaixaDeAviso
+          tom="critico"
+          empilhado
+          icone={<IconeAlerta />}
+          titulo={plural(recebimentos.quantidade, 'recebimento atrasado', 'recebimentos atrasados')}
+          acao={
+            <Link href="/a-pagar" className="text-xs font-semibold text-critico hover:underline">
+              Ver em Contas →
+            </Link>
+          }
+        >
+          {formatarBRL(recebimentos.centavos)} passaram da data e não caíram
+        </FaixaDeAviso>
+      ) : null}
+
       {vencidas.quantidade > 0 ? (
         <FaixaDeAviso
           tom="critico"

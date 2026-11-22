@@ -1573,6 +1573,66 @@ describe('livro de pagamentos', () => {
   })
 })
 
+describe('a receber', () => {
+  it('só a receita com prazo e sem cair entra na fila, e só na organização dela', async () => {
+    await comOrg(a.organizacaoId, (tx) =>
+      repoReceitas.atualizar(a.organizacaoId, tx, a.receitaId, {
+        recebeEm: '2026-10-14',
+        atualizadoPor: a.usuarioId,
+      }),
+    )
+
+    const daA = await comOrg(a.organizacaoId, (tx) => repoReceitas.aReceber(a.organizacaoId, tx))
+    expect(daA.map((linha) => linha.id)).toEqual([a.receitaId])
+    expect(daA[0]?.eventoNome).toBe('Festa a')
+
+    const daB = await comOrg(b.organizacaoId, (tx) => repoReceitas.aReceber(b.organizacaoId, tx))
+    expect(daB.map((linha) => linha.id)).not.toContain(a.receitaId)
+
+    await comOrg(a.organizacaoId, (tx) =>
+      repoReceitas.atualizar(a.organizacaoId, tx, a.receitaId, {
+        recebidoEm: '2026-10-15',
+        atualizadoPor: a.usuarioId,
+      }),
+    )
+    const depois = await comOrg(a.organizacaoId, (tx) => repoReceitas.aReceber(a.organizacaoId, tx))
+    expect(depois).toHaveLength(0)
+
+    await comOrg(a.organizacaoId, (tx) =>
+      repoReceitas.atualizar(a.organizacaoId, tx, a.receitaId, {
+        recebeEm: null,
+        recebidoEm: null,
+        atualizadoPor: a.usuarioId,
+      }),
+    )
+  })
+
+  it('duplicar não leva o prazo: a próxima festa ainda não vendeu', async () => {
+    const prazoDaCopia = await comOrg(a.organizacaoId, async (tx) => {
+      await repoReceitas.atualizar(a.organizacaoId, tx, a.receitaId, {
+        recebeEm: '2026-10-14',
+        atualizadoPor: a.usuarioId,
+      })
+      const destino = await repoEventos.inserir(a.organizacaoId, tx, {
+        nome: `Cópia do prazo ${sufixo}`,
+        dataInicio: new Date('2026-10-18T22:00:00Z'),
+        dataFim: new Date('2026-10-19T05:00:00Z'),
+        capacidade: 300,
+        criadoPor: a.usuarioId,
+      })
+      await repoEventos.copiarReceitas(a.organizacaoId, tx, a.eventoId, destino, a.usuarioId)
+      const [copia] = await repoReceitas.listarDoEvento(a.organizacaoId, tx, destino)
+      await repoEventos.excluir(a.organizacaoId, tx, destino)
+      await repoReceitas.atualizar(a.organizacaoId, tx, a.receitaId, {
+        recebeEm: null,
+        atualizadoPor: a.usuarioId,
+      })
+      return copia?.recebeEm
+    })
+    expect(prazoDaCopia).toBeNull()
+  })
+})
+
 /**
  * A feature que a especificação declara não cortável, contra o banco de verdade.
  *

@@ -3,11 +3,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { FormularioDeCategoria } from '@/components/cadastros/formulario-de-categoria'
-import { Barra, Contador, Etiqueta, Valor, Vazio } from '@/components/ui/basicos'
+import { Barra, Contador, Valor, Vazio } from '@/components/ui/basicos'
 import { Botao } from '@/components/ui/botao'
 import { useAvisos } from '@/components/ui/avisos'
+import { EtiquetaDeRecebimento } from '@/components/contas/prazo-de-recebimento'
+import { hojeISO } from '@/lib/dates'
 import { atualizar, buscar, criar, mensagemDoErro, substituir } from '@/lib/http'
 import { formatarPercentual, somarLista } from '@/lib/money'
+import {
+  aguardandoRecebimento,
+  totalAReceberDaFesta,
+} from '@/modules/receitas/domain/recebimento'
 import { chaves } from '@/lib/query'
 import { cn, plural } from '@/lib/ui'
 import { ROTULO_CENARIO_RECEITA, type EntradaAtualizarReceita } from '@/modules/receitas/schema'
@@ -53,6 +59,7 @@ export function GradeDeReceitas({
   inicial,
   categorias,
   podeEditar,
+  timezone,
   aoIrParaVendas,
   comVendasExternas,
 }: {
@@ -60,6 +67,8 @@ export function GradeDeReceitas({
   inicial: ReceitaVisivel[]
   categorias: CategoriaVisivel[]
   podeEditar: boolean
+  /** Fuso da organização: é ele que diz se um recebimento está atrasado. */
+  timezone: string
   /** Leva à aba de vendas externas, pela linha fixa de vendas. */
   aoIrParaVendas?: () => void
   /**
@@ -77,6 +86,7 @@ export function GradeDeReceitas({
   const avisos = useAvisos()
   const ehCompacto = useEhCompacto()
   const chave = chaves.receitasDoEvento(eventoId)
+  const hoje = hojeISO(timezone)
   const [arrastando, setArrastando] = useState<number | null>(null)
 
   const { data: todasAsReceitas = inicial } = useQuery({
@@ -184,6 +194,11 @@ export function GradeDeReceitas({
                 ...(mudanca.valorRealizadoCentavos !== undefined && {
                   valorRealizadoCentavos: mudanca.valorRealizadoCentavos ?? null,
                 }),
+                ...(mudanca.recebeEm !== undefined && { recebeEm: mudanca.recebeEm }),
+                // Tirar o prazo tira o "caiu", como no service.
+                ...(mudanca.recebeEm === null && { recebidoEm: null }),
+                ...(mudanca.recebidoEm !== undefined && { recebidoEm: mudanca.recebidoEm }),
+                ...(mudanca.caiuHoje && { recebidoEm: hoje }),
               }
             : linha,
         ),
@@ -198,6 +213,7 @@ export function GradeDeReceitas({
       clienteDeQuery.setQueryData<ReceitaVisivel[]>(chave, (atual) =>
         (atual ?? []).map((linha) => (linha.id === salva.id ? salva : linha)),
       )
+      clienteDeQuery.invalidateQueries({ queryKey: chaves.aReceber() })
     },
   })
 
@@ -296,7 +312,7 @@ export function GradeDeReceitas({
     aplicarOrdem(reordenados)
   }
 
-  const aReceber = Math.max(0, totais.previsto - totais.realizado)
+  const aReceber = totalAReceberDaFesta(receitas)
   const temGrupoDeVendas = grupos.some((grupo) => grupo.nome === NOME_CATEGORIA_VENDA_EXTERNA)
 
   function adicionarReceita(categoriaId: string) {
@@ -396,6 +412,7 @@ export function GradeDeReceitas({
                 receita={receita}
                 indice={indice}
                 total={receitas.length}
+                hoje={hoje}
                 podeEditar={podeEditar}
                 opcoesDeCategoria={opcoesDeCategoria}
                 aoEditar={(mudanca) => editar.mutate({ id: receita.id, mudanca })}
@@ -625,34 +642,37 @@ export function GradeDeReceitas({
                       />
                     </td>
                     <td className="px-2.5">
-                      {recebida ? (
-                        <Etiqueta tom="acento" comPonto>
-                          Recebido
-                        </Etiqueta>
-                      ) : (
-                        <Etiqueta tom="violeta" comPonto>
-                          A receber
-                        </Etiqueta>
-                      )}
+                      <EtiquetaDeRecebimento
+                        receita={receita}
+                        hoje={hoje}
+                        podeEditar={podeEditar}
+                        descricao={daLinha}
+                        aoMudar={(mudanca) => editar.mutate({ id: receita.id, mudanca })}
+                      />
                     </td>
                     <td className="pr-2">
                       <span className="flex items-center justify-end gap-1">
                         {/*
                           Receber confirma o previsto num clique; o campo
-                          continua ali para quem recebeu valor diferente. Só
-                          aparece quando o recebido está VAZIO.
+                          continua ali para quem recebeu valor diferente.
+                          Aparece com o recebido VAZIO, ou com o dinheiro ainda
+                          a caminho, e nesse caso marca que caiu hoje.
                         */}
-                        {podeEditar && !recebida ? (
+                        {podeEditar && (!recebida || aguardandoRecebimento(receita)) ? (
                           <Botao
                             variante="secundario"
                             tamanho="xs"
                             onClick={() =>
                               editar.mutate({
                                 id: receita.id,
-                                mudanca: { valorRealizadoCentavos: receita.valorPrevistoCentavos },
+                                mudanca: {
+                                  valorRealizadoCentavos:
+                                    receita.valorRealizadoCentavos ?? receita.valorPrevistoCentavos,
+                                  ...(aguardandoRecebimento(receita) && { caiuHoje: true as const }),
+                                },
                               })
                             }
-                            title={`Recebi o previsto de ${daLinha}`}
+                            title={`Recebi ${daLinha}`}
                           >
                             <IconeConfere className="size-3.5" />
                             Receber
@@ -780,6 +800,7 @@ function CartaoDeReceita({
   receita,
   indice,
   total,
+  hoje,
   podeEditar,
   opcoesDeCategoria,
   aoEditar,
@@ -789,6 +810,7 @@ function CartaoDeReceita({
   receita: ReceitaVisivel
   indice: number
   total: number
+  hoje: string
   podeEditar: boolean
   opcoesDeCategoria: Array<{ valor: string; rotulo: string }>
   aoEditar: (mudanca: EntradaAtualizarReceita) => void
@@ -871,6 +893,18 @@ function CartaoDeReceita({
             permiteVazio
             aoGravar={(valor) => aoEditar({ valorRealizadoCentavos: valor })}
           />
+        </CampoDoCartao>
+
+        <CampoDoCartao rotulo="Situação">
+          <span className="flex justify-end">
+            <EtiquetaDeRecebimento
+              receita={receita}
+              hoje={hoje}
+              podeEditar={podeEditar}
+              descricao={daLinha}
+              aoMudar={aoEditar}
+            />
+          </span>
         </CampoDoCartao>
       </div>
     </li>

@@ -222,6 +222,11 @@ alter table public.movimento_estoque add constraint movimento_estoque_evento_da_
   foreign key (evento_id, organizacao_id) references public.evento (id, organizacao_id)
   on delete set null (evento_id);
 
+-- A fila "A receber" só olha o que tem prazo e ainda não caiu (migration 0020).
+create index if not exists receita_evento_a_receber_idx
+  on public.receita_evento (organizacao_id, recebe_em)
+  where recebe_em is not null and recebido_em is null;
+
 -- ---------------------------------------------------------------------------
 -- Livro de pagamentos (migration 0019). A conta é um custo de evento OU um mês
 -- de custo fixo, nunca os dois e nunca nenhum.

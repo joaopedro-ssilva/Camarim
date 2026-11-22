@@ -179,6 +179,8 @@ export async function exportarOrganizacao(): Promise<ZipExportado> {
         ['Bilheteria', (r) => simNao(r.ehBilheteria)],
         [ROTULO_CENARIO_RECEITA.orcado, (r) => valorParaCsv(r.valorPrevistoCentavos)],
         [ROTULO_CENARIO_RECEITA.realizado, (r) => dinheiro(r.valorRealizadoCentavos)],
+        ['Previsão de recebimento', (r) => dia(r.recebeEm)],
+        ['Caiu em', (r) => dia(r.recebidoEm)],
         ['Comprador', (r) => r.comprador],
         ['Anotação', (r) => r.observacoes],
       ]),

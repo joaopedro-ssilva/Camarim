@@ -141,6 +141,13 @@
       "when": 1795370082986,
       "tag": "0019_pagamento",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795371091762,
+      "tag": "0020_recebimento",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,8 @@ import { AreaDeTexto, Campo, Entrada, EntradaValor } from '@/components/ui/campo
 import { IconeFechar, IconeInfo, IconeIngresso, IconeLixeira, IconeSetaExterna } from '@/components/ui/icones'
 import { Selecao } from '@/components/ui/selecao'
 import { useAvisos } from '@/components/ui/avisos'
+import { EtiquetaDeRecebimento } from '@/components/contas/prazo-de-recebimento'
+import { hojeISO } from '@/lib/dates'
 import { atualizar, buscar, criar, mensagemDoErro } from '@/lib/http'
 import { useExclusaoComDesfazer, usePendentesDeExclusao } from '@/components/grades/exclusao-adiada'
 import { centavosDeTexto, formatarValor, somarLista } from '@/lib/money'
@@ -48,6 +50,7 @@ export function VendasDoEvento({
   inicial,
   canais,
   podeEditar,
+  timezone,
   aoVerReceitas,
 }: {
   eventoId: string
@@ -55,11 +58,13 @@ export function VendasDoEvento({
   /** Só os canais de VENDA ativos. */
   canais: CanalVisivel[]
   podeEditar: boolean
+  timezone: string
   aoVerReceitas?: () => void
 }) {
   const clienteDeQuery = useQueryClient()
   const avisos = useAvisos()
   const chave = chaves.receitasDoEvento(eventoId)
+  const hoje = hojeISO(timezone)
 
   /*
    * A MESMA chave de cache da grade de receitas: uma venda salva aqui aparece na
@@ -109,6 +114,7 @@ export function VendasDoEvento({
 
   function invalidar() {
     clienteDeQuery.invalidateQueries({ queryKey: chave })
+    clienteDeQuery.invalidateQueries({ queryKey: chaves.aReceber() })
   }
 
   const editar = useMutation({
@@ -188,6 +194,7 @@ export function VendasDoEvento({
                 venda={venda}
                 canal={nomeDoCanal(venda.canalId)}
                 canais={canais}
+                hoje={hoje}
                 podeEditar={podeEditar}
                 aoEditar={(mudanca) => editar.mutate({ id: venda.id, mudanca })}
                 aoExcluir={() => excluir(venda.id)}
@@ -221,6 +228,7 @@ function NovaVenda({
   const [canalId, setCanalId] = useState<string | null>(null)
   const [valor, setValor] = useState('')
   const [observacoes, setObservacoes] = useState('')
+  const [recebeEm, setRecebeEm] = useState('')
   const [erro, setErro] = useState<{ descricao?: string; valor?: string }>({})
 
   const centavos = centavosDeTexto(valor)
@@ -232,6 +240,7 @@ function NovaVenda({
     setCanalId(null)
     setValor('')
     setObservacoes('')
+    setRecebeEm('')
     setErro({})
   }
 
@@ -244,10 +253,11 @@ function NovaVenda({
         comprador: comprador.trim() || null,
         observacoes: observacoes.trim() || null,
         canalId,
-        // A venda já entrou: esperado e recebido são o mesmo número, e a linha
-        // não aparece como "a receber" na grade de receitas.
+        // A venda aconteceu: previsto e valor da festa são o mesmo número. Se o
+        // dinheiro só vem depois, a data põe a linha na fila A receber.
         valorPrevistoCentavos: centavos ?? 0,
         valorRealizadoCentavos: centavos ?? 0,
+        recebeEm: recebeEm || null,
       }),
     onSuccess: () => {
       descartar()
@@ -326,10 +336,20 @@ function NovaVenda({
             />
           )}
         </Campo>
+        <Campo rotulo="Cai em" detalhe="só se vier depois">
+          {(props) => (
+            <Entrada
+              {...props}
+              type="date"
+              value={recebeEm}
+              onChange={(evento) => setRecebeEm(evento.target.value)}
+            />
+          )}
+        </Campo>
         <Campo
           rotulo="Observação"
           detalhe="lista de nomes, combinado, o que precisar lembrar"
-          className="@3xl:col-span-4"
+          className="@3xl:col-span-3"
         >
           {(props) => (
             <AreaDeTexto
@@ -374,6 +394,7 @@ function CartaoDeVenda({
   venda,
   canal,
   canais,
+  hoje,
   podeEditar,
   aoEditar,
   aoExcluir,
@@ -381,6 +402,7 @@ function CartaoDeVenda({
   venda: ReceitaVisivel
   canal: string | null
   canais: CanalVisivel[]
+  hoje: string
   podeEditar: boolean
   aoEditar: (mudanca: Record<string, unknown>) => void
   aoExcluir: () => void
@@ -457,6 +479,15 @@ function CartaoDeVenda({
           }}
           className={cn(classeCampo, 'resize-y text-xs text-tinta3 placeholder:text-tinta4 @3xl:col-span-4')}
         />
+        <span className="px-2 pt-1 @3xl:col-span-4">
+          <EtiquetaDeRecebimento
+            receita={venda}
+            hoje={hoje}
+            podeEditar={podeEditar}
+            descricao={venda.descricao}
+            aoMudar={(mudanca) => aoEditar({ ...mudanca })}
+          />
+        </span>
       </div>
       {podeEditar ? (
         <button

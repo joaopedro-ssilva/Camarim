@@ -446,6 +446,7 @@ export function VisaoDoEvento({
                 inicial={receitasIniciais}
                 categorias={categoriasDeReceita}
                 podeEditar={podeEditar}
+                timezone={timezone}
                 comVendasExternas={ajustes.mostrarVendasExternas}
                 aoIrParaVendas={
                   ajustes.mostrarVendasExternas ? () => setAbaAtiva('vendas') : undefined
@@ -478,6 +479,7 @@ export function VisaoDoEvento({
                 inicial={receitasIniciais}
                 canais={canais.filter((canal) => canal.tipo === 'venda' && canal.ativo)}
                 podeEditar={podeEditar}
+                timezone={timezone}
                 aoVerReceitas={() => setAbaAtiva('receitas')}
               />
             ),

@@ -31,6 +31,8 @@ const textoCurto = z
   .nullish()
   .transform((valor) => valor ?? null)
 
+const diaCivil = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'data inválida')
+
 export const criarReceita = z.object({
   eventoId: z.uuid(),
   categoriaId: z.uuid('escolha uma categoria'),
@@ -40,6 +42,8 @@ export const criarReceita = z.object({
   canalId: z.uuid().nullish().transform((valor) => valor ?? null),
   valorPrevistoCentavos: centavos.default(0),
   valorRealizadoCentavos: centavos.nullish().optional(),
+  /** Venda que só cai depois: repasse da plataforma, sinal, fiado. */
+  recebeEm: diaCivil.nullish().transform((valor) => valor ?? null),
 })
 
 export const atualizarReceita = z.object({
@@ -51,6 +55,18 @@ export const atualizarReceita = z.object({
   valorPrevistoCentavos: centavos.optional(),
   /** null limpa o realizado, devolvendo a linha ao estado "não preenchido". */
   valorRealizadoCentavos: centavos.nullish().optional(),
+  /** null tira o prazo: a receita volta a contar como entrada na hora. */
+  recebeEm: diaCivil.nullable().optional(),
+  /** null é "ainda não caiu". */
+  recebidoEm: diaCivil.nullable().optional(),
+  /** "Receber" da grade: caiu hoje, no fuso da organização, que só o servidor sabe. */
+  caiuHoje: z.literal(true).optional(),
+})
+
+/** "Caiu": quanto entrou de verdade (a plataforma desconta taxa) e em que dia. */
+export const registrarRecebimento = z.object({
+  valorCentavos: centavos.refine((valor) => valor > 0, 'o valor recebido precisa ser maior que zero'),
+  dia: diaCivil,
 })
 
 export const reordenarReceitas = z.object({
@@ -58,8 +74,9 @@ export const reordenarReceitas = z.object({
   ids: z.array(z.uuid()).min(1, 'nada para reordenar'),
 })
 
-export type EntradaCriarReceita = z.infer<typeof criarReceita>
+export type EntradaCriarReceita = z.input<typeof criarReceita>
 export type EntradaAtualizarReceita = z.infer<typeof atualizarReceita>
+export type EntradaRegistrarRecebimento = z.infer<typeof registrarRecebimento>
 export type EntradaReordenarReceitas = z.infer<typeof reordenarReceitas>
 
 /**

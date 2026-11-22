@@ -15,7 +15,18 @@ export interface ReceitaVisivel {
   ehBilheteria: boolean
   valorPrevistoCentavos: number
   valorRealizadoCentavos: number | null
+  /** Quando o dinheiro deve cair. null = entrou na hora. */
+  recebeEm: string | null
+  /** Quando caiu de verdade. */
+  recebidoEm: string | null
   ordem: number
+}
+
+/** Uma linha da fila "A receber": a receita e a festa de onde ela vem. */
+export interface ContaAReceber extends ReceitaVisivel {
+  recebeEm: string
+  eventoNome: string
+  eventoCor: string | null
 }
 
 /** Receita somada por canal de venda num período — a tela de Canais. */

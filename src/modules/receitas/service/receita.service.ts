@@ -1,19 +1,26 @@
 import { comOrg } from '@/db/escopo'
 import { naoEncontrado, regraDeNegocio } from '@/lib/erros'
 import { contextoComPermissao, getContextoOrg } from '@/lib/tenant'
-import { intervaloDoMes } from '@/lib/dates'
+import { hojeISO, intervaloDoMes } from '@/lib/dates'
 import * as servicoDeCanais from '@/modules/canais/service/canal.service'
 import * as servicoDeCategorias from '@/modules/categorias/service/categoria.service'
 import * as repositorio from '../repository/receita.repo'
 import {
   atualizarReceita,
   criarReceita,
+  registrarRecebimento,
   reordenarReceitas,
   type EntradaAtualizarReceita,
   type EntradaCriarReceita,
+  type EntradaRegistrarRecebimento,
   type EntradaReordenarReceitas,
 } from '../schema'
-import type { ReceitaPorCanal, ReceitaPorCategoria, ReceitaVisivel } from '../types'
+import type {
+  ContaAReceber,
+  ReceitaPorCanal,
+  ReceitaPorCategoria,
+  ReceitaVisivel,
+} from '../types'
 
 export async function listarDoEvento(eventoId: string): Promise<ReceitaVisivel[]> {
   const contexto = await getContextoOrg()
@@ -40,6 +47,7 @@ export async function criar(entradaBruta: EntradaCriarReceita): Promise<ReceitaV
       canalId: entrada.canalId,
       valorPrevistoCentavos: entrada.valorPrevistoCentavos,
       valorRealizadoCentavos: entrada.valorRealizadoCentavos ?? null,
+      recebeEm: entrada.recebeEm,
       ordem,
       criadoPor: contexto.usuarioId,
     })
@@ -62,8 +70,17 @@ export async function atualizar(
   }
   if (entrada.canalId) await servicoDeCanais.exigirAtivo(entrada.canalId)
 
+  // Tirar o prazo tira também o "caiu": sem prazo, a linha volta a ser entrada na hora.
+  const recebidoEm = entrada.caiuHoje
+    ? hojeISO(contexto.timezone)
+    : entrada.recebeEm === null
+      ? null
+      : entrada.recebidoEm
+
   return comOrg(contexto, async (tx) => {
     const alterou = await repositorio.atualizar(contexto.organizacaoId, tx, id, {
+      ...(entrada.recebeEm !== undefined && { recebeEm: entrada.recebeEm }),
+      ...(recebidoEm !== undefined && { recebidoEm }),
       ...(entrada.categoriaId !== undefined && { categoriaId: entrada.categoriaId }),
       ...(entrada.descricao !== undefined && { descricao: entrada.descricao }),
       ...(entrada.comprador !== undefined && { comprador: entrada.comprador }),
@@ -75,6 +92,42 @@ export async function atualizar(
       ...(entrada.valorRealizadoCentavos !== undefined && {
         valorRealizadoCentavos: entrada.valorRealizadoCentavos,
       }),
+      atualizadoPor: contexto.usuarioId,
+    })
+    if (!alterou) throw naoEncontrado('receita')
+
+    const atualizada = await repositorio.porId(contexto.organizacaoId, tx, id)
+    if (!atualizada) throw naoEncontrado('receita')
+    return atualizada
+  })
+}
+
+/** O dinheiro que a produtora espera, na ordem de quando deve cair. */
+export async function listarAReceber(): Promise<ContaAReceber[]> {
+  const contexto = await getContextoOrg()
+  return comOrg(contexto, (tx) => repositorio.aReceber(contexto.organizacaoId, tx))
+}
+
+/**
+ * "Caiu". O valor digitado substitui o da linha porque é o que entrou de verdade:
+ * a plataforma repassa líquido, e é esse o número que bate com o extrato.
+ */
+export async function registrarRecebimentoDaReceita(
+  id: string,
+  entradaBruta: EntradaRegistrarRecebimento,
+): Promise<ReceitaVisivel> {
+  const contexto = await contextoComPermissao('editar_evento')
+  const entrada = registrarRecebimento.parse(entradaBruta)
+
+  return comOrg(contexto, async (tx) => {
+    const atual = await repositorio.porId(contexto.organizacaoId, tx, id)
+    if (!atual) throw naoEncontrado('receita')
+    if (atual.recebidoEm !== null) throw regraDeNegocio('este valor já foi marcado como recebido')
+
+    const alterou = await repositorio.atualizar(contexto.organizacaoId, tx, id, {
+      valorRealizadoCentavos: entrada.valorCentavos,
+      recebeEm: atual.recebeEm ?? entrada.dia,
+      recebidoEm: entrada.dia,
       atualizadoPor: contexto.usuarioId,
     })
     if (!alterou) throw naoEncontrado('receita')

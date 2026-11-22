@@ -1,24 +1,25 @@
 import { notFound } from 'next/navigation'
-import { FilaDePagamento } from '@/components/contas/fila-de-pagamento'
+import { TelaDeContas } from '@/components/contas/tela-de-contas'
 import { hojeISO } from '@/lib/dates'
 import { podeExecutar } from '@/lib/papeis'
 import { getContextoOrg } from '@/lib/tenant'
 import * as servicoDeCustos from '@/modules/custos/service/custo.service'
+import * as servicoDeReceitas from '@/modules/receitas/service/receita.service'
 import * as servicoDeRecorrentes from '@/modules/recorrentes/service/recorrente.service'
 
 export const runtime = 'nodejs'
-export const metadata = { title: 'Contas a pagar' }
+export const metadata = { title: 'Contas' }
 
 /**
- * Contas a pagar da organização inteira.
+ * Contas a pagar e a receber da organização inteira.
  *
  * A aba dentro do evento continua existindo e continua sendo o lugar certo
  * quando a pergunta é "quanto falta pagar DESTA festa". Esta tela responde a
  * outra, que nenhuma tela respondia: "o que eu tenho que pagar esta semana",
- * atravessando todas as festas.
+ * atravessando todas as festas, e o que está para entrar.
  *
- * Carrega a fila UMA vez e entrega pronta como `initialData` (seção 9). Prazo,
- * festa e categoria são filtros de estado local — não viram rota, não voltam ao
+ * Carrega as filas UMA vez e entrega prontas como `initialData` (seção 9). Lado,
+ * prazo, festa e categoria são estado local — não viram rota, não voltam ao
  * servidor, não mostram indicador de carregamento.
  */
 export default async function PaginaDeContasAPagar() {
@@ -40,15 +41,17 @@ export default async function PaginaDeContasAPagar() {
    * Quem desligou o Mensal não tem onde cuidar de custo fixo: cobrar aluguel aqui
    * seria mostrar uma conta que a pessoa não consegue corrigir nem encerrar.
    */
-  const [contas, fixas] = await Promise.all([
+  const [pendencias, fixas, aReceber] = await Promise.all([
     servicoDeCustos.listarPendencias(),
     contexto.ajustes.mostrarMensal ? servicoDeRecorrentes.contasEmAberto() : Promise.resolve([]),
+    servicoDeReceitas.listarAReceber(),
   ])
 
   return (
-    <FilaDePagamento
-      inicial={contas}
-      fixasIniciais={fixas}
+    <TelaDeContas
+      pendencias={pendencias}
+      fixas={fixas}
+      aReceber={aReceber}
       hoje={hojeISO(contexto.timezone)}
       podeEditar={podeExecutar(contexto, 'editar_evento')}
       podePagarFixos={podeExecutar(contexto, 'editar_dados')}

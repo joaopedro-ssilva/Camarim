@@ -4,7 +4,12 @@
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import type { Executor } from '@/db/escopo'
 import { categoria, evento, receitaEvento } from '@/db/schema'
-import type { ReceitaPorCanal, ReceitaPorCategoria, ReceitaVisivel } from '../types'
+import type {
+  ContaAReceber,
+  ReceitaPorCanal,
+  ReceitaPorCategoria,
+  ReceitaVisivel,
+} from '../types'
 
 const colunas = {
   id: receitaEvento.id,
@@ -21,6 +26,8 @@ const colunas = {
   ehBilheteria: categoria.ehBilheteria,
   valorPrevistoCentavos: receitaEvento.valorPrevistoCentavos,
   valorRealizadoCentavos: receitaEvento.valorRealizadoCentavos,
+  recebeEm: receitaEvento.recebeEm,
+  recebidoEm: receitaEvento.recebidoEm,
   ordem: receitaEvento.ordem,
 }
 
@@ -53,6 +60,35 @@ export async function porId(
   return linhas[0] ?? null
 }
 
+/**
+ * A fila "A receber": tem prazo, não caiu, e a festa valeu. Evento cancelado e
+ * arquivado ficam fora, como em Contas a pagar.
+ */
+export async function aReceber(
+  organizacaoId: string,
+  executor: Executor,
+): Promise<ContaAReceber[]> {
+  const linhas = await executor
+    .select({ ...colunas, eventoNome: evento.nome, eventoCor: evento.cor })
+    .from(receitaEvento)
+    .innerJoin(evento, eq(evento.id, receitaEvento.eventoId))
+    .innerJoin(categoria, eq(categoria.id, receitaEvento.categoriaId))
+    .where(
+      and(
+        eq(receitaEvento.organizacaoId, organizacaoId),
+        isNotNull(receitaEvento.recebeEm),
+        isNull(receitaEvento.recebidoEm),
+        isNull(evento.arquivadoEm),
+        sql`${evento.status} <> 'cancelado'`,
+      ),
+    )
+    .orderBy(asc(receitaEvento.recebeEm), asc(evento.dataInicio))
+
+  return linhas.flatMap((linha) =>
+    linha.recebeEm ? [{ ...linha, recebeEm: linha.recebeEm }] : [],
+  )
+}
+
 export async function proximaOrdem(
   organizacaoId: string,
   executor: Executor,
@@ -76,6 +112,7 @@ export interface DadosReceita {
   canalId?: string | null
   valorPrevistoCentavos: number
   valorRealizadoCentavos?: number | null
+  recebeEm?: string | null
 }
 
 export async function inserir(
@@ -95,6 +132,7 @@ export async function inserir(
       canalId: dados.canalId ?? null,
       valorPrevistoCentavos: dados.valorPrevistoCentavos,
       valorRealizadoCentavos: dados.valorRealizadoCentavos ?? null,
+      recebeEm: dados.recebeEm ?? null,
       ordem: dados.ordem,
       criadoPor: dados.criadoPor,
       atualizadoPor: dados.criadoPor,
@@ -113,6 +151,8 @@ export interface AlteracoesReceita {
   canalId?: string | null
   valorPrevistoCentavos?: number
   valorRealizadoCentavos?: number | null
+  recebeEm?: string | null
+  recebidoEm?: string | null
   ordem?: number
 }
 
