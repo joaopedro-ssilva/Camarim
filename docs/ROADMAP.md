@@ -73,14 +73,12 @@ banco — em produção, migration no Neon PRIMEIRO, push depois (CLAUDE.md seç
 
 ### 1.4 Para subir a rodada de pagamentos (2026-11-22)
 
-Está tudo em commits locais, esperando o seu OK. **Duplicar evento está quebrado em produção** e o
-conserto vai nesta subida.
+No ar desde 2026-11-22, com o conserto do Duplicar evento.
 
-- [ ] **Backup do Neon** e **migrations 0019 e 0020 no Neon, antes do push.** O código no ar segue
-      funcionando depois delas: a ponte converte em lançamento o que ele gravar. Ensaiadas numa
-      cópia do backup: 83 custos, R$ 64.578,00 pagos, nenhuma divergência.
-- [ ] **Push** e conferir a versão em `/api/saude`.
-- [ ] **Depois do deploy confirmado**, tirar a `ponte_pagamento_antigo` de `constraints.sql`, com
+- [x] **Backup do Neon** (`backup-neon-antes-da-0019-2026-11-22-1714.dump`) e **migrations 0019 e
+      0020 no Neon, antes do push.** 83 custos, R$ 64.578,00 pagos, iguais antes e depois.
+- [x] **Push** e versão conferida em `/api/saude` (`694ddec`).
+- [ ] **Limpeza, sem urgência:** a ponte não faz mais nada com o código novo no ar. Tirar a `ponte_pagamento_antigo` de `constraints.sql`, com
       `drop trigger` e `drop function`, e rodar `db:migrate` de novo.
 
 ---

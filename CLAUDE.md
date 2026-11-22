@@ -653,7 +653,7 @@ para o sistema rodar fora desta máquina.
 | Peça | Estado |
 |---|---|
 | Site | `https://camarim-demo.vercel.app`, deploy a cada push em `main` |
-| Banco | Neon, **migrations até a 0018** aplicadas, com `rls.sql`, `acesso.sql`, `constraints.sql` e `auditoria.sql` |
+| Banco | Neon, **migrations até a 0020** aplicadas, com `rls.sql`, `acesso.sql`, `constraints.sql` e `auditoria.sql` |
 | E-mail | Resend com subdomínio verificado da empresa do dono do produto; `RESEND_API_KEY` e `EMAIL_REMETENTE` na Vercel. Entrega provada para `delivered@resend.dev` — os modais "Em breve" de e-mail sumiram |
 | Imagens | Vercel Blob `camarim-blob` (GRU1), OIDC com `BLOBCAMARIM_STORE_ID`. Envio, recompressão e exclusão provados no site publicado |
 | Sentry | não ligado (sem DSN) |
