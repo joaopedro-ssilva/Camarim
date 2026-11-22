@@ -287,6 +287,13 @@ try {
         await auditarLinhas(`${tam} /eventos (tabela)`)
         await clicar(`__achar('[role=radio]', 'Cartaz')`)
       }
+      if (rota === '/configuracoes') {
+        const abasDaTela = await avaliar(`[...document.querySelectorAll('[role=tab]')].map((t) => t.textContent.trim())`)
+        for (const aba of abasDaTela.slice(1)) {
+          await clicar(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.trim() === ${JSON.stringify(aba)})`)
+          await auditar(`${tam} /configuracoes · ${aba}`)
+        }
+      }
     }
 
     for (const id of eventos.slice(0, 2)) {

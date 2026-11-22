@@ -8,7 +8,10 @@ import { DadosDaOrganizacao } from '@/components/organizacao/dados-da-organizaca
 import { Equipe } from '@/components/organizacao/equipe'
 import { ExcluirConta } from '@/components/organizacao/excluir-conta'
 import { SeuNome } from '@/components/organizacao/seu-nome'
+import { AbasDeConfiguracoes } from '@/components/organizacao/abas-de-configuracoes'
+import { SessoesAbertas } from '@/components/organizacao/sessoes-abertas'
 import { situacaoParaExcluirConta } from '@/lib/exclusao-de-conta'
+import { minhasSessoes } from '@/lib/sessoes'
 import { ZonaDePerigo } from '@/components/organizacao/zona-de-perigo'
 import { formatarMesCurto, partesNoTimezone } from '@/lib/dates'
 import { descricaoDoAcesso, podeExecutar, rotuloDoAcesso } from '@/lib/papeis'
@@ -24,17 +27,18 @@ export const metadata = { title: 'Configurações' }
 /**
  * Configurações da organização (design system, tela Configurações).
  *
- * Em cima, o cartão de vidro com a conta e o seu acesso. Embaixo, em sólido, o
- * que se edita: dados da organização, membros, termos e — só para o dono — a
- * zona de perigo. Convidar e remover membro passam pelo plugin de organização
- * do Better Auth; token e e-mail são dele.
+ * Em cima, o cartão de vidro com a conta e o seu acesso. Embaixo, quatro abas por
+ * assunto: Organização, Equipe, Sua conta, e Dados e segurança. Tudo vem nesta
+ * carga: trocar de aba é estado local (`abas-de-configuracoes.tsx`). Convidar e
+ * remover membro passam pelo plugin de organização do Better Auth.
  */
 export default async function PaginaDeConfiguracoes() {
   const contexto = await getContextoOrg()
-  const [perfil, equipe, situacaoDaConta] = await Promise.all([
+  const [perfil, equipe, situacaoDaConta, sessoes] = await Promise.all([
     servico.obterPerfil(),
     servico.equipe(),
     situacaoParaExcluirConta(contexto.usuarioId),
+    minhasSessoes(),
   ])
 
   const desde = perfil.criadoEm ? partesNoTimezone(perfil.criadoEm, contexto.timezone) : null
@@ -109,85 +113,121 @@ export default async function PaginaDeConfiguracoes() {
         </div>
       </Vidro>
 
-      <div className="grid grid-cols-1 items-start gap-6 @5xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-6">
-          <DadosDaOrganizacao
-            inicial={{
-              nome: contexto.nomeOrganizacao,
-              nomeFantasia: perfil.nomeFantasia,
-              logoUrl: perfil.logoUrl,
-              timezone: perfil.timezone,
-            }}
-            podeEditar={podeExecutar(contexto, 'gerenciar_cadastros')}
-          />
-
-          <AjustesDeTelaDaOrganizacao
-            inicial={perfil.ajustes}
-            podeEditar={podeExecutar(contexto, 'gerenciar_cadastros')}
-          />
-
-          <Painel titulo="Legal" apoio="Os termos que você aceitou ao entrar.">
-            <ul className="border-t border-linha">
-              <LinhaLegal
-                href="/termos"
-                icone={<IconeDocumento />}
-                titulo="Termos de uso"
-                apoio={`versão ${VERSAO_DOS_TERMOS}`}
-              />
-              <LinhaLegal
-                href="/privacidade"
-                icone={<IconeEscudo />}
-                titulo="Política de privacidade"
-                apoio="como os dados da produtora são tratados"
-              />
-            </ul>
-          </Painel>
-        </div>
-
-        <div className="flex flex-col gap-6">
-          <Equipe
-            inicial={equipe}
-            papelDoUsuario={contexto.papel}
-            emailDoUsuario={contexto.emailUsuario}
-            nomeDaOrganizacao={contexto.nomeFantasia ?? contexto.nomeOrganizacao}
-          />
-          {/* Nome e senha são da pessoa, não da organização: qualquer papel troca os seus. */}
-          <SeuNome nomeAtual={contexto.nomeUsuario} email={contexto.emailUsuario} />
-          <AlterarSenha />
-          <ExcluirConta
-            situacao={situacaoDaConta}
-            organizacaoAtual={contexto.nomeOrganizacao}
-            podeExportarAtual={podeExecutar(contexto, 'exportar_organizacao')}
-          />
-          {podeExecutar(contexto, 'ver_atividade') ? (
-            <Painel titulo="Segurança e dados" apoio="O que foi feito na conta, e uma cópia de tudo.">
-              <ul className="border-t border-linha">
-                <LinhaLegal
-                  href="/configuracoes/atividade"
-                  icone={<IconeEscudo />}
-                  titulo="Registro de atividade"
-                  apoio="quem criou, alterou ou excluiu o quê, e quando"
-                  chamada="Abrir"
+      <AbasDeConfiguracoes
+        secoes={[
+          {
+            valor: 'organizacao',
+            rotulo: 'Organização',
+            conteudo: (
+              <div className="grid grid-cols-1 items-start gap-6 @5xl:grid-cols-2">
+                <DadosDaOrganizacao
+                  inicial={{
+                    nome: contexto.nomeOrganizacao,
+                    nomeFantasia: perfil.nomeFantasia,
+                    logoUrl: perfil.logoUrl,
+                    timezone: perfil.timezone,
+                  }}
+                  podeEditar={podeExecutar(contexto, 'gerenciar_cadastros')}
                 />
-                {podeExecutar(contexto, 'exportar_organizacao') ? (
-                  <LinhaLegal
-                    href="/api/organizacao/exportar"
-                    baixar
-                    icone={<IconeBaixar />}
-                    titulo="Exportar todos os dados"
-                    apoio="eventos, custos, receitas e cadastros em planilhas, num .zip"
-                    chamada="Baixar"
+                <AjustesDeTelaDaOrganizacao
+                  inicial={perfil.ajustes}
+                  podeEditar={podeExecutar(contexto, 'gerenciar_cadastros')}
+                />
+              </div>
+            ),
+          },
+          {
+            valor: 'equipe',
+            rotulo: 'Equipe',
+            conteudo: (
+              <div className="max-w-3xl">
+                <Equipe
+                  inicial={equipe}
+                  papelDoUsuario={contexto.papel}
+                  emailDoUsuario={contexto.emailUsuario}
+                  nomeDaOrganizacao={contexto.nomeFantasia ?? contexto.nomeOrganizacao}
+                />
+              </div>
+            ),
+          },
+          {
+            // Nome e senha são da pessoa, não da organização: qualquer papel troca os seus.
+            valor: 'conta',
+            rotulo: 'Sua conta',
+            conteudo: (
+              <div className="grid grid-cols-1 items-start gap-6 @5xl:grid-cols-2">
+                <div className="flex flex-col gap-6">
+                  <SeuNome nomeAtual={contexto.nomeUsuario} email={contexto.emailUsuario} />
+                  <AlterarSenha />
+                </div>
+                <div className="flex flex-col gap-6">
+                  <SessoesAbertas inicial={sessoes} timezone={contexto.timezone} />
+                  <ExcluirConta
+                    situacao={situacaoDaConta}
+                    organizacaoAtual={contexto.nomeOrganizacao}
+                    podeExportarAtual={podeExecutar(contexto, 'exportar_organizacao')}
+                  />
+                </div>
+              </div>
+            ),
+          },
+          {
+            valor: 'dados',
+            rotulo: 'Dados e segurança',
+            conteudo: (
+              <div className="grid grid-cols-1 items-start gap-6 @5xl:grid-cols-2">
+                <div className="flex flex-col gap-6">
+                  {podeExecutar(contexto, 'ver_atividade') ? (
+                    <Painel titulo="Segurança e dados" apoio="O que foi feito na conta, e uma cópia de tudo.">
+                      <ul className="border-t border-linha">
+                        <LinhaLegal
+                          href="/configuracoes/atividade"
+                          icone={<IconeEscudo />}
+                          titulo="Registro de atividade"
+                          apoio="quem criou, alterou ou excluiu o quê, e quando"
+                          chamada="Abrir"
+                        />
+                        {podeExecutar(contexto, 'exportar_organizacao') ? (
+                          <LinhaLegal
+                            href="/api/organizacao/exportar"
+                            baixar
+                            icone={<IconeBaixar />}
+                            titulo="Exportar todos os dados"
+                            apoio="eventos, custos, receitas, estoque e cadastros em planilhas, num .zip"
+                            chamada="Baixar"
+                          />
+                        ) : null}
+                      </ul>
+                    </Painel>
+                  ) : null}
+                  <Painel titulo="Legal" apoio="Os termos que você aceitou ao entrar.">
+                    <ul className="border-t border-linha">
+                      <LinhaLegal
+                        href="/termos"
+                        icone={<IconeDocumento />}
+                        titulo="Termos de uso"
+                        apoio={`versão ${VERSAO_DOS_TERMOS}`}
+                      />
+                      <LinhaLegal
+                        href="/privacidade"
+                        icone={<IconeEscudo />}
+                        titulo="Política de privacidade"
+                        apoio="como os dados da produtora são tratados"
+                      />
+                    </ul>
+                  </Painel>
+                </div>
+                {ehDono ? (
+                  <ZonaDePerigo
+                    nomeDaOrganizacao={contexto.nomeOrganizacao}
+                    organizacaoId={contexto.organizacaoId}
                   />
                 ) : null}
-              </ul>
-            </Painel>
-          ) : null}
-          {ehDono ? <ZonaDePerigo
-              nomeDaOrganizacao={contexto.nomeOrganizacao}
-              organizacaoId={contexto.organizacaoId}
-            /> : null}
-        </div>
-      </div>
+              </div>
+            ),
+          },
+        ]}
+      />
     </Rota>
   )
 }
