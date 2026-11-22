@@ -353,12 +353,12 @@ export async function copiarReceitas(
 ): Promise<number> {
   const resultado = await executor.execute(sql`
     insert into ${receitaEvento} (
-      organizacao_id, evento_id, categoria_id, descricao, eh_bilheteria,
+      organizacao_id, evento_id, categoria_id, descricao, canal_id,
       valor_previsto_centavos, valor_realizado_centavos, ordem,
       criado_por, atualizado_por
     )
     select
-      ${organizacaoId}::uuid, ${destinoId}::uuid, categoria_id, descricao, eh_bilheteria,
+      ${organizacaoId}::uuid, ${destinoId}::uuid, categoria_id, descricao, canal_id,
       valor_previsto_centavos, null, ordem,
       ${usuarioId}::uuid, ${usuarioId}::uuid
     from ${receitaEvento}
@@ -397,7 +397,7 @@ export async function copiarCampanha(
     )
     select
       ${organizacaoId}::uuid, ${destinoId}::uuid, nome,
-      data_inicio + ${deslocamentoEmDias}, data_fim + ${deslocamentoEmDias},
+      data_inicio + ${deslocamentoEmDias}::int, data_fim + ${deslocamentoEmDias}::int,
       ${usuarioId}::uuid, ${usuarioId}::uuid
     from ${campanha}
     where evento_id = ${origemId}::uuid and organizacao_id = ${organizacaoId}::uuid
@@ -414,7 +414,7 @@ export async function copiarCampanha(
     )
     select
       ${organizacaoId}::uuid, ${nova}::uuid, p.canal_id,
-      p.data_hora + make_interval(days => ${deslocamentoEmDias}),
+      p.data_hora + make_interval(days => ${deslocamentoEmDias}::int),
       p.titulo, p.observacao,
       'planejado', ${usuarioId}::uuid, ${usuarioId}::uuid
     from ${postPlanejado} p

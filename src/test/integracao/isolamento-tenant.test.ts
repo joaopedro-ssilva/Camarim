@@ -1340,6 +1340,50 @@ describe('estoque', () => {
 })
 
 /**
+ * A feature que a especificação declara não cortável, contra o banco de verdade.
+ *
+ * As cópias são SQL escrito à mão, e o typecheck não enxerga coluna dentro de
+ * template. `copiarReceitas` seguiu citando `eh_bilheteria` depois de a coluna
+ * sair (migration 0004), `copiarCampanha` somava parâmetro sem tipo a uma data, e
+ * todo "Duplicar" falhava sem que nenhum teste passasse por aqui.
+ */
+describe('duplicar evento', () => {
+  it('copia custo, receita e campanha, com o plano e sem o que já aconteceu', async () => {
+    const copia = await comOrg(a.organizacaoId, async (tx) => {
+      await tx
+        .update(esquema.receitaEvento)
+        .set({ canalId: a.canalId, valorRealizadoCentavos: 900_000 })
+        .where(eq(esquema.receitaEvento.id, a.receitaId))
+
+      const destino = await repoEventos.inserir(a.organizacaoId, tx, {
+        nome: `Cópia ${sufixo}`,
+        dataInicio: new Date('2026-09-18T22:00:00Z'),
+        dataFim: new Date('2026-09-19T05:00:00Z'),
+        capacidade: 300,
+        criadoPor: a.usuarioId,
+      })
+      const custos = await repoEventos.copiarCustos(a.organizacaoId, tx, a.eventoId, destino, a.usuarioId)
+      const receitas = await repoEventos.copiarReceitas(a.organizacaoId, tx, a.eventoId, destino, a.usuarioId)
+      const campanha = await repoEventos.copiarCampanha(a.organizacaoId, tx, a.eventoId, destino, 7, a.usuarioId)
+      const linhas = await repoReceitas.listarDoEvento(a.organizacaoId, tx, destino)
+      await tx
+        .update(esquema.receitaEvento)
+        .set({ canalId: null, valorRealizadoCentavos: null })
+        .where(eq(esquema.receitaEvento.id, a.receitaId))
+      await repoEventos.excluir(a.organizacaoId, tx, destino)
+      return { custos, receitas, campanha, linhas }
+    })
+
+    expect(copia.custos).toBeGreaterThan(0)
+    expect(copia.receitas).toBeGreaterThan(0)
+    expect(copia.campanha.campanhaCopiada).toBe(true)
+    expect(copia.linhas[0]?.valorPrevistoCentavos).toBe(1_000_000)
+    expect(copia.linhas[0]?.valorRealizadoCentavos).toBeNull()
+    expect(copia.linhas[0]?.canalId).toBe(a.canalId)
+  })
+})
+
+/**
  * Guarda-corpo do próprio teste.
  *
  * Sem isto, um módulo novo entra no projeto com repository descoberto e o CI
