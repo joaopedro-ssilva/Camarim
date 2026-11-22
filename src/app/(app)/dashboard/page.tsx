@@ -1,3 +1,5 @@
+import { estaAbaixoDoMinimo } from '@/modules/estoque/domain/estoque'
+import * as servicoDeEstoque from '@/modules/estoque/service/estoque.service'
 import { AcoesDoInicio } from '@/components/inicio/acoes-do-inicio'
 import { Agenda } from '@/components/inicio/agenda'
 import { AvisosDoInicio } from '@/components/inicio/avisos-do-inicio'
@@ -63,7 +65,8 @@ export default async function PaginaDeInicio() {
    * acontece em memória. Antes eram duas consultas (mês corrente e anterior);
    * agora é uma só, e ela ainda alimenta o gráfico de evolução de graça.
    */
-  const [doPeriodo, proximos, pendencias, referenciaDeTicket] = await Promise.all([
+  const verEstoque = contexto.ajustes.mostrarEstoque && !contexto.restrito
+  const [doPeriodo, proximos, pendencias, referenciaDeTicket, itensDeEstoque] = await Promise.all([
     servicoDeEventos.paraAgregacao(
       primeiroDiaDoMes(primeiroMes.ano, primeiroMes.mes),
       ultimoDiaDoMes(agora.ano, agora.mes),
@@ -71,7 +74,11 @@ export default async function PaginaDeInicio() {
     servicoDeEventos.proximos(4),
     servicoDeCustos.listarPendencias(),
     servicoDeEventos.ticketMedioDeReferencia(),
+    verEstoque ? servicoDeEstoque.listarItens() : Promise.resolve([]),
   ])
+  const abaixoDoMinimo = itensDeEstoque.filter((item) =>
+    estaAbaixoDoMinimo(item.saldo, item.estoqueMinimo),
+  )
 
   /** O cenário que vale para cada evento: realizado onde houve apuração. */
   const valeAgora = (evento: EventoNaLista) =>
@@ -204,6 +211,10 @@ export default async function PaginaDeInicio() {
         semApuracao={{
           quantidade: semApuracao.length,
           destino: semApuracao[0] ? `/eventos/${semApuracao[0].id}` : '/eventos',
+        }}
+        estoque={{
+          quantidade: abaixoDoMinimo.length,
+          nomes: abaixoDoMinimo.slice(0, 3).map((item) => item.nome),
         }}
       />
 

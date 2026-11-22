@@ -57,6 +57,10 @@ export const chaves = {
   resumoDoEvento: (eventoId: string) => ['resumo-evento', eventoId] as const,
   recorrentes: () => ['recorrentes'] as const,
   cronograma: (eventoId: string) => ['cronograma', eventoId] as const,
+  /** O cadastro com o saldo. Toda escrita no estoque invalida esta raiz. */
+  estoque: () => ['estoque'] as const,
+  movimentosDoItem: (itemId: string) => ['estoque', 'movimentos', itemId] as const,
+  folhaDoEvento: (eventoId: string) => ['estoque', 'folha', eventoId] as const,
   membros: () => ['membros'] as const,
   eventosDoMembro: (membroId: string) => ['membros', membroId, 'eventos'] as const,
   atividade: (filtro: { usuarioId?: string; eventoId?: string }) =>

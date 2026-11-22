@@ -385,6 +385,16 @@ export function IconeIngresso(props: PropsIcone) {
   )
 }
 
+/** Caixa: estoque. */
+export function IconeCaixa(props: PropsIcone) {
+  return (
+    <Base {...props}>
+      <path d="M3.8 8 12 3.6 20.2 8v8L12 20.4 3.8 16z" />
+      <path d="M3.8 8 12 12.4 20.2 8M12 12.4v8M7.9 5.8l8.2 4.4" />
+    </Base>
+  )
+}
+
 /** Bilheteria na porta. */
 export function IconePorta(props: PropsIcone) {
   return (

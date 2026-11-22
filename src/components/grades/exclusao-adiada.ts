@@ -65,12 +65,15 @@ export function useExclusaoComDesfazer<T extends { id: string }>({
   chave,
   url,
   descrever,
+  depois,
 }: {
   /** A chave de cache da lista de onde a linha sai. */
   chave: QueryKey
   url: (id: string) => string
   /** "cachê do DJ" — vai no aviso, para a pessoa saber o que saiu. */
   descrever: (linha: T) => string
+  /** Depois de o servidor confirmar: para atualizar o que dependia da linha. */
+  depois?: () => void
 }) {
   const clienteDeQuery = useQueryClient()
   const avisos = useAvisos()
@@ -98,6 +101,7 @@ export function useExclusaoComDesfazer<T extends { id: string }>({
         publicar()
         try {
           await remover(url(id))
+          depois?.()
         } catch (erro) {
           devolver()
           avisos.falhou('Não consegui excluir', mensagemDoErro(erro))
@@ -123,6 +127,6 @@ export function useExclusaoComDesfazer<T extends { id: string }>({
         },
       })
     },
-    [clienteDeQuery, chave, url, descrever, avisos],
+    [clienteDeQuery, chave, url, descrever, depois, avisos],
   )
 }

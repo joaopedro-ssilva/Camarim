@@ -7,6 +7,7 @@ import * as servicoDeCanais from '@/modules/canais/service/canal.service'
 import * as servicoDeCategorias from '@/modules/categorias/service/categoria.service'
 import * as servicoDeCronograma from '@/modules/cronograma/service/cronograma.service'
 import * as servicoDeCustos from '@/modules/custos/service/custo.service'
+import * as servicoDeEstoque from '@/modules/estoque/service/estoque.service'
 import * as servicoDeEventos from '@/modules/eventos/service/evento.service'
 import * as servicoDePessoas from '@/modules/pessoas/service/pessoa.service'
 import * as servicoDeReceitas from '@/modules/receitas/service/receita.service'
@@ -46,6 +47,7 @@ export default async function PaginaDoEvento({ params }: Contexto) {
       cronograma,
       canais,
       papel,
+      folha,
     ] = await Promise.all([
         servicoDeEventos.obter(id),
         servicoDeCustos.listarDoEvento(id),
@@ -58,6 +60,8 @@ export default async function PaginaDoEvento({ params }: Contexto) {
         servicoDeCronograma.doEvento(id),
         servicoDeCanais.listar({}),
         servicoDeEventos.meuPapelNoEvento(id),
+        // A folha de estoque também vem junto: abrir o modal não busca nada.
+        contexto.ajustes.mostrarEstoque ? servicoDeEstoque.folhaDoEvento(id) : Promise.resolve([]),
       ])
 
     return (
@@ -73,6 +77,7 @@ export default async function PaginaDoEvento({ params }: Contexto) {
         canais={canais}
         timezone={contexto.timezone}
         ajustes={contexto.ajustes}
+        folhaInicial={folha}
         podeEditar={papel === 'editor'}
         podeGerir={podeExecutar(contexto, 'editar_dados')}
       />

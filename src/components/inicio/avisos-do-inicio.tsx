@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { FaixaDeAviso } from '@/components/ui/faixa-de-aviso'
-import { IconeAlerta, IconeComparativo } from '@/components/ui/icones'
+import { IconeAlerta, IconeCaixa, IconeComparativo } from '@/components/ui/icones'
 import { formatarBRL } from '@/lib/money'
 import { plural } from '@/lib/ui'
 
@@ -15,11 +15,14 @@ import { plural } from '@/lib/ui'
 export function AvisosDoInicio({
   vencidas,
   semApuracao,
+  estoque,
 }: {
   vencidas: { quantidade: number; centavos: number; eventos: number; destino: string }
   semApuracao: { quantidade: number; destino: string }
+  /** Itens abaixo do mínimo que a própria produtora definiu. */
+  estoque: { quantidade: number; nomes: string[] }
 }) {
-  if (vencidas.quantidade === 0 && semApuracao.quantidade === 0) return null
+  if (vencidas.quantidade === 0 && semApuracao.quantidade === 0 && estoque.quantidade === 0) return null
 
   return (
     <div className="grid gap-3.5 @4xl:grid-cols-2">
@@ -60,6 +63,25 @@ export function AvisosDoInicio({
           }
         >
           O resultado do mês ainda está parcialmente orçado
+        </FaixaDeAviso>
+      ) : null}
+
+      {estoque.quantidade > 0 ? (
+        <FaixaDeAviso
+          tom="atencao"
+          empilhado
+          icone={<IconeCaixa />}
+          titulo={plural(estoque.quantidade, 'item abaixo do mínimo', 'itens abaixo do mínimo')}
+          acao={
+            <Link href="/estoque" className="text-xs font-semibold text-atencao hover:underline">
+              Ver estoque →
+            </Link>
+          }
+        >
+          {estoque.nomes.join(', ')}
+          {estoque.quantidade > estoque.nomes.length
+            ? ` e mais ${estoque.quantidade - estoque.nomes.length}`
+            : ''}
         </FaixaDeAviso>
       ) : null}
     </div>

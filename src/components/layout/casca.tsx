@@ -9,6 +9,7 @@ import { Botao } from '@/components/ui/botao'
 import { Tecla, useAtalho } from '@/components/ui/atalho'
 import { Menu, IconeReticencias } from '@/components/ui/menu'
 import {
+  IconeCaixa,
   IconeCalendario,
   IconeCasa,
   IconeComparativo,
@@ -84,6 +85,7 @@ const GRUPOS: Grupo[] = [
       { href: '/a-pagar', rotulo: 'Contas a pagar', Icone: IconeRecibo, tecla: 'P', ajuste: 'mostrarContasAPagar' },
       { href: '/comparativo', rotulo: 'Comparativo', Icone: IconeComparativo, tecla: 'C', ajuste: 'mostrarComparativo' },
       { href: '/mensal', rotulo: 'Mensal', Icone: IconeMensal, tecla: 'M', ajuste: 'mostrarMensal' },
+      { href: '/estoque', rotulo: 'Estoque', Icone: IconeCaixa, tecla: 'S', ajuste: 'mostrarEstoque' },
     ],
   },
   {
@@ -123,6 +125,8 @@ function estaAtivo(caminho: string, destino: Destino): boolean {
  */
 function visivel(destino: Destino, ajustes: AjustesDeTela, restrito: boolean): boolean {
   if (restrito && (destino.prefixo ?? destino.href).startsWith('/cadastros')) return false
+  // O restrito lança na folha do evento dele; a tela Estoque é da produtora.
+  if (restrito && destino.href === '/estoque') return false
   return destino.ajuste === undefined || ajustes[destino.ajuste]
 }
 
@@ -192,6 +196,12 @@ export function Casca({
     descricao: 'Ir para contas a pagar',
     grupo: 'navegação',
     ativo: ajustes.mostrarContasAPagar,
+  })
+  // S de stock: E já é Eventos, e K se confundiria com Ctrl+K.
+  useAtalho('s', () => router.push('/estoque'), {
+    descricao: 'Ir para o estoque',
+    grupo: 'navegação',
+    ativo: ajustes.mostrarEstoque && !contexto.restrito,
   })
 
   const nomeDaConta = contexto.nomeFantasia ?? contexto.nomeOrganizacao

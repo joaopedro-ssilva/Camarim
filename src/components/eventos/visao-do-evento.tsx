@@ -14,6 +14,7 @@ import {
   IconeBaixar,
   IconeDocumento,
   IconeBloqueio,
+  IconeCaixa,
   IconeCalendario,
   IconeDuplicar,
   IconeLapis,
@@ -30,6 +31,9 @@ import { ContasAPagar } from './contas-a-pagar'
 import { PontoDeEquilibrio } from './ponto-de-equilibrio'
 import { VendasDoEvento } from './vendas-do-evento'
 import { FormularioDeEvento } from './formulario-de-evento'
+import { FolhaDaFesta } from '@/components/estoque/folha-da-festa'
+import { comUnidade } from '@/modules/estoque/domain/estoque'
+import type { LinhaDaFolha } from '@/modules/estoque/types'
 import { atualizar, buscar, criar, mensagemDoErro } from '@/lib/http'
 import { chaves } from '@/lib/query'
 import { dataISODeInstante, diferencaEmDias, formatarDataCurta, formatarHora } from '@/lib/dates'
@@ -76,7 +80,10 @@ export function VisaoDoEvento({
   cronograma,
   canais,
   ajustes,
+  folhaInicial,
 }: {
+  /** A folha de estoque desta festa. Vazia com o ajuste desligado. */
+  folhaInicial: LinhaDaFolha[]
   evento: EventoDetalhado
   custosIniciais: CustoVisivel[]
   receitasIniciais: ReceitaVisivel[]
@@ -99,8 +106,23 @@ export function VisaoDoEvento({
   const [abaAtiva, setAbaAtiva] = useState('custos')
   const [editando, setEditando] = useState(false)
   const [duplicando, setDuplicando] = useState(false)
+  const [folhaAberta, setFolhaAberta] = useState(false)
   const router = useRouter()
   const avisos = useAvisos()
+
+  const { data: folha = folhaInicial } = useQuery({
+    queryKey: chaves.folhaDoEvento(evento.id),
+    queryFn: () => buscar<LinhaDaFolha[]>(`/api/eventos/${evento.id}/estoque`),
+    initialData: folhaInicial,
+    enabled: ajustes.mostrarEstoque,
+  })
+  const folhaFeita = folha.some((linha) => linha.levado > 0 || linha.sobrou > 0)
+  const pedirSobras =
+    ajustes.mostrarEstoque && podeEditar && evento.status === 'realizado' && folha.length > 0 && !folhaFeita
+  const emEstoque =
+    ajustes.mostrarEstoque && (evento.status === 'planejado' || evento.status === 'confirmado' || evento.status === 'rascunho')
+      ? folha.filter((linha) => linha.grupo === 'bebida' && linha.saldo > 0)
+      : []
 
   // As mesmas chaves que as grades usam: o TanStack Query desduplica, então
   // não há busca extra — só uma segunda inscrição no mesmo cache.
@@ -262,6 +284,15 @@ export function VisaoDoEvento({
                 </Botao>
               }
               itens={[
+                ...(ajustes.mostrarEstoque
+                  ? [
+                      {
+                        rotulo: 'Estoque da festa',
+                        icone: <IconeCaixa />,
+                        aoEscolher: () => setFolhaAberta(true),
+                      },
+                    ]
+                  : []),
                 {
                   rotulo: 'Duplicar edição',
                   icone: <IconeDuplicar />,
@@ -322,6 +353,21 @@ export function VisaoDoEvento({
         </FaixaDeAviso>
       ) : null}
 
+      {pedirSobras ? (
+        <FaixaDeAviso
+          tom="acento"
+          icone={<IconeCaixa />}
+          titulo="Sobrou bebida?"
+          acao={
+            <Botao variante="secundario" tamanho="sm" onClick={() => setFolhaAberta(true)}>
+              Anotar sobras
+            </Botao>
+          }
+        >
+          Anote o que voltou para o estoque e a próxima compra sai menor.
+        </FaixaDeAviso>
+      ) : null}
+
       <ResumoDoEvento
         resultado={resultado}
         pagoCentavos={pago}
@@ -353,16 +399,40 @@ export function VisaoDoEvento({
             contagem: custos.length,
             tomContagem: abaAtiva === 'custos' ? 'acento' : 'neutro',
             conteudo: (
-              <GradeDeCustos
-                eventoId={evento.id}
-                inicial={custosIniciais}
-                categorias={categoriasDeCusto}
-                pessoas={pessoas}
-                receitaBrutaOrcada={resultado.orcado.receitaBruta}
-                receitaBrutaRealizada={resultado.realizado.receitaBruta}
-                podeEditar={podeEditar}
-                ajustes={ajustes}
-              />
+              <>
+                {emEstoque.length > 0 ? (
+                  <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-tinta3">
+                    <IconeCaixa className="size-4 shrink-0" />
+                    <span>
+                      Antes de comprar bebida, em estoque:{' '}
+                      <span className="text-tinta2">
+                        {emEstoque
+                          .slice(0, 3)
+                          .map((linha) => `${comUnidade(linha.saldo, linha.unidade)} de ${linha.nome}`)
+                          .join(', ')}
+                        {emEstoque.length > 3 ? ` e mais ${emEstoque.length - 3}` : ''}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setFolhaAberta(true)}
+                      className="alvo-de-toque font-semibold text-acento hover:underline"
+                    >
+                      Ver folha
+                    </button>
+                  </p>
+                ) : null}
+                <GradeDeCustos
+                  eventoId={evento.id}
+                  inicial={custosIniciais}
+                  categorias={categoriasDeCusto}
+                  pessoas={pessoas}
+                  receitaBrutaOrcada={resultado.orcado.receitaBruta}
+                  receitaBrutaRealizada={resultado.realizado.receitaBruta}
+                  podeEditar={podeEditar}
+                  ajustes={ajustes}
+                />
+              </>
             ),
           },
           {
@@ -449,6 +519,15 @@ export function VisaoDoEvento({
       />
 
       {/* Os formulários só montam quando abrem (DESAFIOS.md 1.17). */}
+      {folhaAberta ? (
+        <FolhaDaFesta
+          eventoId={evento.id}
+          nomeDoEvento={evento.nome}
+          linhas={folha}
+          podeEditar={podeEditar}
+          aoFechar={() => setFolhaAberta(false)}
+        />
+      ) : null}
       {editando ? (
         <FormularioDeEvento
           aberto
