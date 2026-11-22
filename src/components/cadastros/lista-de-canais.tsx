@@ -130,7 +130,8 @@ export function ListaDeCanais({
       />
 
       <Vidro className="flex flex-col gap-5 px-7 py-6">
-        <dl className="grid gap-6 @3xl:grid-cols-3 @3xl:gap-0 @3xl:divide-x @3xl:divide-white/[0.08]">
+        {/* Três colunas só de @4xl: num tablet, uma cifra de cinco dígitos vazava da coluna. */}
+        <dl className="grid gap-6 @4xl:grid-cols-3 @4xl:gap-0 @4xl:divide-x @4xl:divide-white/[0.08]">
           <Metrica rotulo={`Pagantes em ${resumo.nomeDoMes}`}>
             <span className="cifra text-2xl text-tinta-forte">
               {resumo.pagantes.toLocaleString('pt-BR')}
@@ -362,7 +363,7 @@ const TONS_DE_LIMA = ['bg-[#bcf23f]', 'bg-[#9fd424]', 'bg-[#7ba617]', 'bg-[#e4ff
 
 function Metrica({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5 @3xl:px-8 @3xl:first:pl-0 @3xl:last:pr-0">
+    <div className="flex flex-col gap-1.5 @4xl:px-8 @4xl:first:pl-0 @4xl:last:pr-0">
       <dt className="rotulo">{rotulo}</dt>
       <dd className="flex flex-col gap-1.5">{children}</dd>
     </div>
