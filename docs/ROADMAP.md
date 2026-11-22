@@ -143,6 +143,11 @@ banco — em produção, migration no Neon PRIMEIRO, push depois (CLAUDE.md seç
 - [ ] **Ações de linha em tablet**: um "⋯" por linha, só no toque. [F] (M)
 - [ ] **Seletor de organização no celular com a logo grande** e o papel em cada conta. [F] (P)
 - [ ] **Teste de toque no CI** (`setTouchEmulationEnabled`). [F] (P)
+- [ ] **Configurações separada por categoria.** A tela juntou informação demais (organização, o
+      que aparece na tela, membros, nome, e-mail, senha, conta, segurança e dados, legal, zona de
+      perigo). Separar em seções navegáveis — por exemplo Organização, Equipe, Sua conta e
+      Segurança e dados —, como abas locais ou subrotas. Pedido do dono do produto em
+      2026-11-19. (M)
 
 ### 2.4 Documentos internos
 
