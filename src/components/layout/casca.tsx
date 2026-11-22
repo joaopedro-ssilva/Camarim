@@ -29,7 +29,8 @@ import { PrimeirasPerguntas } from '@/components/organizacao/primeiras-perguntas
 import { AceiteDosTermos } from '@/components/organizacao/aceite-dos-termos'
 import { TERMOS_COMPLETOS, VERSAO_DOS_TERMOS } from '@/lib/termos'
 import { PaletaDeComandos } from './paleta-de-comandos'
-import { podeExecutar, rotuloDoAcesso } from '@/lib/papeis'
+import { podeExecutar, ROTULO_PAPEL, rotuloDoAcesso } from '@/lib/papeis'
+import type { OrganizacaoDaPessoa } from '@/lib/minhas-organizacoes'
 import type { ContextoOrg } from '@/lib/tenant'
 import { ProvedorDePermissoes } from '@/components/providers/permissoes'
 import { ProvedorDePreferencias } from '@/components/providers/preferencias'
@@ -126,11 +127,14 @@ function visivel(destino: Destino, ajustes: AjustesDeTela, restrito: boolean): b
 
 export function Casca({
   contexto,
+  organizacoes,
   imagensDisponiveis,
   preferencias,
   children,
 }: {
   contexto: ContextoOrg
+  /** As organizações da pessoa, com o papel em cada uma (lib/minhas-organizacoes.ts). */
+  organizacoes: OrganizacaoDaPessoa[]
   /** Há onde guardar imagem neste ambiente (lib/armazenamento.ts)? */
   imagensDisponiveis: boolean
   /** O que a pessoa escolheu ver da última vez (lib/preferencias.ts). */
@@ -234,7 +238,7 @@ export function Casca({
       >
         <Marca className="px-5 pb-4 pt-5.5" />
         <div className="px-3.5 pb-1.5">
-          <SeletorDeOrganizacao contexto={contexto} nome={nomeDaConta} />
+          <SeletorDeOrganizacao contexto={contexto} nome={nomeDaConta} organizacoes={organizacoes} />
         </div>
         <NavegacaoLateral caminho={caminho} grupos={grupos} />
         <RodapeDoUsuario contexto={contexto} />
@@ -243,7 +247,12 @@ export function Casca({
       <header className="flex items-center justify-between gap-3 border-b border-linha bg-afundado px-4 py-3 lg:hidden">
         <span className="flex min-w-0 items-center gap-2.5">
           <SinalDaMarca pequeno className="size-7 shrink-0" />
-          <SeletorDeOrganizacao contexto={contexto} nome={nomeDaConta} compacto />
+          <SeletorDeOrganizacao
+            contexto={contexto}
+            nome={nomeDaConta}
+            organizacoes={organizacoes}
+            compacto
+          />
         </span>
         <MenuDoUsuario contexto={contexto} />
       </header>
@@ -371,10 +380,12 @@ function EmblemaDaConta({
 function SeletorDeOrganizacao({
   contexto,
   nome,
+  organizacoes,
   compacto = false,
 }: {
   contexto: ContextoOrg
   nome: string
+  organizacoes: OrganizacaoDaPessoa[]
   /**
    * No cabeçalho do celular e do tablet: só o emblema, o nome e a seta. Antes
    * dele, abaixo de 1024px não havia como trocar de produtora — o seletor
@@ -383,7 +394,6 @@ function SeletorDeOrganizacao({
   compacto?: boolean
 }) {
   const router = useRouter()
-  const { data: organizacoes } = authClient.useListOrganizations()
   const [trocando, setTrocando] = useState(false)
 
   async function trocar(organizacaoId: string) {
@@ -440,28 +450,48 @@ function SeletorDeOrganizacao({
             'border border-[var(--vidro-borda)] bg-realce/95 shadow-elev2 backdrop-blur-xl',
           )}
         >
+          {/*
+            No celular, o menu abre com a conta atual em destaque — logo grande,
+            nome inteiro e o seu acesso —, porque o cabeçalho só tem espaço para
+            o emblema pequeno e o nome cortado.
+          */}
+          {compacto ? (
+            <div className="mb-1 flex items-center gap-3 border-b border-linha px-2 pb-3 pt-2">
+              <EmblemaDaConta texto={nome} logo={contexto.logoUrl} className="size-12 rounded-[12px] text-sm" />
+              <span className="min-w-0">
+                <span className="block text-base font-semibold leading-tight text-tinta-forte">{nome}</span>
+                <span className="block text-xs text-tinta3">{rotuloDoAcesso(contexto)}</span>
+              </span>
+            </div>
+          ) : null}
           <DropdownMenu.Label className="rotulo px-3 pb-1.5 pt-1.5">Suas organizações</DropdownMenu.Label>
-          {(organizacoes ?? [{ id: contexto.organizacaoId, name: contexto.nomeOrganizacao }]).map(
-            (organizacao) => {
-              const atual = organizacao.id === contexto.organizacaoId
-              return (
-                <DropdownMenu.Item
-                  key={organizacao.id}
-                  onSelect={() => void trocar(organizacao.id)}
-                  className={cn(
-                    'flex cursor-default items-center gap-2.5 rounded-[10px] px-2 py-2 text-sm outline-none',
-                    'data-[highlighted]:bg-white/[0.07]',
-                  )}
-                >
-                  <EmblemaDaConta texto={organizacao.name} className="size-7" />
-                  <span className="min-w-0 flex-1 truncate font-medium text-tinta">
-                    {organizacao.name}
+          {organizacoes.map((organizacao) => {
+            const atual = organizacao.id === contexto.organizacaoId
+            return (
+              <DropdownMenu.Item
+                key={organizacao.id}
+                onSelect={() => void trocar(organizacao.id)}
+                className={cn(
+                  'flex cursor-default items-center gap-2.5 rounded-[10px] px-2 py-2 text-sm outline-none',
+                  'data-[highlighted]:bg-white/[0.07]',
+                )}
+              >
+                <EmblemaDaConta
+                  texto={organizacao.nome}
+                  logo={atual ? contexto.logoUrl : null}
+                  className="size-8"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium text-tinta">{organizacao.nome}</span>
+                  {/* O papel da conta ATUAL vem do contexto: ele sabe do "Por evento". */}
+                  <span className="block text-2xs text-tinta3">
+                    {atual ? rotuloDoAcesso(contexto) : ROTULO_PAPEL[organizacao.papel]}
                   </span>
-                  {atual ? <IconeConfere className="size-4 text-acento" /> : null}
-                </DropdownMenu.Item>
-              )
-            },
-          )}
+                </span>
+                {atual ? <IconeConfere className="size-4 text-acento" /> : null}
+              </DropdownMenu.Item>
+            )
+          })}
           <DropdownMenu.Separator className="mx-1 my-1 h-px bg-linha" />
           <DropdownMenu.Item
             onSelect={() => router.push('/criar-organizacao')}
