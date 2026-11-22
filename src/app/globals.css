@@ -817,6 +817,14 @@
     border-bottom: 0;
   }
 
+  /* Linhas compactas na leitura (Eventos em Tabela, Comparativo): de ~70px para
+     ~52px. Mesmo botão e mesma ideia da grade (grades/densidade.tsx), chave
+     própria — quem quer a grade apertada pode querer a leitura com respiro. */
+  .tabela-leitura[data-densidade='compacta'] tbody td {
+    padding-top: 0.4375rem;
+    padding-bottom: 0.4375rem;
+  }
+
   .tabela-leitura tbody tr:hover {
     background: rgba(255, 255, 255, 0.025);
   }

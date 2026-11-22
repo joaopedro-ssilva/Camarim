@@ -10,6 +10,7 @@ import { Botao } from '@/components/ui/botao'
 import { GraficoDeBarras, type BarraDoGrafico } from '@/components/ui/grafico-de-barras'
 import { IconeComparativo } from '@/components/ui/icones'
 import { BarraDeVidro, ControleSegmentado, DivisorDeBarra } from '@/components/ui/segmentado'
+import { BotaoDeDensidade, useDensidadeDaLeitura } from '@/components/grades/densidade'
 import {
   dataISODeInstante,
   formatarDataCurta,
@@ -132,6 +133,7 @@ export function ComparativoDeEventos({
 }) {
   // Período e ordem lembrados entre visitas (lib/preferencias.ts).
   const [periodo, setPeriodo] = usePreferencia<Periodo>('comparativo.periodo', '6', ['6', '12', 'tudo'])
+  const [densidade, alternarDensidade] = useDensidadeDaLeitura()
   const [coluna, setColuna] = usePreferencia<Coluna>('comparativo.coluna', 'resultado', [
     'nome', 'data', 'receita', 'custo', 'resultado', 'margem', 'pagantes', 'ticket',
   ])
@@ -296,6 +298,13 @@ export function ComparativoDeEventos({
             Todas as colunas
           </label>
         </span>
+        {/* A tabela só aparece a partir de @4xl; abaixo, cartões. */}
+        <span className="hidden items-center @4xl:flex">
+          <DivisorDeBarra />
+          <span className="pl-1">
+            <BotaoDeDensidade densidade={densidade} alternar={alternarDensidade} />
+          </span>
+        </span>
       </BarraDeVidro>
 
       {visiveis.length === 0 ? (
@@ -376,6 +385,7 @@ export function ComparativoDeEventos({
               <div className="rolagem-lateral hidden overflow-x-auto @4xl:block">
                 <table
                   data-colunas={colunas}
+                  data-densidade={densidade}
                   className="tabela-leitura w-full data-[colunas=todas]:min-w-[62rem] [&_thead_th]:!border-t-0 [&_thead_th]:!p-0"
                 >
                   <thead>

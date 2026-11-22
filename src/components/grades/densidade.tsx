@@ -23,6 +23,18 @@ export function useDensidadeDaGrade(): [Densidade, () => void] {
   return [densidade, () => setDensidade(densidade === 'compacta' ? 'confortavel' : 'compacta')]
 }
 
+/**
+ * A mesma escolha para as tabelas de LEITURA (Eventos em Tabela, Comparativo),
+ * em chave própria: o CSS é `.tabela-leitura[data-densidade="compacta"]`.
+ */
+export function useDensidadeDaLeitura(): [Densidade, () => void] {
+  const [densidade, setDensidade] = usePreferencia<Densidade>('leitura.densidade', 'confortavel', [
+    'confortavel',
+    'compacta',
+  ])
+  return [densidade, () => setDensidade(densidade === 'compacta' ? 'confortavel' : 'compacta')]
+}
+
 export function BotaoDeDensidade({ densidade, alternar }: { densidade: Densidade; alternar: () => void }) {
   const compacta = densidade === 'compacta'
   return (

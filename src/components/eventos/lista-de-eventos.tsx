@@ -23,6 +23,7 @@ import {
 import { IconeReticencias, Menu } from '@/components/ui/menu'
 import { FiltroSimples } from '@/components/ui/selecao'
 import { BarraDeVidro, CampoDeBusca, ControleSegmentado } from '@/components/ui/segmentado'
+import { BotaoDeDensidade, useDensidadeDaLeitura } from '@/components/grades/densidade'
 import { useAvisos } from '@/components/ui/avisos'
 import { ModalEmBreve } from '@/components/ui/modal-em-breve'
 import { useImagensDisponiveis } from '@/components/providers/permissoes'
@@ -84,6 +85,7 @@ export function ListaDeEventos({
   const avisos = useAvisos()
 
   const [busca, setBusca] = useState('')
+  const [densidade, alternarDensidade] = useDensidadeDaLeitura()
   const [status, setStatus] = useState<StatusEvento | 'todos'>('todos')
   // Lembrados entre visitas (lib/preferencias.ts); busca e status, não — são da hora.
   const [ordenacao, setOrdenacao] = usePreferencia<Ordenacao>('eventos.ordem', 'data', ['data', 'resultado', 'margem'])
@@ -295,6 +297,12 @@ export function ListaDeEventos({
             ]}
           />
         </span>
+        {/* Só onde há tabela: no modo Cartaz e abaixo de @4xl a lista é de cartões. */}
+        {modo !== 'cartaz' ? (
+          <span className="hidden @4xl:inline-flex">
+            <BotaoDeDensidade densidade={densidade} alternar={alternarDensidade} />
+          </span>
+        ) : null}
       </BarraDeVidro>
 
       {visiveis.length === 0 ? (
@@ -352,7 +360,7 @@ export function ListaDeEventos({
           </ul>
 
           <div className="hidden overflow-x-auto @4xl:block">
-            <table className="tabela-leitura w-full [&_thead_th]:!border-t-0">
+            <table data-densidade={densidade} className="tabela-leitura w-full [&_thead_th]:!border-t-0">
               <thead>
                 <tr>
                   <th className="!pl-6">Evento</th>
