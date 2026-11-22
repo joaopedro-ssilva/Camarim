@@ -17,6 +17,7 @@ import { IconeReticencias, Menu } from '@/components/ui/menu'
 import { Modal } from '@/components/ui/modal'
 import { ControleSegmentado } from '@/components/ui/segmentado'
 import { useAvisos } from '@/components/ui/avisos'
+import { useExclusaoComDesfazer, usePendentesDeExclusao } from '@/components/grades/exclusao-adiada'
 import { atualizar, buscar, criar, mensagemDoErro, remover, substituir } from '@/lib/http'
 import { formatarBRL, formatarPercentual, razaoEmBps } from '@/lib/money'
 import { chaves } from '@/lib/query'
@@ -59,15 +60,25 @@ export function ListaDeCanais({
   const [editando, setEditando] = useState<CanalVisivel | 'novo' | null>(null)
   const [arrastando, setArrastando] = useState<number | null>(null)
 
-  const { data: canais = inicial } = useQuery({
+  const { data: todosOsCanais = inicial } = useQuery({
     queryKey: chaves.canais(),
     queryFn: () => buscar<CanalVisivel[]>('/api/canais?incluirInativos=true'),
     initialData: inicial,
   })
+  const pendentes = usePendentesDeExclusao()
+  const canais = todosOsCanais.filter((canal) => !pendentes.has(canal.id))
 
   function invalidar() {
     clienteDeQuery.invalidateQueries({ queryKey: chaves.canais() })
   }
+
+  // Sem uso, some com Desfazer. Em uso, o servidor desativa e o aviso diz por quê.
+  const excluirComDesfazer = useExclusaoComDesfazer<CanalVisivel>({
+    chave: chaves.canais(),
+    url: (id) => `/api/canais/${id}`,
+    descrever: (canal) => canal.nome,
+    depois: invalidar,
+  })
 
   const alternarAtivo = useMutation({
     mutationFn: (canal: CanalVisivel) =>
@@ -323,7 +334,8 @@ export function ListaDeCanais({
                             },
                             {
                               rotulo: 'Excluir',
-                              aoEscolher: () => excluir.mutate(canal.id),
+                              aoEscolher: () =>
+                                canal.emUso > 0 ? excluir.mutate(canal.id) : excluirComDesfazer(canal.id),
                               perigo: true,
                               desabilitado: !podeEditar,
                             },

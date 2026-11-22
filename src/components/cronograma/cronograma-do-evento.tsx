@@ -26,6 +26,7 @@ import {
 } from '@/modules/cronograma/domain/calendario'
 import type { CronogramaDoEvento as Cronograma, PostVisivel } from '@/modules/cronograma/types'
 import { reidratarCronograma, type CronogramaSerializado } from '@/modules/cronograma/wire'
+import { usePendentesDeExclusao } from '@/components/grades/exclusao-adiada'
 import { FormularioDePost } from './formulario-de-post'
 import { JanelaDaCampanha } from './janela-da-campanha'
 
@@ -69,7 +70,7 @@ export function CronogramaDoEvento({
   const [diaEmFoco, setDiaEmFoco] = useState<DataISO | null>(null)
   const [indiceDoMes, setIndiceDoMes] = useState<number | null>(null)
 
-  const { data: cronograma = inicial } = useQuery({
+  const { data: doCache = inicial } = useQuery({
     queryKey: chaves.cronograma(eventoId),
     queryFn: async () =>
       reidratarCronograma(
@@ -77,6 +78,12 @@ export function CronogramaDoEvento({
       ),
     initialData: inicial,
   })
+  // Post com exclusão marcada não volta à grade se uma busca chegar nos 6 segundos.
+  const pendentes = usePendentesDeExclusao()
+  const cronograma = useMemo(
+    () => ({ ...doCache, posts: doCache.posts.filter((post) => !pendentes.has(post.id)) }),
+    [doCache, pendentes],
+  )
 
   const diaDoEvento = dataISODeInstante(dataDoEvento, timezone)
   const hoje = hojeISO(timezone)

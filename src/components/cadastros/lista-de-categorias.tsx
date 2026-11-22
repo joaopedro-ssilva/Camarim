@@ -22,6 +22,7 @@ import {
 } from '@/modules/categorias/schema'
 import { APURADO } from '@/modules/relatorios/domain/cenario'
 import type { CategoriaVisivel } from '@/modules/categorias/types'
+import { useExclusaoComDesfazer, usePendentesDeExclusao } from '@/components/grades/exclusao-adiada'
 import { FormularioDeCategoria } from './formulario-de-categoria'
 
 export interface EmAbertoDaCategoria {
@@ -62,11 +63,16 @@ export function ListaDeCategorias({
 }) {
   const [criando, setCriando] = useState(false)
 
-  const { data: categorias = inicial } = useQuery({
+  const { data: todasAsCategorias = inicial } = useQuery({
     queryKey: chaves.categorias(),
     queryFn: () => buscar<CategoriaVisivel[]>('/api/categorias?incluirInativas=true'),
     initialData: inicial,
   })
+  const pendentes = usePendentesDeExclusao()
+  const categorias = useMemo(
+    () => todasAsCategorias.filter((categoria) => !pendentes.has(categoria.id)),
+    [todasAsCategorias, pendentes],
+  )
 
   const deCusto = useMemo(
     () => categorias.filter((categoria) => categoria.natureza === 'custo'),
@@ -188,6 +194,14 @@ function PainelDeCategorias({
     onError: (erro) => avisos.falhou('Não consegui excluir', mensagemDoErro(erro)),
   })
 
+  // Sem uso, some com Desfazer. Em uso, o servidor desativa e o aviso diz por quê.
+  const excluirComDesfazer = useExclusaoComDesfazer<CategoriaVisivel>({
+    chave: chaves.categorias(),
+    url: (id) => `/api/categorias/${id}`,
+    descrever: (categoria) => categoria.nome,
+    depois: invalidar,
+  })
+
   const reordenar = useMutation({
     mutationFn: (ids: string[]) => substituir('/api/categorias/ordem', { natureza, ids }),
     onError: (erro) => {
@@ -234,7 +248,8 @@ function PainelDeCategorias({
       },
       {
         rotulo: 'Excluir',
-        aoEscolher: () => excluir.mutate(categoria.id),
+        aoEscolher: () =>
+          categoria.emUso > 0 ? excluir.mutate(categoria.id) : excluirComDesfazer(categoria.id),
         perigo: true,
         desabilitado: !podeEditar,
       },

@@ -17,6 +17,7 @@ import { combinaComBusca, formatarTelefone, urlDoInstagram } from '@/modules/pes
 import { COR_DO_TIPO, ROTULO_TIPO, type TipoPessoa } from '@/modules/pessoas/schema'
 import { CLASSES_DA_COR } from '@/lib/cores'
 import type { PessoaVisivel, ResultadoExclusao } from '@/modules/pessoas/types'
+import { useExclusaoComDesfazer, usePendentesDeExclusao } from '@/components/grades/exclusao-adiada'
 import { FormularioDePessoa } from './formulario-de-pessoa'
 
 /** Os filtros da barra de vidro. "Outro" fica fora: é resto, não se procura por ele. */
@@ -49,10 +50,27 @@ export function ListaDePessoas({
   const [criando, setCriando] = useState(false)
   const [excluindo, setExcluindo] = useState<PessoaVisivel | null>(null)
 
-  const { data: pessoas = inicial } = useQuery({
+  const { data: todasAsPessoas = inicial } = useQuery({
     queryKey: chaves.pessoas(),
     queryFn: () => buscar<PessoaVisivel[]>('/api/pessoas'),
     initialData: inicial,
+  })
+  const pendentes = usePendentesDeExclusao()
+  const pessoas = useMemo(
+    () => todasAsPessoas.filter((pessoa) => !pendentes.has(pessoa.id)),
+    [todasAsPessoas, pendentes],
+  )
+
+  /*
+   * Sem custo ligado, a exclusão tem Desfazer, como toda lista. COM custo ela
+   * continua pedindo confirmação: apaga os dados pessoais de forma irreversível,
+   * e a pessoa precisa ler isso antes.
+   */
+  const excluirComDesfazer = useExclusaoComDesfazer<PessoaVisivel>({
+    chave: chaves.pessoas(),
+    url: (id) => `/api/pessoas/${id}`,
+    descrever: (pessoa) => pessoa.nome,
+    depois: () => void clienteDeQuery.invalidateQueries({ queryKey: chaves.pessoas() }),
   })
 
   /**
@@ -229,7 +247,8 @@ export function ListaDePessoas({
                           },
                           {
                             rotulo: 'Excluir',
-                            aoEscolher: () => setExcluindo(pessoa),
+                            aoEscolher: () =>
+                              pessoa.emUso > 0 ? setExcluindo(pessoa) : excluirComDesfazer(pessoa.id),
                             perigo: true,
                             desabilitado: !podeEditar,
                           },

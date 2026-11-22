@@ -66,6 +66,7 @@ export function useExclusaoComDesfazer<T extends { id: string }>({
   url,
   descrever,
   depois,
+  lente,
 }: {
   /** A chave de cache da lista de onde a linha sai. */
   chave: QueryKey
@@ -74,27 +75,38 @@ export function useExclusaoComDesfazer<T extends { id: string }>({
   descrever: (linha: T) => string
   /** Depois de o servidor confirmar: para atualizar o que dependia da linha. */
   depois?: () => void
+  /**
+   * Quando a lista mora DENTRO do dado em cache (o cronograma guarda
+   * `{ campanha, posts }`): como ler a lista e como devolvê-la ao objeto.
+   */
+  lente?: { ler: (dados: unknown) => T[]; escrever: (dados: unknown, lista: T[]) => unknown }
 }) {
   const clienteDeQuery = useQueryClient()
   const avisos = useAvisos()
 
   return useCallback(
     (id: string) => {
-      const lista = clienteDeQuery.getQueryData<T[]>(chave) ?? []
+      const ler = (dados: unknown): T[] => (lente ? lente.ler(dados) : ((dados as T[] | undefined) ?? []))
+      const trocar = (mudar: (lista: T[]) => T[]) =>
+        clienteDeQuery.setQueryData(chave, (atual: unknown) => {
+          const nova = mudar(ler(atual))
+          return lente ? lente.escrever(atual, nova) : nova
+        })
+
+      const lista = ler(clienteDeQuery.getQueryData(chave))
       const posicao = lista.findIndex((linha) => linha.id === id)
       const linha = lista[posicao]
       if (!linha || pendentes.has(id)) return
 
       const devolver = () =>
-        clienteDeQuery.setQueryData<T[]>(chave, (atual) => {
-          const base = atual ?? []
+        trocar((base) => {
           if (base.some((item) => item.id === id)) return base
           const copia = [...base]
           copia.splice(Math.min(posicao, copia.length), 0, linha)
           return copia
         })
 
-      clienteDeQuery.setQueryData<T[]>(chave, (atual) => (atual ?? []).filter((item) => item.id !== id))
+      trocar((base) => base.filter((item) => item.id !== id))
 
       const relogio = setTimeout(async () => {
         pendentes.delete(id)
@@ -127,6 +139,6 @@ export function useExclusaoComDesfazer<T extends { id: string }>({
         },
       })
     },
-    [clienteDeQuery, chave, url, descrever, depois, avisos],
+    [clienteDeQuery, chave, url, descrever, depois, lente, avisos],
   )
 }

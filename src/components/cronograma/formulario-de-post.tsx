@@ -7,12 +7,13 @@ import { AreaDeTexto, Campo, Entrada, LinhaDeCampos } from '@/components/ui/camp
 import { Modal } from '@/components/ui/modal'
 import { Selecao } from '@/components/ui/selecao'
 import { useAvisos } from '@/components/ui/avisos'
-import { atualizar, criar, ErroDeRequisicao, mensagemDoErro, remover } from '@/lib/http'
+import { useExclusaoComDesfazer } from '@/components/grades/exclusao-adiada'
+import { atualizar, criar, ErroDeRequisicao, mensagemDoErro } from '@/lib/http'
 import { utcParaInputLocal, type DataISO } from '@/lib/dates'
 import { chaves } from '@/lib/query'
 import type { CanalVisivel } from '@/modules/canais/types'
 import { ROTULO_STATUS_POST, type StatusPost } from '@/modules/cronograma/schema'
-import type { PostVisivel } from '@/modules/cronograma/types'
+import type { CronogramaDoEvento, PostVisivel } from '@/modules/cronograma/types'
 
 /** Hora padrão de um post novo: fim de tarde, quando o feed anda. */
 const HORA_PADRAO = '18:00'
@@ -89,10 +90,15 @@ export function FormularioDePost({
     onError: (erro) => aoFalhar(erro, 'Não consegui salvar o post'),
   })
 
-  const excluir = useMutation({
-    mutationFn: () => remover<{ excluido: boolean }>(`/api/posts/${emEdicao?.id}`),
-    onSuccess: aoTerminar,
-    onError: (erro) => aoFalhar(erro, 'Não consegui excluir o post'),
+  // O cache guarda `{ campanha, posts }`: a lente diz onde a lista mora.
+  const excluirComDesfazer = useExclusaoComDesfazer<PostVisivel>({
+    chave: chaves.cronograma(eventoId),
+    url: (id) => `/api/posts/${id}`,
+    descrever: (post) => post.titulo ?? `Post em ${post.canalNome}`,
+    lente: {
+      ler: (dados) => (dados as CronogramaDoEvento | undefined)?.posts ?? [],
+      escrever: (dados, posts) => (dados ? { ...(dados as CronogramaDoEvento), posts } : dados),
+    },
   })
 
   return (
@@ -107,8 +113,10 @@ export function FormularioDePost({
           {emEdicao ? (
             <Botao
               variante="perigo"
-              carregando={excluir.isPending}
-              onClick={() => excluir.mutate()}
+              onClick={() => {
+                excluirComDesfazer(emEdicao.id)
+                aoFechar()
+              }}
               className="mr-auto"
             >
               Excluir

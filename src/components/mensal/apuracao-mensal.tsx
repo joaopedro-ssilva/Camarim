@@ -10,7 +10,8 @@ import { IconeChevron, IconeMais, IconeMensal } from '@/components/ui/icones'
 import { IconeReticencias, Menu } from '@/components/ui/menu'
 import { BarraDeVidro, DivisorDeBarra } from '@/components/ui/segmentado'
 import { useAvisos } from '@/components/ui/avisos'
-import { atualizar as requisitarAtualizacao, buscar, mensagemDoErro, remover } from '@/lib/http'
+import { useExclusaoComDesfazer, usePendentesDeExclusao } from '@/components/grades/exclusao-adiada'
+import { atualizar as requisitarAtualizacao, buscar, mensagemDoErro } from '@/lib/http'
 import {
   diferencaEmDias,
   formatarDataCurta,
@@ -71,11 +72,16 @@ export function ApuracaoMensal({
   const [formularioAberto, setFormularioAberto] = useState(false)
   const [emEdicao, setEmEdicao] = useState<CustoRecorrenteVisivel | null>(null)
 
-  const { data: recorrentes = recorrentesIniciais } = useQuery({
+  const { data: todosOsRecorrentes = recorrentesIniciais } = useQuery({
     queryKey: chaves.recorrentes(),
     queryFn: () => buscar<CustoRecorrenteVisivel[]>('/api/recorrentes?incluirInativos=true'),
     initialData: recorrentesIniciais,
   })
+  const pendentes = usePendentesDeExclusao()
+  const recorrentes = useMemo(
+    () => todosOsRecorrentes.filter((custo) => !pendentes.has(custo.id)),
+    [todosOsRecorrentes, pendentes],
+  )
 
   const corDaCategoria = useMemo(() => {
     const mapa = new Map(categorias.map((categoria) => [categoria.id, categoria.cor]))
@@ -145,20 +151,11 @@ export function ApuracaoMensal({
     },
   })
 
-  const excluirCusto = useMutation({
-    mutationFn: (id: string) => remover<{ excluido: boolean }>(`/api/recorrentes/${id}`),
-    onMutate: async (id) => {
-      await clienteDeQuery.cancelQueries({ queryKey: chaves.recorrentes() })
-      const anterior = clienteDeQuery.getQueryData<CustoRecorrenteVisivel[]>(chaves.recorrentes())
-      clienteDeQuery.setQueryData<CustoRecorrenteVisivel[]>(chaves.recorrentes(), (lista) =>
-        (lista ?? []).filter((custo) => custo.id !== id),
-      )
-      return { anterior }
-    },
-    onError: (erro, _id, contexto) => {
-      if (contexto?.anterior) clienteDeQuery.setQueryData(chaves.recorrentes(), contexto.anterior)
-      avisos.falhou('Não consegui excluir', mensagemDoErro(erro))
-    },
+  // Com Desfazer: excluir custo fixo tira o valor de TODOS os meses (DESAFIOS 2.17).
+  const excluirCusto = useExclusaoComDesfazer<CustoRecorrenteVisivel>({
+    chave: chaves.recorrentes(),
+    url: (id) => `/api/recorrentes/${id}`,
+    descrever: (custo) => custo.descricao,
   })
 
   if (!atual) return null
@@ -284,7 +281,7 @@ export function ApuracaoMensal({
                       setFormularioAberto(true)
                     }}
                     aoAlternarStatus={() => salvarStatus.mutate({ id: custo.id, ativo: !custo.ativo })}
-                    aoExcluir={() => excluirCusto.mutate(custo.id)}
+                    aoExcluir={() => excluirCusto(custo.id)}
                   />
                 ))}
               </tbody>

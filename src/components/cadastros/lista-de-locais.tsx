@@ -12,6 +12,7 @@ import { useAvisos } from '@/components/ui/avisos'
 import { atualizar, buscar, mensagemDoErro, remover } from '@/lib/http'
 import { cn, iniciais, plural } from '@/lib/ui'
 import type { LocalVisivel } from '@/modules/locais/types'
+import { useExclusaoComDesfazer, usePendentesDeExclusao } from '@/components/grades/exclusao-adiada'
 import { FormularioDeLocal } from './formulario-de-local'
 
 /** O que a página calcula para cada casa — só agrupamento, nenhuma fórmula nova. */
@@ -58,15 +59,25 @@ export function ListaDeLocais({
   const avisos = useAvisos()
   const [editando, setEditando] = useState<LocalVisivel | 'novo' | null>(null)
 
-  const { data: locais = inicial } = useQuery({
+  const { data: todosOsLocais = inicial } = useQuery({
     queryKey: ['locais', 'todos'],
     queryFn: () => buscar<LocalVisivel[]>('/api/locais?incluirInativos=true'),
     initialData: inicial,
   })
+  const pendentes = usePendentesDeExclusao()
+  const locais = todosOsLocais.filter((local) => !pendentes.has(local.id))
 
   function invalidar() {
     clienteDeQuery.invalidateQueries({ queryKey: ['locais'] })
   }
+
+  // Sem evento, some com Desfazer. Com evento, o servidor desativa e o aviso diz por quê.
+  const excluirComDesfazer = useExclusaoComDesfazer<LocalVisivel>({
+    chave: ['locais', 'todos'],
+    url: (id) => `/api/locais/${id}`,
+    descrever: (local) => local.nome,
+    depois: invalidar,
+  })
 
   const alternarAtivo = useMutation({
     mutationFn: (local: LocalVisivel) =>
@@ -132,7 +143,9 @@ export function ListaDeLocais({
               podeEditar={podeEditar}
               aoEditar={() => setEditando(local)}
               aoAlternarAtivo={() => alternarAtivo.mutate(local)}
-              aoExcluir={() => excluir.mutate(local.id)}
+              aoExcluir={() =>
+                local.emUso > 0 ? excluir.mutate(local.id) : excluirComDesfazer(local.id)
+              }
             />
           ))}
         </div>
