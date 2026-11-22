@@ -65,8 +65,10 @@ banco — em produção, migration no Neon PRIMEIRO, push depois (CLAUDE.md seç
 - [x] **Tabela de pagamento**: sim, entregue em 2026-11-22 (migration 0019).
 - [ ] **Estoque semi-aprovado** (2026-11-22): aprovação final só depois da prática com o Daniel.
       As decisões a conferir estão em `ESTOQUE.md`, seção 3.
-- [ ] **Percentual com base escolhida**: incidir sobre toda a receita, só ingresso ou um canal. É a
-      prioridade 1 de `JORNADAS-DE-PRODUTOR.md`, porque comissão e taxa saem erradas hoje.
+- [ ] **Percentual com base escolhida**: incidir sobre toda a receita, só ingresso ou um canal.
+      Comissão de 10% sobre R$ 10.000 de ingresso, numa festa com R$ 20.000 de bar, sai R$ 3.000 em
+      vez de R$ 1.000. **Adiado pelo dono do produto em 2026-11-22 ("depois vemos").** Antes de
+      fazer, perguntar ao Daniel como ele paga promoter: se for valor fixo, "Valor fixo" já resolve.
 - [ ] **Dividir o resultado entre sócios** no resumo: encosta em "rateio", que a especificação
       deixou de fora. Decidir se entra.
 - [ ] **Verificação em duas etapas**: quando entra? Hoje a recomendação é esperar um cliente de porte.
