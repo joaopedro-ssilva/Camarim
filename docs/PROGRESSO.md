@@ -14,6 +14,10 @@ Entregue **em commits locais, sem push e sem migration no Neon**, esperando o OK
 **Para subir:** `ROADMAP.md`, seção 1.4. Migrations no Neon primeiro, push depois, e só então tirar a
 ponte `ponte_pagamento_antigo`.
 
+**Em aberto, sem causa achada:** a auditoria de layout acusou um erro de hidratação do React (#418)
+em 1 de 5 execuções, sem dizer a rota. Três repetições com rastreio por rota não o reproduziram. Se
+voltar, o log da auditoria precisa dizer em que tela foi.
+
 **Esperando decisão do dono do produto** (`ROADMAP.md`, seção 1.3): base do percentual, freemium e
 preço, divisão entre sócios, verificação em duas etapas. O Estoque está semi-aprovado, até a prática
 com o Daniel.
