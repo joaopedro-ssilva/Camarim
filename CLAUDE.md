@@ -14,7 +14,8 @@ produto (`AUDITORIA-DE-PRODUTO.md`), o registro do plano que a executou (`PLANO.
 decidido e ainda não começou (`ROADMAP.md`), o plano e o manual da VPS (`DEPLOY-VPS.md`), a
 revisão de fluxos, modelo de dados e LGPD com o que falta em ordem (`REVISAO-DE-FLUXOS-E-LGPD.md`),
 a análise da modelagem do banco com o que melhorar (`MODELAGEM-DO-BANCO.md`), o módulo de estoque
-com o porquê de cada decisão (`ESTOQUE.md`), e o kit da marca (`docs/marca/`). `faculdade/` e
+com o porquê de cada decisão (`ESTOQUE.md`), o teste de uso por perfil de produtor
+(`JORNADAS-DE-PRODUTOR.md`), a análise de planos (`FREEMIUM.md`) e o kit da marca (`docs/marca/`). `faculdade/` e
 `migracao/` existem só na máquina e estão no `.gitignore`: a primeira é material de
 apresentação, a segunda é dado real de cliente.
 
@@ -721,6 +722,10 @@ sozinha não vai encontrá-los:
 | **Tornar dono e deixar de ser dono**; o dono sai se houver outro dono | `organizacao.service.{tornarDono,deixarDeSerDono}`, `organizacao/equipe.tsx` |
 | **Excluir a própria conta** (regra do dono único no gancho `beforeDelete`) e **trocar o próprio e-mail** (aprova no atual, confirma no novo) | `lib/exclusao-de-conta.ts`, `organizacao/{excluir-conta,trocar-email}.tsx`, DESAFIOS.md 1.50 |
 | **Estoque**: livro de movimentos com saldo derivado, folha da festa, mínimo no Início. Quantidade, nunca dinheiro no resultado | `modules/estoque`, `components/estoque`, migration 0018, `docs/ESTOQUE.md` |
+| **Livro de pagamentos**: vários por conta. `valor_pago`, forma e comprovante de `custo_evento` são RESUMO, escrito por gatilho; nunca grave neles | tabela `pagamento`, migration 0019, `custos/domain/pagamento.ts`, `db/sql/constraints.sql` |
+| **Custo fixo por mês na fila de Contas**: a conta do mês não é gravada, nasce da vigência e do livro. `pagar_desde` impede cobrar meses antigos | `recorrentes/domain/competencia.ts`, `contas/fila-de-pagamento.tsx` |
+| **A receber**: `recebe_em` e `recebido_em` em `receita_evento`. Vender não é receber: a data não muda o resultado da festa | migration 0020, `receitas/domain/recebimento.ts`, `contas/fila-de-recebimento.tsx` |
+| **Arquivados e excluir de vez**: só o dono, só arquivado, digitando o nome. O estoque da festa fica no saldo | `eventos/eventos-arquivados.tsx`, `evento.service.excluirDeVez` |
 | **Configurações em abas** (Organização, Equipe, Sua conta, Dados e segurança) e **aparelhos conectados**, sem token nem IP no navegador | `organizacao/{abas-de-configuracoes,sessoes-abertas}.tsx`, `lib/sessoes.ts` |
 | **Desfazer** em cadastros, posts e custos fixos; **Ctrl+K** acha pessoa, categoria, local e item de estoque; **ações de linha num "⋯"** no toque | `grades/exclusao-adiada.ts`, `layout/paleta-de-comandos.tsx`, `grades/menu-da-linha-no-toque.tsx` |
 | **Marca nova** (kit "porta entreaberta") no sistema todo | `layout/marca.tsx`, `docs/marca/` |

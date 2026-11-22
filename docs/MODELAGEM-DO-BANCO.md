@@ -4,8 +4,10 @@
 > `acesso.sql`, `constraints.sql` e `auditoria.sql`). Complementa a seção 2 de
 > `REVISAO-DE-FLUXOS-E-LGPD.md`.
 
-> **Atualização de 2026-11-22:** os itens **3.2, 3.4 e 3.6 foram feitos** (migrations 0016 e 0017) e
-> o Estoque entrou (0018). Continuam abertos o 3.1 (decisão do dono do produto), o 3.3 e o 3.5.
+> **Atualização de 2026-11-22:** os itens **3.1, 3.2, 3.4 e 3.6 foram feitos** (migrations 0016,
+> 0017 e 0019) e o Estoque entrou (0018). Continuam abertos o 3.3 e o 3.5. No 3.1, a situação e a
+> data de quitação seguiram na linha do custo: num custo percentual, a soma não diz se quitou. O
+> valor pago, a forma e o comprovante viraram resumo do livro, mantido por gatilho.
 
 ## 1. O que existe
 

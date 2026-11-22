@@ -1393,6 +1393,31 @@ cascade`, excluir a conta apagaria a prova que a lei manda guardar. Por isso `us
 o e-mail da hora. A limpeza aos seis meses roda no próprio login, como a das sessões expiradas:
 vale igual na Vercel e na VPS, sem cron.
 
+### 1.51 A função "não cortável" estava quebrada, e o livro de pagamentos
+
+Da rodada de 2026-11-22 (`JORNADAS-DE-PRODUTOR.md`).
+
+**1. Duplicar evento falhava sempre, e nada avisou.** `copiarReceitas` citava `eh_bilheteria`, que
+saiu na migration 0004, e `copiarCampanha` somava um parâmetro sem tipo a uma data. O typecheck não
+enxerga coluna dentro de `sql\`...\``, e nenhum teste passava pela cópia. **SQL escrito à mão
+precisa de um teste que o execute contra o banco**, mesmo que só para provar que a consulta existe.
+
+**2. O livro não substituiu as colunas: elas viraram resumo.** Tirar `valor_pago_centavos` de
+`custo_evento` mexeria nas seis somas de 1.30. O gatilho `resumir_pagamentos` mantém a coluna na
+mesma transação, e nenhuma leitura mudou. Nunca escreva nela: quem escreve é o livro.
+
+**3. A situação não é derivada da soma.** O plano era derivar "pago" do total, mas o devido de um
+custo percentual depende da receita, e um aumento de aluguel reabriria meses já pagos. Por isso a
+marca `quita` no lançamento que encerrou a conta.
+
+**4. Vigência não é cobrança.** Um aluguel de 2025 cadastrado hoje vale na apuração desde 2025, mas
+cobrar pela vigência abriria a fila com vinte meses "vencidos" que já foram pagos na vida real. Daí
+`pagar_desde`.
+
+**5. Vender não é receber.** Deixar "Recebido" vazio até o repasse cair faria a festa parecer
+prejuízo por 30 dias. O valor da festa continua em `valor_realizado_centavos`, e as datas respondem
+só se o dinheiro já está na conta.
+
 
 ---
 

@@ -55,20 +55,33 @@ banco — em produção, migration no Neon PRIMEIRO, push depois (CLAUDE.md seç
 
 ### 1.3 Decisões de produto em aberto
 
-- [ ] **Receita com data de recebimento?** Sem ela não existe "a receber" nem fluxo de caixa
-      (repasse de plataforma em D+30). Se sim, entra como item 2.2. [R]
-- [ ] **Excluir evento** (hoje só arquivar)? Sugestão: rascunho sem custo nem receita pode ser
-      excluído; o resto continua só arquivável. [R]
+- [x] **Receita com data de recebimento**: sim, entregue em 2026-11-22. [R]
+- [x] **Excluir evento**: sim, em dois passos. Arquiva primeiro; na área de arquivados, o dono
+      exclui digitando o nome. Decidido e entregue em 2026-11-22. [R]
 - [ ] **Sentry**: ligar? Se sim, entra na lista de fornecedores e na política **antes**. [R]
 - [ ] **Deploy automático na VPS** a cada push (o Actions entra por SSH)? Hoje seria manual.
-- [ ] **Preço e planos** — a landing está sem preço por decisão de 2026-11-11.
-- [ ] **Tabela de pagamento** (`MODELAGEM-DO-BANCO.md`, item 3.1): pagamento numa tabela própria,
-      com vários pagamentos por custo, antes de construir o custo fixo pago mês a mês. Recomendo
-      que sim; destrava o item 2.2 sem duplicar conceito.
-- [ ] **Conferir as decisões do Estoque** (`ESTOQUE.md`, seção 3): o módulo foi construído com as
-      recomendações (dinheiro só informativo, três grupos, um estoque só, editor do evento registra
-      a sobra). Se discordar de alguma, é ajuste pequeno.
+- [ ] **Preço, planos e freemium**: análise e recomendação em `FREEMIUM.md`. Falta aprovar o limite
+      (3 festas em 90 dias), os 30 dias liberados, o preço e quando abrir.
+- [x] **Tabela de pagamento**: sim, entregue em 2026-11-22 (migration 0019).
+- [ ] **Estoque semi-aprovado** (2026-11-22): aprovação final só depois da prática com o Daniel.
+      As decisões a conferir estão em `ESTOQUE.md`, seção 3.
+- [ ] **Percentual com base escolhida**: incidir sobre toda a receita, só ingresso ou um canal. É a
+      prioridade 1 de `JORNADAS-DE-PRODUTOR.md`, porque comissão e taxa saem erradas hoje.
+- [ ] **Dividir o resultado entre sócios** no resumo: encosta em "rateio", que a especificação
+      deixou de fora. Decidir se entra.
 - [ ] **Verificação em duas etapas**: quando entra? Hoje a recomendação é esperar um cliente de porte.
+
+### 1.4 Para subir a rodada de pagamentos (2026-11-22)
+
+Está tudo em commits locais, esperando o seu OK. **Duplicar evento está quebrado em produção** e o
+conserto vai nesta subida.
+
+- [ ] **Backup do Neon** e **migrations 0019 e 0020 no Neon, antes do push.** O código no ar segue
+      funcionando depois delas: a ponte converte em lançamento o que ele gravar. Ensaiadas numa
+      cópia do backup: 83 custos, R$ 64.578,00 pagos, nenhuma divergência.
+- [ ] **Push** e conferir a versão em `/api/saude`.
+- [ ] **Depois do deploy confirmado**, tirar a `ponte_pagamento_antigo` de `constraints.sql`, com
+      `drop trigger` e `drop function`, e rodar `db:migrate` de novo.
 
 ---
 
@@ -96,10 +109,10 @@ banco — em produção, migration no Neon PRIMEIRO, push depois (CLAUDE.md seç
 
 ### 2.2 Próxima rodada de produto
 
-- [ ] **Custo fixo com pagamento por mês, na fila de Contas a pagar.** Aluguel e contador não têm
-      "pago em novembro" e não aparecem na fila. **Espera a decisão da tabela de pagamento**
-      (1.3, e `MODELAGEM-DO-BANCO.md` 3.1): com ela, a competência do mês é só mais um dono de
-      pagamento, e a fila lê uma tabela só. Ler DESAFIOS.md 1.30 antes. [R] (M) [migration]
+- [x] **Livro de pagamentos**: vários pagamentos por conta, com data e forma. Migration 0019.
+      Entregue em 2026-11-22. (M)
+- [x] **Custo fixo com pagamento por mês, na fila de Contas.** Pagar em parte, quitar, dispensar um
+      mês e reabrir. A cobrança começa no mês do cadastro. Entregue em 2026-11-22. [R] (M)
 - [x] **Exportar a organização inteira**: .zip com uma planilha por assunto e um `dados.json`
       (centavos exatos), em Configurações → Segurança e dados. Só o dono. Entregue em
       2026-11-19. [R] (M)
@@ -122,8 +135,17 @@ banco — em produção, migration no Neon PRIMEIRO, push depois (CLAUDE.md seç
 - [x] **Login abre a última organização usada**, não a primeira. Entregue em 2026-11-19. [F] (P)
 - [x] **Mensagem clara para "muitas tentativas"** nas telas de entrada. Entregue em 2026-11-19.
       [F] (P)
-- [ ] **Receita com data de recebimento e fila "a receber"** — se a decisão 1.3 for sim. [R] (M)
-      [migration]
+- [x] **Receita com data de recebimento e fila "A receber"**, com aviso de atraso no Início.
+      Migration 0020. Entregue em 2026-11-22. [R] (M)
+
+### 2.2.1 Próxima rodada, saída das jornadas (`JORNADAS-DE-PRODUTOR.md`)
+
+- [ ] **Percentual com base escolhida**: espera a decisão 1.3. (M) [migration]
+- [ ] **Fluxo de caixa dos próximos 30 dias**, somando a pagar e a receber. (P)
+- [ ] **Cancelamento com dinheiro**: o que já saiu segue no Mensal, com lista do que reembolsar. (M)
+- [ ] **Parcelas agendadas** em custo e receita. (M) [migration]
+- [ ] **Prazo e taxa por canal**, preenchendo a data e o custo sozinhos. (M) [migration]
+- [ ] **Divisão entre sócios no resumo**: espera a decisão 1.3. (P)
 
 ### 2.3 Melhorias, sem urgência
 
@@ -137,7 +159,8 @@ banco — em produção, migration no Neon PRIMEIRO, push depois (CLAUDE.md seç
       gancho do registro de acesso (`lib/limpeza.ts`), sem cron. Convites vencidos ainda ficam.
       Entregue em 2026-11-19. [R] (P)
 - [x] **Ver e encerrar sessões abertas** em Configurações → Sua conta. Entregue em 2026-11-22. [R] (M)
-- [ ] **Excluir evento rascunho** — se a decisão 1.3 for sim. [R] (P)
+- [x] **Excluir evento**: área de arquivados, restaurar e excluir de vez. Entregue em 2026-11-22.
+      [R] (P)
 - [x] **Ctrl+K com mais alvos**: pessoas, categorias, locais e itens de estoque pelo nome. Entregue
       em 2026-11-22. [F] (M)
 - [x] **Densidade compacta nas tabelas de leitura** (Eventos em Tabela, Comparativo, Estoque).
