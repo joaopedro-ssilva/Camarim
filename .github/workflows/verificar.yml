@@ -10,9 +10,19 @@
 #     (scripts/auditar-layout.mjs, DESAFIOS.md 1.47).
 name: Verificar
 
+# Push só na `main` (que publica) e em PR. Antes era todo push de todo branch E o
+# PR do mesmo branch: o mesmo commit rodava a esteira inteira duas vezes. Quem
+# quer o CI num branch abre PR, ou dispara à mão.
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+# Push novo no mesmo PR cancela a esteira anterior, que já não interessa.
+concurrency:
+  group: verificar-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verificar:
@@ -58,6 +68,14 @@ jobs:
 
       - name: Tipos, lint, testes e isolamento entre organizações
         run: npm run verificar
+
+      # Cache de compilação do Next: build de commit pequeno reaproveita o resto.
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**') }}
+          restore-keys: |
+            next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
 
       - name: Build de produção
         run: npm run build

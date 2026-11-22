@@ -11,7 +11,8 @@
  *
  * Percorre todas as telas, cada aba do evento nos modos Pastas e Lista, e passa
  * o mouse em cada linha de grade — é no hover que as ações de linha aparecem, e
- * foi ali que o bug morava.
+ * foi ali que o bug morava. No fim, uma passada com TOQUE emulado (tablet e
+ * notebook com tela de toque): ação de linha tem de estar à vista sem hover.
  *
  * Uso (com o build no ar: `npm run build && npm run start`, e o seed aplicado):
  *   npm run auditar:layout
@@ -300,6 +301,43 @@ try {
           await auditarLinhas(`${tam} evento · ${aba} (lista)`)
           await clicar(`__achar('[role=radio]', 'Por categoria')`)
         }
+      }
+    }
+    console.log(`✓ ${tam}`)
+  }
+
+  /*
+   * Toque. Num aparelho sem mouse não há hover, e a ação de linha que nasce
+   * `opacity-0` e acende no hover sumiria para sempre — a regra única do
+   * globals.css (`@media (hover: none)`) promete que ela fica à vista. Aqui se
+   * cobra a promessa: com toque e `hover: none` emulados, nenhum botão de linha
+   * de grade pode estar invisível, e a varredura de sobreposição roda de novo
+   * (ação sempre à vista ocupa espaço que o hover só ocupava às vezes).
+   */
+  await em('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+  await em('Emulation.setEmulatedMedia', {
+    features: [
+      { name: 'hover', value: 'none' },
+      { name: 'pointer', value: 'coarse' },
+    ],
+  })
+  for (const tamanho of LARGURAS.filter(({ w }) => w >= 700 && w <= 1366)) {
+    await largura(tamanho)
+    const tam = `${tamanho.w}x${tamanho.h} toque`
+    for (const id of eventos.slice(0, 1)) {
+      await ir(`/eventos/${id}`)
+      const abas = await avaliar(`[...document.querySelectorAll('[role=tab]')].map((t) => t.textContent.trim().replace(/\\d+$/, '').trim())`)
+      for (const aba of abas) {
+        await avaliar(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.trim().startsWith(${JSON.stringify(aba)}))?.click(); 0`)
+        await pausa(400)
+        const escondidas = await avaliar(`[...document.querySelectorAll('table.grade-densa tbody tr button')]
+          .filter((b) => b.offsetParent && b.getAttribute('aria-hidden') !== 'true')
+          .filter((b) => { for (let e = b; e && e !== document.body; e = e.parentElement) { if (parseFloat(getComputedStyle(e).opacity) < 0.5) return true } return false })
+          .map((b) => (b.getAttribute('aria-label') || b.textContent || 'botão').trim().slice(0, 30))`)
+        for (const nome of [...new Set(escondidas)].slice(0, 5)) {
+          achados.push(`${tam} evento · ${aba} · ação de linha invisível no toque: ${nome}`)
+        }
+        await auditar(`${tam} evento · ${aba}`)
       }
     }
     console.log(`✓ ${tam}`)
