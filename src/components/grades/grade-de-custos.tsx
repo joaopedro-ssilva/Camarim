@@ -29,7 +29,6 @@ import { CelulaCalculada, CelulaData, CelulaSelecao, CelulaTexto, CelulaValor } 
 import { useEhCompacto } from './usar-largura'
 import { useCustosDoEvento } from './usar-custos'
 import { MoverParaCategoria } from './mover-para-categoria'
-import { IndicadorDeSalvamento } from './indicador-de-salvamento'
 import { BotaoDeDensidade, useDensidadeDaGrade } from './densidade'
 import { usePreferencia } from '@/components/providers/preferencias'
 import { usePodeCadastrar } from '@/components/providers/permissoes'
@@ -435,7 +434,6 @@ export function GradeDeCustos({
         {plural(custos.length, 'linha', 'linhas')} · {plural(grupos.length, 'categoria', 'categorias')}
       </span>
       <BotaoDeDensidade densidade={densidade} alternar={alternarDensidade} />
-      <IndicadorDeSalvamento />
 
       <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-3">
         <dl className="flex items-end gap-5">

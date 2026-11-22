@@ -29,7 +29,6 @@ import {
 import { ControleSegmentado } from '@/components/ui/segmentado'
 import { NOME_CATEGORIA_VENDA_EXTERNA } from '@/modules/categorias/schema'
 import { MoverParaCategoria } from './mover-para-categoria'
-import { IndicadorDeSalvamento } from './indicador-de-salvamento'
 import { BotaoDeDensidade, useDensidadeDaGrade } from './densidade'
 import { usePreferencia } from '@/components/providers/preferencias'
 import { useExclusaoComDesfazer, usePendentesDeExclusao } from './exclusao-adiada'
@@ -362,7 +361,6 @@ export function GradeDeReceitas({
             />
           </div>
           <BotaoDeDensidade densidade={densidade} alternar={alternarDensidade} />
-          <IndicadorDeSalvamento />
 
           <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-3">
             <dl className="flex items-end gap-5">

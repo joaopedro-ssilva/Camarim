@@ -6,7 +6,10 @@ import { IconeConfere } from '@/components/ui/icones'
 import { cn } from '@/lib/ui'
 
 /**
- * "Salvando…" e "Salvo", discretos, na barra da grade.
+ * "Salvando…" e "Salvo", discretos. UM só, montado pela casca
+ * (`layout/casca.tsx`) no canto de baixo do conteúdo: vale para a grade, para o
+ * cadastro, para Configurações — toda gravação do sistema passa por ele. Morou
+ * dentro das duas grades até 2026-11-19; fora delas, salvar não dizia nada.
  *
  * A edição é otimista (CLAUDE.md seção 7): a célula muda no ato e o servidor
  * confirma por trás. Sem nenhum sinal, a pessoa ficava sem saber se "foi" — e

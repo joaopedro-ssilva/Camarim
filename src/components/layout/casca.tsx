@@ -29,6 +29,7 @@ import { PrimeirasPerguntas } from '@/components/organizacao/primeiras-perguntas
 import { AceiteDosTermos } from '@/components/organizacao/aceite-dos-termos'
 import { TERMOS_COMPLETOS, VERSAO_DOS_TERMOS } from '@/lib/termos'
 import { PaletaDeComandos } from './paleta-de-comandos'
+import { IndicadorDeSalvamento } from '@/components/grades/indicador-de-salvamento'
 import { podeExecutar, ROTULO_PAPEL, rotuloDoAcesso } from '@/lib/papeis'
 import type { OrganizacaoDaPessoa } from '@/lib/minhas-organizacoes'
 import type { ContextoOrg } from '@/lib/tenant'
@@ -272,6 +273,14 @@ export function Casca({
       ) : deveResponder ? (
         <PrimeirasPerguntas />
       ) : null}
+      {/*
+        "Salvando…" / "Salvo" de toda gravação da tela. Fora do <main>, que é
+        @container e prenderia o `fixed` a ele. Canto ESQUERDO do conteúdo: o
+        direito é dos avisos. No celular, acima da barra de baixo.
+      */}
+      <div className="pointer-events-none fixed bottom-22 left-4 z-40 lg:bottom-4 lg:left-70">
+        <IndicadorDeSalvamento className="vidro rounded-full px-3 py-1.5" />
+      </div>
       <PaletaDeComandos
         destinos={grupos.flatMap((grupo) => grupo.destinos)}
         podeCriarEvento={podeExecutar(contexto, 'editar_dados')}
