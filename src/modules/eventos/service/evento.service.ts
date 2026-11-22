@@ -444,6 +444,18 @@ export async function duplicar(entradaBruta: EntradaDuplicarEvento): Promise<{
       criadoPor: contexto.usuarioId,
     })
 
+    /*
+     * Vencimentos e campanha vão juntos, deslocados pelos MESMOS dias que
+     * separam a festa antiga da nova (seção 8). O deslocamento sai do dia civil
+     * de cada evento no fuso da organização — usar a diferença em milissegundos
+     * erraria por um dia sempre que a festa antiga e a nova caíssem em lados
+     * diferentes de uma mudança de offset.
+     */
+    const deslocamento = diferencaEmDias(
+      dataISODeInstante(origem.dataInicio, contexto.timezone),
+      entrada.dataInicioLocal.slice(0, 10) as DataISO,
+    )
+
     // Sequencial, não Promise.all: os dois INSERT ... SELECT rodam na MESMA
     // transação, e uma transação do node-postgres não aceita comando paralelo.
     const custosCopiados = await repositorio.copiarCustos(
@@ -452,6 +464,7 @@ export async function duplicar(entradaBruta: EntradaDuplicarEvento): Promise<{
       entrada.origemId,
       novoId,
       contexto.usuarioId,
+      deslocamento,
     )
     const receitasCopiadas = await repositorio.copiarReceitas(
       contexto.organizacaoId,
@@ -461,17 +474,6 @@ export async function duplicar(entradaBruta: EntradaDuplicarEvento): Promise<{
       contexto.usuarioId,
     )
 
-    /*
-     * A campanha vai junto, deslocada pelos MESMOS dias que separam a festa
-     * antiga da nova (seção 8). O deslocamento sai do dia civil de cada evento
-     * no fuso da organização — usar a diferença em milissegundos erraria por um
-     * dia sempre que a festa antiga e a nova caíssem em lados diferentes de uma
-     * mudança de offset.
-     */
-    const deslocamento = diferencaEmDias(
-      dataISODeInstante(origem.dataInicio, contexto.timezone),
-      entrada.dataInicioLocal.slice(0, 10) as DataISO,
-    )
     const campanha = await repositorio.copiarCampanha(
       contexto.organizacaoId,
       tx,

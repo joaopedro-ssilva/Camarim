@@ -317,6 +317,10 @@ export async function excluir(
  * valores ORÇADOS e zerando o realizado, o status de pagamento e as datas de
  * pagamento (seção 8). Um único INSERT ... SELECT: é o que faz a duplicação
  * ser instantânea mesmo com quarenta linhas de custo.
+ *
+ * O VENCIMENTO vai junto, deslocado pelos mesmos dias da festa: "paga o DJ na
+ * segunda depois" continua valendo na edição seguinte. Sem ele, toda conta da
+ * cópia caía em "Sem vencimento" e a fila perdia a ordem de urgência.
  */
 export async function copiarCustos(
   organizacaoId: string,
@@ -324,6 +328,7 @@ export async function copiarCustos(
   origemId: string,
   destinoId: string,
   usuarioId: string,
+  deslocamentoEmDias = 0,
 ): Promise<number> {
   const resultado = await executor.execute(sql`
     insert into ${custoEvento} (
@@ -335,7 +340,7 @@ export async function copiarCustos(
     select
       ${organizacaoId}::uuid, ${destinoId}::uuid, categoria_id, pessoa_id, descricao, tipo_valor,
       valor_orcado_centavos, percentual_bps, null,
-      'pendente', null, null, ordem,
+      'pendente', data_vencimento + ${deslocamentoEmDias}::int, null, ordem,
       ${usuarioId}::uuid, ${usuarioId}::uuid
     from ${custoEvento}
     where evento_id = ${origemId}::uuid and organizacao_id = ${organizacaoId}::uuid

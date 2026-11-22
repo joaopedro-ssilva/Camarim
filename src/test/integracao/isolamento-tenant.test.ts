@@ -1750,18 +1750,28 @@ describe('duplicar evento', () => {
         capacidade: 300,
         criadoPor: a.usuarioId,
       })
-      const custos = await repoEventos.copiarCustos(a.organizacaoId, tx, a.eventoId, destino, a.usuarioId)
+      await tx
+        .update(esquema.custoEvento)
+        .set({ dataVencimento: '2026-09-14' })
+        .where(eq(esquema.custoEvento.id, a.custoId))
+      const custos = await repoEventos.copiarCustos(a.organizacaoId, tx, a.eventoId, destino, a.usuarioId, 7)
       const receitas = await repoEventos.copiarReceitas(a.organizacaoId, tx, a.eventoId, destino, a.usuarioId)
       const campanha = await repoEventos.copiarCampanha(a.organizacaoId, tx, a.eventoId, destino, 7, a.usuarioId)
       const linhas = await repoReceitas.listarDoEvento(a.organizacaoId, tx, destino)
+      const custosDaCopia = await repoCustos.listarDoEvento(a.organizacaoId, tx, destino)
       await tx
         .update(esquema.receitaEvento)
         .set({ canalId: null, valorRealizadoCentavos: null })
         .where(eq(esquema.receitaEvento.id, a.receitaId))
+      await tx
+        .update(esquema.custoEvento)
+        .set({ dataVencimento: null })
+        .where(eq(esquema.custoEvento.id, a.custoId))
       await repoEventos.excluir(a.organizacaoId, tx, destino)
-      return { custos, receitas, campanha, linhas }
+      return { custos, receitas, campanha, linhas, custosDaCopia }
     })
 
+    expect(copia.custosDaCopia[0]?.dataVencimento).toBe('2026-09-21')
     expect(copia.custos).toBeGreaterThan(0)
     expect(copia.receitas).toBeGreaterThan(0)
     expect(copia.campanha.campanhaCopiada).toBe(true)
