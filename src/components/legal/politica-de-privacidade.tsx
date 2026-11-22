@@ -119,7 +119,7 @@ export function PoliticaDePrivacidade() {
             ],
             [
               'Eventos e dinheiro',
-              'Eventos, locais, custos, receitas, pagamentos, custos fixos, divulgação planejada, foto do cartaz, e nome do comprador e anotação em vendas externas.',
+              'Eventos, locais, custos, receitas, pagamentos, custos fixos, estoque, divulgação planejada, foto do cartaz, e nome do comprador e anotação em vendas externas.',
               'A produtora.',
             ],
             [

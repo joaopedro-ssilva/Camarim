@@ -12,7 +12,7 @@
  */
 
 /** Data da versão vigente, AAAA-MM-DD. A de 2026-09-10 era o esqueleto sem texto. */
-export const VERSAO_DOS_TERMOS = '2026-11-19'
+export const VERSAO_DOS_TERMOS = '2026-11-22'
 
 /**
  * Quem responde pelo sistema. Campo vazio aparece na página como "a preencher",

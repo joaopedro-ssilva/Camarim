@@ -13,8 +13,8 @@ Onde fica cada coisa fora do código: `docs/` guarda a especificação, os desaf
 produto (`AUDITORIA-DE-PRODUTO.md`), o registro do plano que a executou (`PLANO.md`), o que foi
 decidido e ainda não começou (`ROADMAP.md`), o plano e o manual da VPS (`DEPLOY-VPS.md`), a
 revisão de fluxos, modelo de dados e LGPD com o que falta em ordem (`REVISAO-DE-FLUXOS-E-LGPD.md`),
-a análise da modelagem do banco com o que melhorar (`MODELAGEM-DO-BANCO.md`), a proposta do
-módulo de estoque, ainda não construído (`ESTOQUE.md`), e o kit da marca (`docs/marca/`). `faculdade/` e
+a análise da modelagem do banco com o que melhorar (`MODELAGEM-DO-BANCO.md`), o módulo de estoque
+com o porquê de cada decisão (`ESTOQUE.md`), e o kit da marca (`docs/marca/`). `faculdade/` e
 `migracao/` existem só na máquina e estão no `.gitignore`: a primeira é material de
 apresentação, a segunda é dado real de cliente.
 
@@ -567,7 +567,7 @@ mão que envelhece. Atalho nunca dispara com o foco num campo de texto. A legend
 do botão, pela prop `tecla` do `Botao`.
 
 Hoje: **N** criar evento, **I** início, **E** eventos, **P** contas a pagar, **C** comparativo,
-**M** mensal, **/** busca da tela, **Ctrl+K** (⌘K) ir para qualquer tela ou evento, **?** lista de
+**M** mensal, **S** estoque, **/** busca da tela, **Ctrl+K** (⌘K) ir para qualquer tela ou evento, **?** lista de
 atalhos. Atalho `mod+tecla` vale DIGITANDO e com diálogo aberto; letra solta não. Atalho de tela que o ajuste desligou recebe `ativo: false` e
 não se registra.
 
@@ -652,7 +652,7 @@ para o sistema rodar fora desta máquina.
 | Peça | Estado |
 |---|---|
 | Site | `https://camarim-demo.vercel.app`, deploy a cada push em `main` |
-| Banco | Neon, **migrations até a 0017** aplicadas, com `rls.sql`, `acesso.sql`, `constraints.sql` e `auditoria.sql` |
+| Banco | Neon, **migrations até a 0018** aplicadas, com `rls.sql`, `acesso.sql`, `constraints.sql` e `auditoria.sql` |
 | E-mail | Resend com subdomínio verificado da empresa do dono do produto; `RESEND_API_KEY` e `EMAIL_REMETENTE` na Vercel. Entrega provada para `delivered@resend.dev` — os modais "Em breve" de e-mail sumiram |
 | Imagens | Vercel Blob `camarim-blob` (GRU1), OIDC com `BLOBCAMARIM_STORE_ID`. Envio, recompressão e exclusão provados no site publicado |
 | Sentry | não ligado (sem DSN) |
@@ -720,6 +720,7 @@ sozinha não vai encontrá-los:
 | **Exportar a organização inteira** (.zip com planilhas e `dados.json`), só o dono; a zona de perigo oferece antes de excluir | `relatorios/service/exportacao-da-organizacao.service.ts`, `lib/zip.ts`, `api/organizacao/exportar` |
 | **Tornar dono e deixar de ser dono**; o dono sai se houver outro dono | `organizacao.service.{tornarDono,deixarDeSerDono}`, `organizacao/equipe.tsx` |
 | **Excluir a própria conta** (regra do dono único no gancho `beforeDelete`) e **trocar o próprio e-mail** (aprova no atual, confirma no novo) | `lib/exclusao-de-conta.ts`, `organizacao/{excluir-conta,trocar-email}.tsx`, DESAFIOS.md 1.50 |
+| **Estoque**: livro de movimentos com saldo derivado, folha da festa, mínimo no Início. Quantidade, nunca dinheiro no resultado | `modules/estoque`, `components/estoque`, migration 0018, `docs/ESTOQUE.md` |
 | **Marca nova** (kit "porta entreaberta") no sistema todo | `layout/marca.tsx`, `docs/marca/` |
 | **Modal "Em breve"** nas funções que dependem de e-mail ou de armazenamento, quando o ambiente não os tem | `lib/email-disponivel.ts`, `lib/armazenamento.ts`, `ui/modal-em-breve.tsx` |
 | **Registro de atividade** (só o dono vê), escrito por gatilho do banco | `modules/auditoria`, `db/sql/auditoria.sql`, migration 0012, DESAFIOS.md 1.44 |
@@ -775,7 +776,7 @@ filtráveis no topo, que responde "quanto devo para Atração?" sem reordenar na
 
 ### Atalhos e navegação
 **I** início · **E** eventos · **P** contas a pagar · **C** comparativo · **M** mensal ·
-**N** criar evento · **/** buscar · **Ctrl+K** ir para · **?** lista.
+**S** estoque · **N** criar evento · **/** buscar · **Ctrl+K** ir para · **?** lista.
 
 **Preferência de VISUALIZAÇÃO é da pessoa, num cookie** (`lib/preferencias.ts`,
 `usePreferencia`): Cartaz ou Tabela, Pastas ou Lista, densidade da grade, filtro de Contas a
@@ -786,13 +787,14 @@ diferentes, e a diferença é de quem é a escolha.
 ### Módulos, e o que cada um resolve
 `categorias`, `canais`, `pessoas`, `locais` (cadastros globais) · `eventos` · `custos` · `receitas` ·
 `recorrentes` (custo fixo mensal, fase 8) · `cronograma` (campanha e posts, fase 9) ·
+`estoque` (itens e livro de movimentos; quantidade, sem entrar no resultado) ·
 `auditoria` (registro de atividade; só lê — quem escreve é o gatilho do banco) ·
 `relatorios` (cálculos puros + exportação CSV; **não tem repository**, lê pelos services dos
 outros) · `organizacao` (perfil e equipe).
 
 ### Os ajustes de tela, e como mexer neles
 
-Oito interruptores por organização, em `perfil_organizacao` (migration 0010). Eles existem porque
+Nove interruptores por organização, em `perfil_organizacao` (migration 0010; Estoque na 0018). Eles existem porque
 os perfis de produtor **não pedem recursos diferentes: pedem quantidades diferentes da mesma
 tela**. Quem faz uma festa por mês recebia seis abas, oito colunas e três valores por linha.
 
