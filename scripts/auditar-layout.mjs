@@ -279,7 +279,7 @@ try {
     await largura(tamanho)
     const tam = `${tamanho.w}x${tamanho.h}`
 
-    for (const rota of ['/dashboard', '/eventos', '/a-pagar', '/comparativo', '/mensal', '/cadastros/pessoas', '/cadastros/categorias', '/cadastros/locais', '/cadastros/canais', '/configuracoes', '/configuracoes/atividade']) {
+    for (const rota of ['/dashboard', '/eventos', '/a-pagar', '/comparativo', '/mensal', '/estoque', '/cadastros/pessoas', '/cadastros/categorias', '/cadastros/locais', '/cadastros/canais', '/configuracoes', '/configuracoes/atividade']) {
       await ir(rota)
       await auditar(`${tam} ${rota}`)
       if (rota === '/eventos' && (await clicar(`__achar('[role=radio]', 'Tabela')`))) {
@@ -331,7 +331,7 @@ try {
         await avaliar(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.trim().startsWith(${JSON.stringify(aba)}))?.click(); 0`)
         await pausa(400)
         const escondidas = await avaliar(`[...document.querySelectorAll('table.grade-densa tbody tr button')]
-          .filter((b) => b.offsetParent && b.getAttribute('aria-hidden') !== 'true')
+          .filter((b) => b.offsetParent && !b.disabled && b.getAttribute('aria-hidden') !== 'true')
           .filter((b) => { for (let e = b; e && e !== document.body; e = e.parentElement) { if (parseFloat(getComputedStyle(e).opacity) < 0.5) return true } return false })
           .map((b) => (b.getAttribute('aria-label') || b.textContent || 'botão').trim().slice(0, 30))`)
         for (const nome of [...new Set(escondidas)].slice(0, 5)) {
