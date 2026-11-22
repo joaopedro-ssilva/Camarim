@@ -42,6 +42,16 @@ export function entraNasAgregacoes(evento: {
   return !evento.arquivado && evento.status !== 'cancelado'
 }
 
+/**
+ * O nome digitado para excluir de vez é o do evento? Sem diferenciar maiúscula
+ * nem espaço nas pontas: a confirmação existe para fazer a pessoa ler o nome, e
+ * não para reprovar quem digitou "sexta baile" em vez de "Sexta Baile".
+ */
+export function nomeConfere(digitado: string, nome: string): boolean {
+  const normalizar = (texto: string) => texto.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR')
+  return normalizar(digitado) !== '' && normalizar(digitado) === normalizar(nome)
+}
+
 /** Status em que faz sentido apurar público e valores realizados. */
 export function aceitaApuracao(status: StatusEvento): boolean {
   return status === 'realizado' || status === 'confirmado'

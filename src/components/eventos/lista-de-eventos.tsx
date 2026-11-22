@@ -37,6 +37,7 @@ import { ROTULO_STATUS, type StatusEvento } from '@/modules/eventos/schema'
 import type { EventoNaLista } from '@/modules/eventos/types'
 import { reidratarEvento, type EventoNaListaSerializado } from '@/modules/eventos/wire'
 import { CartazDeEvento } from './cartaz-de-evento'
+import { EventosArquivados } from './eventos-arquivados'
 import { BotaoMaisLinhas, useMaisLinhas } from '@/components/ui/mais-linhas'
 import { FormularioDeEvento } from './formulario-de-evento'
 
@@ -67,16 +68,21 @@ const resultadoVigente = (evento: EventoNaLista) =>
  */
 export function ListaDeEventos({
   inicial,
+  arquivadosIniciais,
   timezone,
   hoje,
   podeEditar,
+  podeExcluir,
   abrirFormulario = false,
 }: {
   inicial: EventoNaLista[]
+  arquivadosIniciais: EventoNaLista[]
   timezone: string
   /** O dia civil de hoje no fuso da organização, calculado no servidor. */
   hoje: DataISO
   podeEditar: boolean
+  /** Excluir de vez: só o dono. */
+  podeExcluir: boolean
   /** Intenção vinda do atalho N do início, lida no servidor. */
   abrirFormulario?: boolean
 }) {
@@ -125,6 +131,7 @@ export function ListaDeEventos({
       if (contexto?.anterior) clienteDeQuery.setQueryData(chaves.eventos(), contexto.anterior)
       avisos.falhou('Não consegui arquivar', mensagemDoErro(erro))
     },
+    onSuccess: () => clienteDeQuery.invalidateQueries({ queryKey: chaves.eventosArquivados() }),
   })
 
   const visiveis = useMemo(() => {
@@ -394,6 +401,13 @@ export function ListaDeEventos({
           <BotaoMaisLinhas restantes={emLotes.restantes} aoClicar={emLotes.mostrarMais} />
         </section>
       )}
+
+      <EventosArquivados
+        inicial={arquivadosIniciais}
+        timezone={timezone}
+        podeRestaurar={podeEditar}
+        podeExcluir={podeExcluir}
+      />
 
       {formularioAberto ? (
         <FormularioDeEvento

@@ -133,6 +133,12 @@ export const filtroEventos = z.object({
     .transform((valor) => valor === true || valor === 'true'),
 })
 
+/** Excluir de vez pede o nome do evento digitado. */
+export const excluirEvento = z.object({
+  nome: z.string().trim().min(1, 'digite o nome do evento').max(200),
+})
+
+export type EntradaExcluirEvento = z.infer<typeof excluirEvento>
 export type EntradaCriarEvento = z.infer<typeof criarEvento>
 export type EntradaAtualizarEvento = z.infer<typeof atualizarEvento>
 export type EntradaDuplicarEvento = z.infer<typeof duplicarEvento>

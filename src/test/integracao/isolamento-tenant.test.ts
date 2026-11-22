@@ -1633,6 +1633,100 @@ describe('a receber', () => {
   })
 })
 
+describe('excluir evento de vez', () => {
+  it('leva custo, pagamento e receita, e o estoque continua no saldo', async () => {
+    const { eventoId, itemId } = await comOrg(
+      { organizacaoId: a.organizacaoId, usuarioId: a.usuarioId },
+      async (tx) => {
+        const novo = await repoEventos.inserir(a.organizacaoId, tx, {
+          nome: `Para excluir ${sufixo}`,
+          dataInicio: new Date('2026-08-07T22:00:00Z'),
+          dataFim: new Date('2026-08-08T05:00:00Z'),
+          capacidade: 100,
+          criadoPor: a.usuarioId,
+        })
+        const custo = await repoCustos.inserir(a.organizacaoId, tx, {
+          eventoId: novo,
+          categoriaId: a.categoriaCustoId,
+          pessoaId: null,
+          descricao: 'cachê da festa excluída',
+          tipoValor: 'fixo',
+          valorOrcadoCentavos: 10_000,
+          percentualBps: 0,
+          ordem: 0,
+          criadoPor: a.usuarioId,
+        })
+        await repoCustos.inserirPagamento(a.organizacaoId, tx, custo, {
+          valorCentavos: 10_000,
+          dia: '2026-08-08',
+          forma: 'pix',
+          comprovanteNome: null,
+          quita: true,
+          criadoPor: a.usuarioId,
+        })
+        await repoReceitas.inserir(a.organizacaoId, tx, {
+          eventoId: novo,
+          categoriaId: a.categoriaReceitaId,
+          descricao: 'ingressos da festa excluída',
+          valorPrevistoCentavos: 20_000,
+          ordem: 0,
+          criadoPor: a.usuarioId,
+        })
+        const item = await repoEstoque.inserirItem(a.organizacaoId, tx, {
+          nome: `Gin ${sufixo}`,
+          grupo: 'bebida',
+          unidade: 'garrafa',
+          custoReferenciaCentavos: null,
+          estoqueMinimo: null,
+          criadoPor: a.usuarioId,
+        })
+        for (const [tipo, quantidade, festa] of [
+          ['compra', 10, null],
+          ['uso', -4, novo],
+          ['sobra', 1, novo],
+        ] as const) {
+          await repoEstoque.inserirMovimento(a.organizacaoId, tx, {
+            itemId: item,
+            tipo,
+            quantidade,
+            eventoId: festa,
+            dia: '2026-08-08',
+            observacao: null,
+            criadoPor: a.usuarioId,
+          })
+        }
+        await repoEventos.excluir(a.organizacaoId, tx, novo)
+        return { eventoId: novo, itemId: item }
+      },
+    )
+
+    const depois = await comOrg(a.organizacaoId, async (tx) => ({
+      custos: await repoCustos.listarDoEvento(a.organizacaoId, tx, eventoId),
+      receitas: await repoReceitas.listarDoEvento(a.organizacaoId, tx, eventoId),
+      itens: await repoEstoque.listarItens(a.organizacaoId, tx),
+    }))
+    expect(depois.custos).toHaveLength(0)
+    expect(depois.receitas).toHaveLength(0)
+    expect(depois.itens.find((item) => item.id === itemId)?.saldo).toBe(7)
+
+    const orfaos = await semEscopo((banco) =>
+      banco.execute(sql`
+        select count(*)::int as total from pagamento p
+        where p.custo_evento_id is not null
+          and not exists (select 1 from custo_evento c where c.id = p.custo_evento_id)
+      `),
+    )
+    expect((orfaos.rows[0] as { total: number }).total).toBe(0)
+  })
+
+  it('a organização B não exclui o evento da A', async () => {
+    const removeu = await comOrg(b.organizacaoId, (tx) =>
+      repoEventos.excluir(b.organizacaoId, tx, a.eventoId),
+    )
+    expect(removeu).toBe(false)
+  })
+})
+
 /**
  * A feature que a especificação declara não cortável, contra o banco de verdade.
  *

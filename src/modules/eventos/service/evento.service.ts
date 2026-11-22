@@ -21,17 +21,19 @@ import {
   type LinhaDeCusto,
   type LinhaDeReceita,
 } from '@/modules/relatorios/domain/calculos'
-import { entraNasAgregacoes, sugerirProximaOcorrencia } from '../domain/evento'
+import { entraNasAgregacoes, nomeConfere, sugerirProximaOcorrencia } from '../domain/evento'
 import * as repositorio from '../repository/evento.repo'
 import * as servicoDeLocais from '@/modules/locais/service/local.service'
 import {
   atualizarEvento,
   criarEvento,
   duplicarEvento,
+  excluirEvento,
   filtroEventos,
   type EntradaAtualizarEvento,
   type EntradaCriarEvento,
   type EntradaDuplicarEvento,
+  type EntradaExcluirEvento,
 } from '../schema'
 import type { EventoBase, EventoDetalhado, EventoNaLista } from '../types'
 
@@ -330,6 +332,41 @@ export async function arquivar(id: string, arquivar = true): Promise<void> {
     })
     if (!alterou) throw naoEncontrado('evento')
   })
+}
+
+/** Os arquivados, para a área de onde se restaura ou se exclui de vez. */
+export async function listarArquivados(): Promise<EventoNaLista[]> {
+  const eventos = await listar({ incluirArquivados: true })
+  return eventos.filter((evento) => evento.arquivado)
+}
+
+/**
+ * Exclui de vez. É o segundo passo de propósito: só o dono, só evento já
+ * arquivado, e digitando o nome. Arquivar continua sendo o gesto do dia a dia,
+ * porque se desfaz; este não.
+ *
+ * Custos, receitas, pagamentos, campanha e posts vão junto, pela cascata. O
+ * estoque NÃO: o que a folha da festa moveu aconteceu de verdade, e o `set null`
+ * guarda o movimento para o saldo não mudar. O registro de atividade também fica.
+ *
+ * A foto sai depois do commit: se a exclusão falhar, o cartaz continua inteiro.
+ */
+export async function excluirDeVez(id: string, entradaBruta: EntradaExcluirEvento): Promise<void> {
+  const contexto = await contextoComPermissao('excluir_evento')
+  const entrada = excluirEvento.parse(entradaBruta)
+
+  const capaUrl = await comOrg(contexto, async (tx) => {
+    const atual = await repositorio.porId(contexto.organizacaoId, tx, id)
+    if (!atual) throw naoEncontrado('evento')
+    if (!atual.arquivado) throw regraDeNegocio('arquive o evento antes de excluir de vez')
+    if (!nomeConfere(entrada.nome, atual.nome)) {
+      throw regraDeNegocio('o nome digitado não é o nome do evento')
+    }
+    const removeu = await repositorio.excluir(contexto.organizacaoId, tx, id)
+    if (!removeu) throw naoEncontrado('evento')
+    return atual.capaUrl
+  })
+  await apagarImagem(capaUrl)
 }
 
 export interface RascunhoDeDuplicacao {

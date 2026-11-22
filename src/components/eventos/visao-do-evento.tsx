@@ -1,6 +1,6 @@
 'use client'
 
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, type ReactNode } from 'react'
@@ -109,6 +109,7 @@ export function VisaoDoEvento({
   const [folhaAberta, setFolhaAberta] = useState(false)
   const router = useRouter()
   const avisos = useAvisos()
+  const clienteDeQuery = useQueryClient()
 
   const { data: folha = folhaInicial } = useQuery({
     queryKey: chaves.folhaDoEvento(evento.id),
@@ -172,8 +173,22 @@ export function VisaoDoEvento({
 
   const arquivar = useMutation({
     mutationFn: () => criar(`/api/eventos/${evento.id}/arquivar`, {}),
-    onSuccess: () => router.push('/eventos'),
+    onSuccess: () => {
+      clienteDeQuery.invalidateQueries({ queryKey: chaves.eventos() })
+      clienteDeQuery.invalidateQueries({ queryKey: chaves.eventosArquivados() })
+      router.push('/eventos')
+    },
     onError: (erro) => avisos.falhou('Não consegui arquivar', mensagemDoErro(erro)),
+  })
+
+  const restaurar = useMutation({
+    mutationFn: () => criar(`/api/eventos/${evento.id}/arquivar?desfazer=1`, {}),
+    onSuccess: () => {
+      clienteDeQuery.invalidateQueries({ queryKey: chaves.eventos() })
+      clienteDeQuery.invalidateQueries({ queryKey: chaves.eventosArquivados() })
+      router.refresh()
+    },
+    onError: (erro) => avisos.falhou('Não consegui restaurar', mensagemDoErro(erro)),
   })
 
   // A virada de dia explícita: "+1 dia" quando a festa termina no dia seguinte.
@@ -306,18 +321,44 @@ export function VisaoDoEvento({
                     window.location.href = `/api/eventos/${evento.id}/exportar`
                   },
                 },
-                {
-                  rotulo: 'Arquivar evento',
-                  icone: <IconeLixeira />,
-                  aoEscolher: () => arquivar.mutate(),
-                  perigo: true,
-                  desabilitado: !podeGerir,
-                },
+                ...(evento.arquivado
+                  ? []
+                  : [
+                      {
+                        rotulo: 'Arquivar evento',
+                        icone: <IconeLixeira />,
+                        aoEscolher: () => arquivar.mutate(),
+                        perigo: true,
+                        desabilitado: !podeGerir,
+                      },
+                    ]),
               ]}
             />
           </>
         }
       />
+
+      {evento.arquivado ? (
+        <FaixaDeAviso
+          tom="atencao"
+          icone={<IconeBloqueio />}
+          titulo="Evento arquivado."
+          acao={
+            podeGerir ? (
+              <Botao
+                variante="secundario"
+                tamanho="sm"
+                carregando={restaurar.isPending}
+                onClick={() => restaurar.mutate()}
+              >
+                Restaurar
+              </Botao>
+            ) : null
+          }
+        >
+          Fica fora das listas e das somas. Para excluir de vez, vá à área de arquivados em Eventos.
+        </FaixaDeAviso>
+      ) : null}
 
       {cancelado ? (
         <FaixaDeAviso

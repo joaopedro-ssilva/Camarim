@@ -93,7 +93,7 @@ export function FormularioDeEvento({
   modo?: 'criar' | 'duplicar' | 'editar'
   /** Necessário só em 'editar', para converter o instante salvo em hora local. */
   timezone?: string
-  /** Só em 'editar': o "Excluir evento" do rodapé, que arquiva. */
+  /** Só em 'editar': o "Arquivar evento" do rodapé. Excluir de vez mora nos arquivados. */
   aoArquivar?: () => void
 }) {
   /*
@@ -295,11 +295,11 @@ export function FormularioDeEvento({
             <button
               type="button"
               onClick={aoArquivar}
-              title="Sai de todas as listas e somas; o histórico fica guardado."
+              title="Sai de todas as listas e somas. Dá para restaurar em Eventos, na área de arquivados."
               className="mr-auto inline-flex items-center gap-2 rounded-[var(--raio)] px-2 py-2 text-sm font-semibold text-critico hover:bg-critico-suave"
             >
               <IconeLixeira className="size-4" />
-              Excluir evento
+              Arquivar evento
             </button>
           ) : null}
           <Botao variante="fantasma" onClick={aoFechar}>

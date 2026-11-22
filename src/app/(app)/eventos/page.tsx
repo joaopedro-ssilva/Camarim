@@ -21,9 +21,10 @@ export default async function PaginaDeEventos({
 }: {
   searchParams: Promise<{ novo?: string }>
 }) {
-  const [contexto, eventos, parametros] = await Promise.all([
+  const [contexto, eventos, arquivados, parametros] = await Promise.all([
     getContextoOrg(),
     servicoDeEventos.listar({}),
+    servicoDeEventos.listarArquivados(),
     searchParams,
   ])
 
@@ -32,9 +33,11 @@ export default async function PaginaDeEventos({
   return (
     <ListaDeEventos
       inicial={eventos}
+      arquivadosIniciais={arquivados}
       timezone={contexto.timezone}
       hoje={hojeISO(contexto.timezone)}
       podeEditar={podeEditar}
+      podeExcluir={podeExecutar(contexto, 'excluir_evento')}
       abrirFormulario={podeEditar && parametros.novo === '1'}
     />
   )

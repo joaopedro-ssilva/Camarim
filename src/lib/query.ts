@@ -44,6 +44,8 @@ export const chaves = {
   categorias: (natureza?: string) => ['categorias', natureza ?? 'todas'] as const,
   canais: () => ['canais'] as const,
   eventos: (filtro?: Record<string, string | undefined>) => ['eventos', filtro ?? {}] as const,
+  /** Fora de `eventos`: a raiz é invalidada por tudo, e estes quase nunca mudam. */
+  eventosArquivados: () => ['eventos-arquivados'] as const,
   evento: (id: string) => ['evento', id] as const,
   custosDoEvento: (eventoId: string) => ['custos', eventoId] as const,
   /**

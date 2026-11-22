@@ -26,6 +26,7 @@ export type Acao =
   | 'ver'
   | 'editar_evento'
   | 'editar_dados'
+  | 'excluir_evento'
   | 'gerenciar_cadastros'
   | 'gerenciar_membros'
   | 'excluir_organizacao'
@@ -36,8 +37,10 @@ const PERMISSOES: Record<Acao, ReadonlyArray<Papel>> = {
   ver: ['owner', 'admin', 'member'],
   // Lançar e mudar custo, receita e divulgação DENTRO de um evento.
   editar_evento: ['owner', 'admin'],
-  // O que é da produtora inteira: criar, duplicar e excluir evento, custo fixo.
+  // O que é da produtora inteira: criar, duplicar e arquivar evento, custo fixo.
   editar_dados: ['owner', 'admin'],
+  // Só o dono: arquivar se desfaz, e excluir apaga o histórico financeiro da festa.
+  excluir_evento: ['owner'],
   gerenciar_cadastros: ['owner', 'admin'],
   gerenciar_membros: ['owner'],
   excluir_organizacao: ['owner'],
@@ -53,6 +56,7 @@ const FRASE_ACAO: Record<Acao, string> = {
   ver: 'ver estes dados',
   editar_evento: 'editar este evento',
   editar_dados: 'criar ou editar dados do evento',
+  excluir_evento: 'excluir um evento de vez',
   gerenciar_cadastros: 'mexer nos cadastros da organização',
   gerenciar_membros: 'convidar ou remover membros',
   excluir_organizacao: 'excluir a organização',
@@ -69,6 +73,7 @@ const DO_RESTRITO: Record<Acao, boolean> = {
   ver: true,
   editar_evento: true,
   editar_dados: false,
+  excluir_evento: false,
   gerenciar_cadastros: false,
   gerenciar_membros: false,
   excluir_organizacao: false,
