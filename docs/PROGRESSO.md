@@ -2,6 +2,18 @@
 
 Atualizado a cada entrega. Se a sessão acabar no meio, é daqui que se retoma.
 
+## Pausa de 2026-12-02 (apresentação do TCC)
+
+O desenvolvimento parou aqui para montar os slides finais. Ao voltar, retome por:
+
+1. **Decidir a regra comercial de agora** (cadastro aberto, termos incompletos, sem preço): deixar
+   claro que é beta na landing (recomendado), fechar o cadastro só para convidados, ou deixar como
+   está enquanto o link não é divulgado.
+2. **Base do percentual (comissão)**: adiada até perguntar ao Daniel como ele paga promoter
+   (`ROADMAP.md` 1.3).
+3. **Limpeza da ponte** `ponte_pagamento_antigo` (`ROADMAP.md` 1.4), sem urgência.
+4. Próxima rodada de produto: `ROADMAP.md` 2.2.1, a começar pelo fluxo de caixa de 30 dias.
+
 ## Rodada de pagamentos, 2026-11-22
 
 **No ar** desde 2026-11-22 (`694ddec`), com as migrations 0019 e 0020 aplicadas no Neon:
