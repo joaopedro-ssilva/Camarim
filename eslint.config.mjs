@@ -55,7 +55,12 @@ const paraMesmoModulo = (tipo) => ({
 
 export default [
   {
-    ignores: ['.next/**', 'node_modules/**', 'src/db/migrations/**', 'next-env.d.ts', '*.config.*'],
+    // faculdade/ e migracao/ existem só na máquina (.gitignore): material de
+    // apresentação e dado de cliente, com scripts que não seguem as regras do app.
+    ignores: [
+      '.next/**', 'node_modules/**', 'src/db/migrations/**', 'next-env.d.ts', '*.config.*',
+      'faculdade/**', 'migracao/**',
+    ],
   },
   ...compat.extends('next/core-web-vitals', 'next/typescript'),
   {
