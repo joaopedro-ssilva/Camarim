@@ -223,10 +223,14 @@ const PESSOAS: ReadonlyArray<{
   { nome: 'Distribuidora Gelada', tipos: ['fornecedor'], valor: 2500, instagram: null, chavePix: null },
 ]
 
-/** O que a produtora paga com festa ou sem festa — aparece só na tela Mensal. */
+/**
+ * O que a produtora paga com festa ou sem festa — aparece só na tela Mensal. A vigência
+ * começa no mês da festa mais antiga (ver o insert): começando antes, os meses sem festa
+ * apareciam no Mensal só com aluguel e contador, todos no vermelho.
+ */
 const RECORRENTES = [
-  { categoria: 'Locação', descricao: 'Aluguel do escritório', valor: 1800, dia: 5, desde: -200 },
-  { categoria: 'Administrativo', descricao: 'Contabilidade', valor: 600, dia: 10, desde: -200 },
+  { categoria: 'Locação', descricao: 'Aluguel do escritório', valor: 1800, dia: 5 },
+  { categoria: 'Administrativo', descricao: 'Contabilidade', valor: 600, dia: 10 },
 ] as const
 
 // ---------------------------------------------------------------------------
@@ -254,7 +258,7 @@ interface Custo {
   vence?: number
   /** Presente = conta QUITADA por esta forma. */
   pago?: FormaPagamento
-  /** Dia do pagamento, em dias a partir do evento. Padrão: 2. */
+  /** Dia do pagamento, em dias a partir do evento. Padrão: 2 na quitada, -2 no parcial. */
   pagoEm?: number
   /** Em reais: o que já saiu do caixa numa conta que segue em aberto. */
   parcial?: number
@@ -321,6 +325,12 @@ interface EventoDeExemplo {
  * Os números são escritos à mão, sem sorteio: a bilheteria realizada é sempre
  * pagantes × ticket (R$ 50 no Sexta Baile, R$ 40 no Domingo Solar), senão o
  * ticket médio da tela não fecharia com a bilheteria da mesma linha.
+ *
+ * As datas (-30, -18, -4, +8) fazem todo mês sair POSITIVO, no Início e no Mensal, em
+ * qualquer dia em que o seed rode: o prejuízo do Domingo Solar (-18) só cai num mês que
+ * também tem uma Sexta Baile com lucro, e o mês corrente sempre tem uma festa com lucro,
+ * apurada ou orçada. Antes (-34, -4, -13), rodado no começo do mês, o mês corrente era o
+ * prejuízo sozinho — e a demonstração abria no vermelho.
  */
 const EVENTOS: EventoDeExemplo[] = [
   {
@@ -329,7 +339,7 @@ const EVENTOS: EventoDeExemplo[] = [
     local: 'Galpão 7',
     capacidade: 450,
     status: 'realizado',
-    dias: -34,
+    dias: -30,
     horario: HORA.noturna,
     pagantes: 280,
     cortesias: 35,
@@ -354,7 +364,7 @@ const EVENTOS: EventoDeExemplo[] = [
     local: 'Galpão 7',
     capacidade: 450,
     status: 'realizado',
-    dias: -13,
+    dias: -4,
     horario: HORA.noturna,
     pagantes: 360,
     cortesias: 40,
@@ -401,7 +411,7 @@ const EVENTOS: EventoDeExemplo[] = [
     local: 'Praia Clube',
     capacidade: 300,
     status: 'realizado',
-    dias: -4,
+    dias: -18,
     horario: HORA.diurna,
     pagantes: 110,
     cortesias: 30,
@@ -427,12 +437,16 @@ const EVENTOS: EventoDeExemplo[] = [
     horario: HORA.noturna,
     custos: [
       // Sinal de 40% adiantado; o resto vence no dia da festa.
-      { categoria: 'Atração', pessoa: 'Bia Marques', descricao: 'cachê principal', orcado: 2500, parcial: 1000, vence: 0 },
+      { categoria: 'Atração', pessoa: 'Bia Marques', descricao: 'cachê principal', orcado: 2500, parcial: 1000, pagoEm: -10, vence: 0 },
       { categoria: 'Atração', pessoa: 'DJ Noronha', descricao: 'cachê abertura', orcado: 1500 },
       { categoria: 'Estrutura', pessoa: 'Som & Luz Produções', descricao: 'som e iluminação', orcado: 3000 },
       { categoria: 'Equipe', pessoa: 'Equipe de Bar', descricao: 'bartenders e apoio', orcado: 1400 },
       { categoria: 'Bebida', pessoa: 'Distribuidora Gelada', descricao: 'carga de bebida', orcado: 2500, vence: 20 },
-      { categoria: 'Locação', descricao: 'locação do galpão', orcado: 4000, realizado: 4000, pago: 'pix', pagoEm: -10, comprovante: 'comprovante-galpao-edicao-3.pdf' },
+      // Metade da locação adiantada para segurar a data. Sinal é PAGO, não valor final:
+      // com valor final numa festa futura, `temRealizado` vira verdadeiro, a festa conta
+      // como apurada antes de acontecer (receita zero, custo de R$ 4.000) e o Início
+      // mostrava o mês no vermelho.
+      { categoria: 'Locação', descricao: 'locação do galpão', orcado: 4000, parcial: 2000, pagoEm: -10, vence: 0, comprovante: 'comprovante-galpao-edicao-3.pdf' },
       { categoria: 'Divulgação', pessoa: 'Rafa Coelho', descricao: 'comissão do promoter', orcado: 0, percentual: '10.00', vence: 15 },
     ],
     receitas: [
@@ -723,7 +737,7 @@ async function principal(): Promise<void> {
             organizacaoId,
             custoEventoId: custoCriado.id,
             valorCentavos: valorPago,
-            dia: quitado ? somarDias(dia, custo.pagoEm ?? 2) : somarDias(dia, -2),
+            dia: somarDias(dia, custo.pagoEm ?? (quitado ? 2 : -2)),
             forma: custo.pago ?? 'pix',
             comprovanteNome: custo.comprovante ?? null,
             quita: quitado,
@@ -793,6 +807,8 @@ async function principal(): Promise<void> {
     // São eles que fazem a apuração mensal discordar da soma dos resultados
     // dos eventos — e essa discordância é o que a tela Mensal existe para
     // mostrar.
+    const festaMaisAntiga = somarDias(hoje, Math.min(...EVENTOS.map((evento) => evento.dias)))
+    const inicioDaVigencia = `${festaMaisAntiga.slice(0, 7)}-01`
     for (const recorrente of RECORRENTES) {
       await tx.insert(esquema.custoRecorrente).values({
         organizacaoId,
@@ -800,7 +816,7 @@ async function principal(): Promise<void> {
         descricao: recorrente.descricao,
         valorCentavos: reais(recorrente.valor),
         diaVencimento: recorrente.dia,
-        vigenciaInicio: somarDias(hoje, recorrente.desde),
+        vigenciaInicio: inicioDaVigencia,
         criadoPor: usuarioId,
         atualizadoPor: usuarioId,
       })
