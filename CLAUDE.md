@@ -624,7 +624,7 @@ quebrado sobreviveram em todas as telas por duas rodadas. Leia o console junto: 
 
 | Fase | Situação | Onde o código mora | Divergiu do plano? |
 |---|---|---|---|
-| 0 | **parcial** | `db/`, `lib/`, `eslint.config.mjs`, `instrumentation*.ts`, `vercel.json` | **Em parte.** Neon (`sa-east-1`), Vercel (`gru1`, fixado em `vercel.json`), Resend e Vercel Blob **estão no ar** como demo — ver "Produção hoje" abaixo. Falta o Sentry, que segue no-op sem DSN, e o domínio próprio. DESAFIOS.md 1.41 e 2.12. |
+| 0 | **parcial** | `db/`, `lib/`, `eslint.config.mjs`, `instrumentation*.ts`, `vercel.json` | **Em parte.** Neon (`sa-east-1`), Vercel (`gru1`, fixado em `vercel.json`), Resend e Vercel Blob **estão no ar** como demo — ver "Produção hoje" abaixo. Falta o Sentry, que segue no-op sem DSN. DESAFIOS.md 1.41 e 2.12. |
 | 1 | pronto | `modules/{pessoas,categorias,canais,locais}`, `components/cadastros/` | Ganhou um cadastro a mais que o plano: **locais** (migrations 0006 e 0007). |
 | 2 | pronto | `modules/eventos`, `components/eventos/` | Ganhou editar evento (nome, cor, data, situação), que o plano não previa. |
 | 3 | pronto | `components/grades/grade-de-custos.tsx` | Não. Grade de desktop e cartão de celular, como pedido. |
@@ -637,8 +637,8 @@ quebrado sobreviveram em todas as telas por duas rodadas. Leia o console junto: 
 | 10 | **parcial** | `modules/relatorios/domain/csv.ts`, `modules/organizacao` | **Sim.** CSV e convite entregues; o convite é o único fluxo sem teste de integração, e a auditoria de acessibilidade é própria e básica. Detalhado em DESAFIOS.md 2.18. |
 
 **A FUNCIONALIDADE das dez fases está entregue.** As duas marcadas "parcial" não têm código
-faltando: a 0 depende de infraestrutura que o dono do produto precisa contratar (domínio, Neon,
-Vercel, DSN do Sentry) e a 10 tem lacunas de verificação, não de recurso. Nenhuma outra fase
+faltando: a 0 depende de infraestrutura que o dono do produto precisa contratar (o DSN do
+Sentry) e a 10 tem lacunas de verificação, não de recurso. Nenhuma outra fase
 tem pendência.
 
 Esta distinção existe porque "pronto" chapado nas onze linhas escondia justamente o que falta
@@ -652,12 +652,12 @@ para o sistema rodar fora desta máquina.
 
 | Peça | Estado |
 |---|---|
-| Site | `https://camarim-demo.vercel.app`, deploy a cada push em `main` |
+| Site | `https://www.appcamarim.com.br` (o `camarim-demo.vercel.app` redireciona para ele), deploy a cada push em `main` |
 | Banco | Neon, **migrations até a 0020** aplicadas, com `rls.sql`, `acesso.sql`, `constraints.sql` e `auditoria.sql` |
 | E-mail | Resend com subdomínio verificado da empresa do dono do produto; `RESEND_API_KEY` e `EMAIL_REMETENTE` na Vercel. Entrega provada para `delivered@resend.dev` — os modais "Em breve" de e-mail sumiram |
 | Imagens | Vercel Blob `camarim-blob` (GRU1), OIDC com `BLOBCAMARIM_STORE_ID`. Envio, recompressão e exclusão provados no site publicado |
 | Sentry | não ligado (sem DSN) |
-| Domínio próprio | não há |
+| Domínio próprio | `appcamarim.com.br`, desde 2026-12-06. `BETTER_AUTH_URL` e `NEXT_PUBLIC_APP_URL` na Vercel apontam para o `www`; com o endereço antigo nelas, entrar dava 403 `INVALID_ORIGIN` |
 
 **Subir mudança que tem migration: migration no Neon PRIMEIRO, push depois.** O código novo
 consulta tabela e coluna que só existem depois dela; na ordem inversa, toda tela quebra até a
