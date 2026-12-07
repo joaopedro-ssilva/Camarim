@@ -9,8 +9,15 @@
 import { organizationClient } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
 
+// No navegador, a API de autenticação é a da PRÓPRIA página. `NEXT_PUBLIC_APP_URL` é gravada
+// no JavaScript na hora do build: com o domínio novo (appcamarim.com.br), o build antigo ainda
+// mandava o login para camarim-demo.vercel.app, que redireciona, e o navegador barrava por CORS.
+// A variável só vale no servidor, onde não há `window`.
 export const authClient = createAuthClient({
-  baseURL: process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',
+  baseURL:
+    typeof window === 'undefined'
+      ? (process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000')
+      : window.location.origin,
   plugins: [organizationClient()],
 })
 
